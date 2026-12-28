@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "name": "omni_reader_webdav_layout_v1",
+  "directorySegments": ["omni-reader", "v1", "progress"],
+  "progressPathPrefix": "omni-reader/v1/progress",
+  "annotationsPathPrefix": "omni-reader/v1/annotations",
+  "settingsPath": "omni-reader/v1/settings/reader_settings.json",
+  "statsPath": "omni-reader/v1/stats/reading_sessions.json",
+  "bookGroupsPath": "omni-reader/v1/bookshelf/book_groups.json",
+  "replaceRulesPath": "omni-reader/v1/rules/replace_rules.json",
+  "safeBookIdForbiddenPattern": "[^A-Za-z0-9._-]",
+  "safeBookIdReplacement": "_",
+  "fileExtension": ".json",
+  "contentType": "application/json; charset=utf-8",
+  "payloadSchema": "sync_payload.schema.json",
+  "examples": [
+    {
+      "bookId": "local:1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845",
+      "expectedFileName": "local_1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845.json",
+      "expectedRelativePath": "omni-reader/v1/progress/local_1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845.json"
+    },
+    {
+      "bookId": "web:c3a94a5cff56fd5ef10ec18b9bf845dc4418a6ed59f1e1c66652d560b8f15806",
+      "expectedFileName": "web_c3a94a5cff56fd5ef10ec18b9bf845dc4418a6ed59f1e1c66652d560b8f15806.json",
+      "expectedRelativePath": "omni-reader/v1/progress/web_c3a94a5cff56fd5ef10ec18b9bf845dc4418a6ed59f1e1c66652d560b8f15806.json"
+    }
+  ]
+}

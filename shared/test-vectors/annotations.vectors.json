@@ -1,0 +1,239 @@
+{
+  "schemaSamples": [
+    {
+      "id": "ann_valid_bundle",
+      "expectValid": true,
+      "payload": {
+        "bookId": "local:1111111111111111111111111111111111111111111111111111111111111111",
+        "bookFingerprint": "fp-dragon-epub",
+        "bookmarks": [
+          {
+            "id": "bm-1",
+            "bookId": "local:1111111111111111111111111111111111111111111111111111111111111111",
+            "bookFingerprint": "fp-dragon-epub",
+            "chapterIndex": 2,
+            "chapterTitle": "第一幕 卡塞尔之门",
+            "charOffset": 340,
+            "cfi": "epubcfi(/6/6!/4/12/2:0)",
+            "excerpt": "路明非推开窗，看到雨幕笼罩着整座学院。",
+            "createdAt": 1732680000000,
+            "updatedAt": 1732680000000,
+            "deleted": false
+          },
+          {
+            "id": "bm-2-tombstone",
+            "bookId": "local:1111111111111111111111111111111111111111111111111111111111111111",
+            "bookFingerprint": "fp-dragon-epub",
+            "chapterIndex": 3,
+            "chapterTitle": "第二幕 自由一日",
+            "charOffset": 120,
+            "cfi": null,
+            "excerpt": "诺诺站在钟楼顶上吹口哨。",
+            "createdAt": 1732680001000,
+            "updatedAt": 1732680005000,
+            "deleted": true
+          }
+        ],
+        "highlights": [
+          {
+            "id": "hl-1",
+            "bookId": "local:1111111111111111111111111111111111111111111111111111111111111111",
+            "bookFingerprint": "fp-dragon-epub",
+            "chapterIndex": 2,
+            "chapterTitle": "第一幕 卡塞尔之门",
+            "startCharOffset": 45,
+            "endCharOffset": 68,
+            "cfiRange": "epubcfi(/6/6!/4/8,/1:0,/1:23)",
+            "quoteText": "你也有过孤独的时候吗？",
+            "noteText": "开篇非常克制但有力。",
+            "color": "yellow",
+            "createdAt": 1732680010000,
+            "updatedAt": 1732680012000,
+            "deleted": false
+          },
+          {
+            "id": "hl-2",
+            "bookId": "local:1111111111111111111111111111111111111111111111111111111111111111",
+            "bookFingerprint": "fp-dragon-epub",
+            "chapterIndex": 2,
+            "chapterTitle": "第一幕 卡塞尔之门",
+            "startCharOffset": 120,
+            "endCharOffset": 144,
+            "cfiRange": null,
+            "quoteText": "每个人都曾以为自己与众不同。",
+            "noteText": "",
+            "color": "blue",
+            "createdAt": 1732680015000,
+            "updatedAt": 1732680015000,
+            "deleted": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ann_invalid_color",
+      "expectValid": false,
+      "payload": {
+        "bookId": "book-1",
+        "bookmarks": [],
+        "highlights": [
+          {
+            "id": "hl-bad-color",
+            "bookId": "book-1",
+            "bookFingerprint": "fp-1",
+            "chapterIndex": 0,
+            "chapterTitle": "第一章",
+            "startCharOffset": 0,
+            "endCharOffset": 10,
+            "quoteText": "测试文本",
+            "noteText": "",
+            "color": "purple",
+            "createdAt": 1000,
+            "updatedAt": 1000,
+            "deleted": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ann_invalid_negative_offset",
+      "expectValid": false,
+      "payload": {
+        "bookId": "book-1",
+        "bookmarks": [
+          {
+            "id": "bm-bad-offset",
+            "bookId": "book-1",
+            "bookFingerprint": "fp-1",
+            "chapterIndex": 0,
+            "chapterTitle": "第一章",
+            "charOffset": -1,
+            "excerpt": "test",
+            "createdAt": 1000,
+            "updatedAt": 1000,
+            "deleted": false
+          }
+        ],
+        "highlights": []
+      }
+    }
+  ],
+  "searchCases": [
+    {
+      "id": "search_cn_multi_chapter",
+      "chapters": [
+        {
+          "chapterIndex": 0,
+          "chapterTitle": "序章 白帝城",
+          "text": "雨夜里，卡塞尔学院的钟声突然敲响。路明非坐在老宅的窗边看着暴雨。"
+        },
+        {
+          "chapterIndex": 1,
+          "chapterTitle": "第一幕 卡塞尔之门",
+          "text": "第二天清晨，卡塞尔学院派出的专列停靠在站台，楚子航撑着伞走了下来。"
+        }
+      ],
+      "query": "卡塞尔学院",
+      "limit": 500,
+      "expectedCount": 2,
+      "expectedFirstChapterIndex": 0,
+      "expectedSecondChapterIndex": 1
+    },
+    {
+      "id": "search_en_case_insensitive",
+      "chapters": [
+        {
+          "chapterIndex": 0,
+          "chapterTitle": "Prologue",
+          "text": "Before Cassell College opened its gates, CASSELL alumni gathered in Chicago."
+        }
+      ],
+      "query": "cassell",
+      "limit": 500,
+      "expectedCount": 2,
+      "expectedFirstChapterIndex": 0,
+      "expectedSecondChapterIndex": 0
+    },
+    {
+      "id": "search_empty_query",
+      "chapters": [
+        {
+          "chapterIndex": 0,
+          "chapterTitle": "第一章",
+          "text": "测试内容"
+        }
+      ],
+      "query": "   ",
+      "limit": 500,
+      "expectedCount": 0
+    },
+    {
+      "id": "search_limit_truncation",
+      "chapters": [
+        {
+          "chapterIndex": 0,
+          "chapterTitle": "高频章",
+          "text": "alpha beta alpha gamma alpha delta alpha epsilon alpha"
+        }
+      ],
+      "query": "alpha",
+      "limit": 3,
+      "expectedCount": 3
+    }
+  ],
+  "markdownExportCases": [
+    {
+      "id": "md_grouped_exclude_deleted",
+      "bookTitle": "龙族Ⅰ 火之晨曦",
+      "highlights": [
+        {
+          "id": "hl-late",
+          "bookId": "b1",
+          "bookFingerprint": "fp1",
+          "chapterIndex": 2,
+          "chapterTitle": "第二幕 自由一日",
+          "startCharOffset": 100,
+          "endCharOffset": 120,
+          "quoteText": "凯撒举起了沙漠之鹰。",
+          "noteText": "",
+          "color": "green",
+          "createdAt": 200,
+          "updatedAt": 200,
+          "deleted": false
+        },
+        {
+          "id": "hl-deleted",
+          "bookId": "b1",
+          "bookFingerprint": "fp1",
+          "chapterIndex": 1,
+          "chapterTitle": "第一幕 卡塞尔之门",
+          "startCharOffset": 10,
+          "endCharOffset": 20,
+          "quoteText": "已删除的划线",
+          "noteText": "不应导出",
+          "color": "pink",
+          "createdAt": 100,
+          "updatedAt": 300,
+          "deleted": true
+        },
+        {
+          "id": "hl-early",
+          "bookId": "b1",
+          "bookFingerprint": "fp1",
+          "chapterIndex": 1,
+          "chapterTitle": "第一幕 卡塞尔之门",
+          "startCharOffset": 50,
+          "endCharOffset": 70,
+          "quoteText": "你也有过孤独的时候吗？",
+          "noteText": "青春里的第一声叹息。",
+          "color": "yellow",
+          "createdAt": 150,
+          "updatedAt": 150,
+          "deleted": false
+        }
+      ],
+      "bookmarks": [],
+      "expectedMarkdown": "# 龙族Ⅰ 火之晨曦\n\n## 第一幕 卡塞尔之门\n\n> 你也有过孤独的时候吗？\n\n想法：青春里的第一声叹息。\n\n## 第二幕 自由一日\n\n> 凯撒举起了沙漠之鹰。"
+    }
+  ]
+}

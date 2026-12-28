@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.local/schemas/cache_policy.schema.json",
+  "title": "CachePolicy",
+  "description": "Cross-platform cache quota and LRU eviction policy for EPUB extracted caches and chapter caches.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "epubExtractMaxBytes",
+    "epubExtractMaxEntries",
+    "chapterCacheMaxBytes",
+    "chapterCacheMaxEntries"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "epubExtractMaxBytes": {
+      "type": "integer",
+      "minimum": 1048576,
+      "default": 268435456
+    },
+    "epubExtractMaxEntries": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 20
+    },
+    "chapterCacheMaxBytes": {
+      "type": "integer",
+      "minimum": 1048576,
+      "default": 134217728
+    },
+    "chapterCacheMaxEntries": {
+      "type": "integer",
+      "minimum": 10,
+      "default": 5000
+    }
+  }
+}

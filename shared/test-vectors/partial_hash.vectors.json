@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "algorithmSpec": {
+    "name": "omni_reader_partial_sha256_v1",
+    "chunkSizeBytes": 65536,
+    "description": "SHA-256(head || mid || tail || uint64_be(fileSize)) where head=[0, min(65536, N)), midOffset=floor(max(0, N-65536)/2), mid=[midOffset, midOffset+min(65536, N-midOffset)), tailOffset=max(0, N-65536), tail=[tailOffset, tailOffset+min(65536, N-tailOffset)).",
+    "lcgFormula": "byte[i] = (seed + i * 31 + floor(i / 256) * 17) & 0xff"
+  },
+  "cases": [
+    {
+      "id": "ph_01_empty",
+      "description": "Empty 0-byte file hashes only the 8-byte big-endian length 0.",
+      "input": {
+        "type": "literal_utf8",
+        "text": ""
+      },
+      "expectedFileSize": 0,
+      "expectedSha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "id": "ph_02_small_utf8",
+      "description": "Small UTF-8 Chinese TXT file (< 64 KiB) where head, mid, and tail all span the full content.",
+      "input": {
+        "type": "literal_utf8",
+        "text": "第一章 陨落的天才\n萧炎看着测验魔石碑上面闪亮得甚至有些刺眼的五个大字，嘴角有着一抹自嘲。"
+      },
+      "expectedFileSize": 131,
+      "expectedSha256": "1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845"
+    },
+    {
+      "id": "ph_03_exact_64kib",
+      "description": "Exact 64 KiB boundary file (65536 bytes).",
+      "input": {
+        "type": "lcg_bytes",
+        "length": 65536,
+        "seed": 7
+      },
+      "expectedFileSize": 65536,
+      "expectedSha256": "7b5a2598fcd1ea4851b778348f5d6b49d5e448af5be380c9f1f765edf0064198"
+    },
+    {
+      "id": "ph_04_overlap_128kib",
+      "description": "128 KiB file (131072 bytes) with overlapping head/mid/tail windows.",
+      "input": {
+        "type": "lcg_bytes",
+        "length": 131072,
+        "seed": 19
+      },
+      "expectedFileSize": 131072,
+      "expectedSha256": "01a233d0f6028ba150ee8864f91ea2591319f2aadc23229c892fd71f86f15950"
+    },
+    {
+      "id": "ph_05_boundary_192kib",
+      "description": "Exact 192 KiB boundary (3 * 64 KiB = 196608 bytes) where head, mid, and tail are contiguous.",
+      "input": {
+        "type": "lcg_bytes",
+        "length": 196608,
+        "seed": 31
+      },
+      "expectedFileSize": 196608,
+      "expectedSha256": "9e9645dbf7ee43c19a887e173766b8254dec7ce83414cc308326bd768d529c7a"
+    },
+    {
+      "id": "ph_06_disjoint_300kib",
+      "description": "Large 300 KiB file (307200 bytes) with disjoint head, middle, and tail chunks.",
+      "input": {
+        "type": "lcg_bytes",
+        "length": 307200,
+        "seed": 42
+      },
+      "expectedFileSize": 307200,
+      "expectedSha256": "c3a94a5cff56fd5ef10ec18b9bf845dc4418a6ed59f1e1c66652d560b8f15806"
+    }
+  ]
+}

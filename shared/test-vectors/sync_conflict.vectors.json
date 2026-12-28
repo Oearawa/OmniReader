@@ -1,0 +1,322 @@
+{
+  "version": 1,
+  "algorithmSpec": {
+    "name": "omni_reader_sync_conflict_v1",
+    "actions": [
+      "NO_OP",
+      "PUSH_LOCAL",
+      "APPLY_REMOTE_SILENT",
+      "PROMPT_REMOTE_JUMP",
+      "KEEP_LOCAL_TIE"
+    ],
+    "description": "When remote.updatedAt > local.updatedAt from a different device with a different locator, return PROMPT_REMOTE_JUMP instead of silently overwriting local progress."
+  },
+  "cases": [
+    {
+      "id": "sc_01_first_sync_remote_missing",
+      "description": "Local record exists and remote has not been uploaded yet.",
+      "local": {
+        "schemaVersion": 1,
+        "bookId": "local:1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845",
+        "bookTitle": "斗破苍穹",
+        "bookAuthor": "天蚕土豆",
+        "format": "TXT",
+        "deviceId": "android-pixel-9",
+        "deviceName": "Pixel 9 Pro",
+        "platform": "ANDROID",
+        "updatedAt": 1730000100000,
+        "locator": {
+          "format": "TXT",
+          "progressRatio": 0.12,
+          "chapterIndex": 10,
+          "chapterTitle": "第十一章 聚气散",
+          "charOffset": 420,
+          "anchorText": "萧炎微微点头，目光扫过桌面"
+        }
+      },
+      "remote": null,
+      "expectedAction": "PUSH_LOCAL",
+      "expectedReason": "remote_missing"
+    },
+    {
+      "id": "sc_02_initial_download_local_missing",
+      "description": "Book has remote sync record but no local progress yet.",
+      "local": null,
+      "remote": {
+        "schemaVersion": 1,
+        "bookId": "local:1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845",
+        "bookTitle": "斗破苍穹",
+        "bookAuthor": "天蚕土豆",
+        "format": "TXT",
+        "deviceId": "harmony-matepad-pro",
+        "deviceName": "MatePad Pro 13.2",
+        "platform": "HARMONYOS",
+        "updatedAt": 1730000200000,
+        "locator": {
+          "format": "TXT",
+          "progressRatio": 0.25,
+          "chapterIndex": 24,
+          "chapterTitle": "第二十五章 交易",
+          "charOffset": 1024,
+          "anchorText": "药老的声音缓缓在心中响起"
+        }
+      },
+      "expectedAction": "APPLY_REMOTE_SILENT",
+      "expectedReason": "local_missing"
+    },
+    {
+      "id": "sc_03_local_strictly_newer",
+      "description": "Local timestamp is strictly greater than remote timestamp from another device.",
+      "local": {
+        "schemaVersion": 1,
+        "bookId": "local:7b5a2598fcd1ea4851b778348f5d6b49d5e448af5be380c9f1f765edf0064198",
+        "bookTitle": "三体",
+        "bookAuthor": "刘慈欣",
+        "format": "EPUB",
+        "deviceId": "android-pixel-9",
+        "deviceName": "Pixel 9 Pro",
+        "platform": "ANDROID",
+        "updatedAt": 1730000500000,
+        "locator": {
+          "format": "EPUB",
+          "progressRatio": 0.45,
+          "chapterIndex": 8,
+          "chapterTitle": "红岸基地",
+          "epubCfi": "epubcfi(/6/18[chap08]!/4/2/14/1:22)"
+        }
+      },
+      "remote": {
+        "schemaVersion": 1,
+        "bookId": "local:7b5a2598fcd1ea4851b778348f5d6b49d5e448af5be380c9f1f765edf0064198",
+        "bookTitle": "三体",
+        "bookAuthor": "刘慈欣",
+        "format": "EPUB",
+        "deviceId": "harmony-mate-70",
+        "deviceName": "HUAWEI Mate 70",
+        "platform": "HARMONYOS",
+        "updatedAt": 1730000300000,
+        "locator": {
+          "format": "EPUB",
+          "progressRatio": 0.40,
+          "chapterIndex": 7,
+          "chapterTitle": "三体、周文王、长夜",
+          "epubCfi": "epubcfi(/6/16[chap07]!/4/2/8/1:0)"
+        }
+      },
+      "expectedAction": "PUSH_LOCAL",
+      "expectedReason": "local_newer"
+    },
+    {
+      "id": "sc_04_remote_newer_other_device_prompt",
+      "description": "Remote from another device has a newer timestamp and different locator: must trigger non-intrusive jump prompt.",
+      "local": {
+        "schemaVersion": 1,
+        "bookId": "local:01a233d0f6028ba150ee8864f91ea2591319f2aadc23229c892fd71f86f15950",
+        "bookTitle": "深入理解计算机系统",
+        "bookAuthor": "Randal E. Bryant",
+        "format": "PDF",
+        "deviceId": "android-pixel-9",
+        "deviceName": "Pixel 9 Pro",
+        "platform": "ANDROID",
+        "updatedAt": 1730000300000,
+        "locator": {
+          "format": "PDF",
+          "progressRatio": 0.30,
+          "pageIndex": 120,
+          "scrollYRatio": 0.25
+        }
+      },
+      "remote": {
+        "schemaVersion": 1,
+        "bookId": "local:01a233d0f6028ba150ee8864f91ea2591319f2aadc23229c892fd71f86f15950",
+        "bookTitle": "深入理解计算机系统",
+        "bookAuthor": "Randal E. Bryant",
+        "format": "PDF",
+        "deviceId": "harmony-matepad-pro",
+        "deviceName": "MatePad Pro 13.2",
+        "platform": "HARMONYOS",
+        "updatedAt": 1730000900000,
+        "locator": {
+          "format": "PDF",
+          "progressRatio": 0.36,
+          "pageIndex": 144,
+          "scrollYRatio": 0.50
+        }
+      },
+      "expectedAction": "PROMPT_REMOTE_JUMP",
+      "expectedReason": "remote_newer_other_device"
+    },
+    {
+      "id": "sc_05_remote_newer_same_device_silent",
+      "description": "Remote is newer but originated from the same deviceId (e.g. reinstall/restore): apply silently.",
+      "local": {
+        "schemaVersion": 1,
+        "bookId": "local:9e9645dbf7ee43c19a887e173766b8254dec7ce83414cc308326bd768d529c7a",
+        "bookTitle": "诡秘之主",
+        "bookAuthor": "爱潜水的乌贼",
+        "format": "TXT",
+        "deviceId": "harmony-mate-70",
+        "deviceName": "HUAWEI Mate 70",
+        "platform": "HARMONYOS",
+        "updatedAt": 1730000100000,
+        "locator": {
+          "format": "TXT",
+          "progressRatio": 0.05,
+          "chapterIndex": 3,
+          "chapterTitle": "第四章 占卜",
+          "charOffset": 100,
+          "anchorText": "克莱恩揉了揉太阳穴"
+        }
+      },
+      "remote": {
+        "schemaVersion": 1,
+        "bookId": "local:9e9645dbf7ee43c19a887e173766b8254dec7ce83414cc308326bd768d529c7a",
+        "bookTitle": "诡秘之主",
+        "bookAuthor": "爱潜水的乌贼",
+        "format": "TXT",
+        "deviceId": "harmony-mate-70",
+        "deviceName": "HUAWEI Mate 70",
+        "platform": "HARMONYOS",
+        "updatedAt": 1730000800000,
+        "locator": {
+          "format": "TXT",
+          "progressRatio": 0.08,
+          "chapterIndex": 5,
+          "chapterTitle": "第六章 非凡者",
+          "charOffset": 640,
+          "anchorText": "值夜者小队的队长邓恩"
+        }
+      },
+      "expectedAction": "APPLY_REMOTE_SILENT",
+      "expectedReason": "remote_newer_same_device"
+    },
+    {
+      "id": "sc_06_remote_newer_equivalent_locator",
+      "description": "Remote from another device has newer timestamp, but locator is already identical: no prompt needed.",
+      "local": {
+        "schemaVersion": 1,
+        "bookId": "web:c3a94a5cff56fd5ef10ec18b9bf845dc4418a6ed59f1e1c66652d560b8f15806",
+        "bookTitle": "凡人修仙传",
+        "bookAuthor": "忘语",
+        "format": "WEB",
+        "deviceId": "android-pixel-9",
+        "deviceName": "Pixel 9 Pro",
+        "platform": "ANDROID",
+        "updatedAt": 1730000400000,
+        "locator": {
+          "format": "WEB",
+          "progressRatio": 0.50,
+          "chapterIndex": 500,
+          "chapterTitle": "第五百零一章 虚天殿",
+          "charOffset": 1200,
+          "anchorText": "韩立目光一凝，袖袍微动"
+        }
+      },
+      "remote": {
+        "schemaVersion": 1,
+        "bookId": "web:c3a94a5cff56fd5ef10ec18b9bf845dc4418a6ed59f1e1c66652d560b8f15806",
+        "bookTitle": "凡人修仙传",
+        "bookAuthor": "忘语",
+        "format": "WEB",
+        "deviceId": "harmony-matepad-pro",
+        "deviceName": "MatePad Pro 13.2",
+        "platform": "HARMONYOS",
+        "updatedAt": 1730000450000,
+        "locator": {
+          "format": "WEB",
+          "progressRatio": 0.50,
+          "chapterIndex": 500,
+          "chapterTitle": "第五百零一章 虚天殿",
+          "charOffset": 1200,
+          "anchorText": "韩立目光一凝，袖袍微动"
+        }
+      },
+      "expectedAction": "APPLY_REMOTE_SILENT",
+      "expectedReason": "remote_newer_equivalent_locator"
+    },
+    {
+      "id": "sc_07_timestamp_tie_divergent",
+      "description": "Exact timestamp tie across two devices with different locators: keep local without silent overwrite.",
+      "local": {
+        "schemaVersion": 1,
+        "bookId": "local:1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845",
+        "bookTitle": "斗破苍穹",
+        "bookAuthor": "天蚕土豆",
+        "format": "TXT",
+        "deviceId": "android-pixel-9",
+        "deviceName": "Pixel 9 Pro",
+        "platform": "ANDROID",
+        "updatedAt": 1730000600000,
+        "locator": {
+          "format": "TXT",
+          "progressRatio": 0.60,
+          "chapterIndex": 60,
+          "chapterTitle": "第六十一章 魔兽山脉",
+          "charOffset": 300,
+          "anchorText": "山脉深处传来低沉的兽吼"
+        }
+      },
+      "remote": {
+        "schemaVersion": 1,
+        "bookId": "local:1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845",
+        "bookTitle": "斗破苍穹",
+        "bookAuthor": "天蚕土豆",
+        "format": "TXT",
+        "deviceId": "harmony-mate-70",
+        "deviceName": "HUAWEI Mate 70",
+        "platform": "HARMONYOS",
+        "updatedAt": 1730000600000,
+        "locator": {
+          "format": "TXT",
+          "progressRatio": 0.61,
+          "chapterIndex": 61,
+          "chapterTitle": "第六十二章 紫晶翼狮王",
+          "charOffset": 80,
+          "anchorText": "紫色的火焰在半空中翻腾"
+        }
+      },
+      "expectedAction": "KEEP_LOCAL_TIE",
+      "expectedReason": "timestamp_tie_divergent"
+    },
+    {
+      "id": "sc_08_already_in_sync",
+      "description": "Same timestamp and equivalent locator: no-op.",
+      "local": {
+        "schemaVersion": 1,
+        "bookId": "local:01a233d0f6028ba150ee8864f91ea2591319f2aadc23229c892fd71f86f15950",
+        "bookTitle": "深入理解计算机系统",
+        "bookAuthor": "Randal E. Bryant",
+        "format": "PDF",
+        "deviceId": "android-pixel-9",
+        "deviceName": "Pixel 9 Pro",
+        "platform": "ANDROID",
+        "updatedAt": 1730000900000,
+        "locator": {
+          "format": "PDF",
+          "progressRatio": 0.36,
+          "pageIndex": 144,
+          "scrollYRatio": 0.50
+        }
+      },
+      "remote": {
+        "schemaVersion": 1,
+        "bookId": "local:01a233d0f6028ba150ee8864f91ea2591319f2aadc23229c892fd71f86f15950",
+        "bookTitle": "深入理解计算机系统",
+        "bookAuthor": "Randal E. Bryant",
+        "format": "PDF",
+        "deviceId": "harmony-matepad-pro",
+        "deviceName": "MatePad Pro 13.2",
+        "platform": "HARMONYOS",
+        "updatedAt": 1730000900000,
+        "locator": {
+          "format": "PDF",
+          "progressRatio": 0.36,
+          "pageIndex": 144,
+          "scrollYRatio": 0.50001
+        }
+      },
+      "expectedAction": "NO_OP",
+      "expectedReason": "already_in_sync"
+    }
+  ]
+}

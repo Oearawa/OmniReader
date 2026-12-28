@@ -1,0 +1,172 @@
+{
+  "schemaSamples": [
+    {
+      "id": "valid_bundle",
+      "expectValid": true,
+      "payload": {
+        "sleepTimer": {
+          "mode": "minutes_15",
+          "remainingSec": 900,
+          "targetEndMs": 1700000900000,
+          "stopAfterChapterIndex": -1
+        },
+        "lookupResult": {
+          "rawQuery": "  \"resilient\"! ",
+          "normalizedQuery": "resilient",
+          "source": "offline",
+          "summary": "adj. 有弹性的；能迅速恢复的",
+          "definitions": [
+            { "partOfSpeech": "adj.", "meaning": "有弹性的；能迅速恢复的" }
+          ],
+          "externalUrl": "https://dict.example/search?q=resilient"
+        },
+        "allBooksExport": {
+          "exportedDateLabel": "2026-11-28",
+          "books": [
+            {
+              "bookId": "b1",
+              "bookTitle": "龙族",
+              "bookAuthor": "江南",
+              "bookmarks": [],
+              "highlights": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "invalid_timer_mode",
+      "expectValid": false,
+      "payload": {
+        "sleepTimer": {
+          "mode": "minutes_99",
+          "remainingSec": 100,
+          "targetEndMs": 1000,
+          "stopAfterChapterIndex": -1
+        },
+        "lookupResult": {
+          "rawQuery": "test",
+          "normalizedQuery": "test",
+          "source": "offline",
+          "summary": "n. 测试",
+          "definitions": [{ "partOfSpeech": "n.", "meaning": "测试" }],
+          "externalUrl": ""
+        },
+        "allBooksExport": {
+          "exportedDateLabel": "2026-11-28",
+          "books": []
+        }
+      }
+    }
+  ],
+  "sleepTimerCases": [
+    {
+      "id": "countdown_running",
+      "state": { "mode": "minutes_15", "remainingSec": 900, "targetEndMs": 100000, "stopAfterChapterIndex": -1 },
+      "nowMs": 40000,
+      "currentChapterIndex": 2,
+      "chapterJustCompleted": false,
+      "expectedRemainingSec": 60,
+      "expectedMode": "minutes_15",
+      "expectedShouldPause": false
+    },
+    {
+      "id": "countdown_expired",
+      "state": { "mode": "minutes_15", "remainingSec": 5, "targetEndMs": 100000, "stopAfterChapterIndex": -1 },
+      "nowMs": 100000,
+      "currentChapterIndex": 2,
+      "chapterJustCompleted": false,
+      "expectedRemainingSec": 0,
+      "expectedMode": "off",
+      "expectedShouldPause": true
+    },
+    {
+      "id": "end_of_chapter_not_completed",
+      "state": { "mode": "end_of_chapter", "remainingSec": 0, "targetEndMs": 0, "stopAfterChapterIndex": 3 },
+      "nowMs": 50000,
+      "currentChapterIndex": 3,
+      "chapterJustCompleted": false,
+      "expectedRemainingSec": 0,
+      "expectedMode": "end_of_chapter",
+      "expectedShouldPause": false
+    },
+    {
+      "id": "end_of_chapter_completed",
+      "state": { "mode": "end_of_chapter", "remainingSec": 0, "targetEndMs": 0, "stopAfterChapterIndex": 3 },
+      "nowMs": 55000,
+      "currentChapterIndex": 3,
+      "chapterJustCompleted": true,
+      "expectedRemainingSec": 0,
+      "expectedMode": "off",
+      "expectedShouldPause": true
+    }
+  ],
+  "sentenceLocateCases": [
+    {
+      "id": "exact_middle_page",
+      "pages": [
+        { "pageIndex": 0, "startCharOffset": 0, "endCharOffset": 120 },
+        { "pageIndex": 1, "startCharOffset": 120, "endCharOffset": 240 },
+        { "pageIndex": 2, "startCharOffset": 240, "endCharOffset": 360 }
+      ],
+      "sentenceStart": 135,
+      "sentenceEnd": 175,
+      "expectedPageIndex": 1,
+      "expectedHighlightStart": 135,
+      "expectedHighlightEnd": 175
+    },
+    {
+      "id": "cross_page_clamped",
+      "pages": [
+        { "pageIndex": 0, "startCharOffset": 0, "endCharOffset": 100 },
+        { "pageIndex": 1, "startCharOffset": 100, "endCharOffset": 200 }
+      ],
+      "sentenceStart": 85,
+      "sentenceEnd": 130,
+      "expectedPageIndex": 0,
+      "expectedHighlightStart": 85,
+      "expectedHighlightEnd": 100
+    }
+  ],
+  "lookupNormalizeCases": [
+    { "raw": "  “Algorithm”！\n ", "expected": "Algorithm" },
+    { "raw": "【画蛇添足】。", "expected": "画蛇添足" },
+    { "raw": "  multi\n  line\t  query  ", "expected": "multi line query" }
+  ],
+  "allBooksMarkdownCase": {
+    "exportedDateLabel": "2026-11-28",
+    "items": [
+      {
+        "bookId": "b1",
+        "bookTitle": "测试书一",
+        "bookAuthor": "作者甲",
+        "bookmarks": [
+          { "id": "bm1", "chapterIndex": 1, "chapterTitle": "第二章", "charOffset": 20, "snippet": "书签摘录", "deleted": false },
+          { "id": "bm_del", "chapterIndex": 0, "chapterTitle": "第一章", "charOffset": 0, "snippet": "已删除", "deleted": true }
+        ],
+        "highlights": [
+          { "id": "hl1", "chapterIndex": 0, "chapterTitle": "第一章", "startCharOffset": 10, "quoteText": "高亮原文", "noteText": "我的想法", "color": "blue", "deleted": false }
+        ]
+      },
+      {
+        "bookId": "b2",
+        "bookTitle": "无笔记空书",
+        "bookAuthor": "作者乙",
+        "bookmarks": [],
+        "highlights": []
+      }
+    ],
+    "mustContain": [
+      "# OmniReader 全部笔记归档",
+      "导出日期：2026-11-28",
+      "书籍总数：1",
+      "书签总数：1",
+      "划线批注总数：1",
+      "## 《测试书一》 · 作者甲",
+      "高亮原文",
+      "我的想法",
+      "书签摘录"
+    ],
+    "mustNotContain": ["已删除", "无笔记空书"]
+  }
+}

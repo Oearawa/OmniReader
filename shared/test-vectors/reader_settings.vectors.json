@@ -1,0 +1,287 @@
+{
+  "version": 1,
+  "description": "Cross-platform reader settings schema validation and boundary clamping vectors.",
+  "validSamples": [
+    {
+      "id": "rs_valid_default",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "sepia",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.6,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0
+      }
+    },
+    {
+      "id": "rs_valid_boundaries",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "dark",
+        "fontSizeSp": 36,
+        "lineHeightMultiplier": 2.4,
+        "letterSpacingEm": 0.3,
+        "paragraphSpacingDp": 32,
+        "pageTurnMode": "none",
+        "dualColumnMode": "double",
+        "ttsSpeechRate": 2.0
+      }
+    },
+    {
+      "id": "rs_valid_simulation",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "sepia",
+        "fontSizeSp": 20,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.04,
+        "paragraphSpacingDp": 12,
+        "pageTurnMode": "simulation",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.25
+      }
+    },
+    {
+      "id": "rs_valid_scroll",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "light",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.6,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "scroll",
+        "dualColumnMode": "single",
+        "ttsSpeechRate": 1.0
+      }
+    },
+    {
+      "id": "rs_valid_publishing_green",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "green",
+        "fontSizeSp": 19,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0,
+        "horizontalMarginDp": 28,
+        "paragraphSpacingEm": 0.5,
+        "firstLineIndent": true,
+        "fontFamily": "serif",
+        "typographyMode": "purified"
+      }
+    },
+    {
+      "id": "rs_valid_custom_font",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "sepia",
+        "fontSizeSp": 19,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0,
+        "fontFamily": "custom:source_han_serif_01",
+        "typographyMode": "purified"
+      }
+    },
+    {
+      "id": "rs_valid_custom_theme",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "custom:warm_paper_01",
+        "fontSizeSp": 19,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0
+      }
+    },
+    {
+      "id": "rs_valid_feature_modules_partial_off",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "sepia",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0,
+        "featureModules": {
+          "ttsEnabled": true,
+          "syncAndBackupEnabled": true,
+          "transferAndOpdsEnabled": false,
+          "statsAndCustomStylingEnabled": false
+        }
+      }
+    }
+  ],
+  "invalidSamples": [
+    {
+      "id": "rs_invalid_custom_theme_traversal",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "custom:../evil",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.5,
+        "letterSpacingEm": 0.0,
+        "paragraphSpacingDp": 8,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0
+      }
+    },
+    {
+      "id": "rs_invalid_custom_font_traversal",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "light",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.5,
+        "letterSpacingEm": 0.0,
+        "paragraphSpacingDp": 8,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0,
+        "fontFamily": "custom:../evil"
+      }
+    },
+    {
+      "id": "rs_invalid_font_too_small",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "light",
+        "fontSizeSp": 8,
+        "lineHeightMultiplier": 1.5,
+        "letterSpacingEm": 0.0,
+        "paragraphSpacingDp": 8,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "single",
+        "ttsSpeechRate": 1.0
+      }
+    },
+    {
+      "id": "rs_invalid_theme_and_tts",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "neon",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.5,
+        "letterSpacingEm": 0.0,
+        "paragraphSpacingDp": 8,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 3.5
+      }
+    },
+    {
+      "id": "rs_invalid_feature_modules_unknown_key",
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "sepia",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0,
+        "featureModules": {
+          "nonExistentModule": true
+        }
+      }
+    }
+  ],
+  "clampingCases": [
+    {
+      "id": "rs_clamp_low_and_high",
+      "input": {
+        "theme": "unknown_theme",
+        "fontSizeSp": 4,
+        "lineHeightMultiplier": 4.0,
+        "letterSpacingEm": -0.5,
+        "paragraphSpacingDp": 99,
+        "pageTurnMode": "flip",
+        "dualColumnMode": "quad",
+        "ttsSpeechRate": 5.0,
+        "typographyMode": "invalid_mode"
+      },
+      "expected": {
+        "schemaVersion": 1,
+        "theme": "sepia",
+        "fontSizeSp": 12,
+        "lineHeightMultiplier": 2.4,
+        "letterSpacingEm": 0.0,
+        "paragraphSpacingDp": 32,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 2.0,
+        "typographyMode": "purified"
+      }
+    },
+    {
+      "id": "rs_migrate_legacy_cover_to_slide",
+      "input": {
+        "theme": "sepia",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "cover",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0,
+        "typographyMode": "purified"
+      },
+      "expected": {
+        "schemaVersion": 1,
+        "theme": "sepia",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0,
+        "typographyMode": "purified"
+      }
+    },
+    {
+      "id": "rs_migrate_legacy_publisher_to_purified",
+      "input": {
+        "theme": "sepia",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0,
+        "typographyMode": "publisher"
+      },
+      "expected": {
+        "schemaVersion": 1,
+        "theme": "sepia",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "auto",
+        "ttsSpeechRate": 1.0,
+        "typographyMode": "purified"
+      }
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <title>OmniReader EPUB</title>
+  <style>
+    :root {
+      --omni-bg: #F6F1E3;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: var(--omni-bg);
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    #omni-stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: var(--omni-bg);
+    }
+    foliate-view {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+  <script>
+    // ES2024 Object.groupBy / Map.groupBy polyfill for older Chromium WebView / ArkWeb builds
+    if (typeof Object.groupBy !== 'function') {
+      Object.groupBy = function (items, callbackFn) {
+        var obj = Object.create(null);
+        var idx = 0;
+        for (var item of items) {
+          var key = callbackFn(item, idx++);
+          if (obj[key]) obj[key].push(item);
+          else obj[key] = [item];
+        }
+        return obj;
+      };
+    }
+    if (typeof Map.groupBy !== 'function') {
+      Map.groupBy = function (items, callbackFn) {
+        var map = new Map();
+        var idx = 0;
+        for (var item of items) {
+          var key = callbackFn(item, idx++);
+          if (map.has(key)) map.get(key).push(item);
+          else map.set(key, [item]);
+        }
+        return map;
+      };
+    }
+    // Race-free queue in case Native calls openBook before ES module finishes importing
+    window.__OMNI_PENDING_OPEN__ = null;
+    window.__OMNI_PENDING_CONFIG__ = null;
+    window.OmniFoliateHost = {
+      isReady: false,
+      openBook: function (opts) { window.__OMNI_PENDING_OPEN__ = opts; },
+      applyConfig: function (cfg) { window.__OMNI_PENDING_CONFIG__ = cfg; },
+      goTo: function () {},
+      goToCfi: function () {},
+      goToFragment: function () {},
+      nextPage: function () {},
+      prevPage: function () {},
+      restoreHighlights: function () {},
+      createHighlightFromSelection: function () { return null; }
+    };
+  </script>
+</head>
+<body>
+  <div id="omni-stage">
+    <foliate-view id="omni-foliate-view"></foliate-view>
+  </div>
+  <script type="module" src="./omni-foliate-host.js"></script>
+</body>
+</html>

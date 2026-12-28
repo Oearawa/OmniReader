@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.dev/schemas/book.schema.json",
+  "title": "Book",
+  "description": "Cross-platform bookshelf item model shared by Android and HarmonyOS.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bookId",
+    "format",
+    "title",
+    "author",
+    "sourceType",
+    "totalChapters",
+    "addedAt",
+    "lastReadAt",
+    "progressRatio"
+  ],
+  "properties": {
+    "bookId": {
+      "type": "string",
+      "pattern": "^(local|web):[0-9a-f]{64}$",
+      "description": "Deterministic cross-platform book identifier: local:<partialHash> or web:<sha256(normalize(title|author))>."
+    },
+    "format": {
+      "type": "string",
+      "enum": ["TXT", "EPUB", "MOBI", "AZW3", "FB2", "PDF", "WEB"]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "author": {
+      "type": "string"
+    },
+    "coverUri": {
+      "type": ["string", "null"]
+    },
+    "sourceType": {
+      "type": "string",
+      "enum": ["LOCAL"]
+    },
+    "localPath": {
+      "type": ["string", "null"],
+      "description": "Platform-specific local file URI/path when sourceType is LOCAL."
+    },
+    "fileSize": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Total byte size of the local file."
+    },
+    "partialHash": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase SHA-256 hex digest computed by the OmniReader partial hash algorithm."
+    },
+    "charset": {
+      "type": ["string", "null"],
+      "description": "Detected text encoding for TXT files (e.g. UTF-8, GB18030, UTF-16LE)."
+    },
+    "totalChapters": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "addedAt": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "UTC epoch milliseconds when the book was added to the shelf."
+    },
+    "lastReadAt": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "UTC epoch milliseconds when the book was last opened or read."
+    },
+    "progressRatio": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "currentLocator": {
+      "anyOf": [
+        { "$ref": "locator.schema.json" },
+        { "type": "null" }
+      ]
+    },
+    "groupName": {
+      "type": ["string", "null"]
+    },
+    "inBookshelf": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the book is explicitly added to the visible bookshelf (false for trial-reading online books)."
+    },
+    "isPinned": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the book is pinned to the top of the bookshelf."
+    },
+    "chapterRegexOverride": {
+      "type": ["string", "null"],
+      "description": "Optional per-book TXT chapter split regex override."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "sourceType": { "const": "LOCAL" } },
+        "required": ["sourceType"]
+      },
+      "then": {
+        "required": ["partialHash", "fileSize"],
+        "properties": {
+          "partialHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "fileSize": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  ]
+}

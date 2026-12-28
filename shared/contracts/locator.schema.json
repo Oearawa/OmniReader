@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.dev/schemas/locator.schema.json",
+  "title": "Locator",
+  "description": "Unified cross-platform reading position locator across TXT, EPUB, PDF, and WEB formats.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "progressRatio"],
+  "properties": {
+    "format": {
+      "type": "string",
+      "enum": ["TXT", "EPUB", "MOBI", "AZW3", "FB2", "PDF", "WEB"],
+      "description": "Book format that determines which positional fields are authoritative."
+    },
+    "progressRatio": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Overall reading progress normalized to [0.0, 1.0]."
+    },
+    "chapterIndex": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Zero-based chapter index (required for TXT and WEB)."
+    },
+    "chapterTitle": {
+      "type": ["string", "null"],
+      "description": "Chapter title used for display and cross-source fuzzy matching."
+    },
+    "charOffset": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Zero-based UTF-16 code unit / character offset within the current chapter (required for TXT and WEB)."
+    },
+    "anchorText": {
+      "type": ["string", "null"],
+      "maxLength": 128,
+      "description": "Short verbatim text snippet starting at charOffset for resilient anchor fallback search."
+    },
+    "epubCfi": {
+      "type": ["string", "null"],
+      "pattern": "^epubcfi\\(.+\\)$",
+      "description": "Standard EPUB Canonical Fragment Identifier (required for EPUB)."
+    },
+    "pageIndex": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Zero-based page index (required for PDF)."
+    },
+    "scrollYRatio": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Vertical scroll offset ratio within the current PDF page (required for PDF)."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "format": { "const": "TXT" } },
+        "required": ["format"]
+      },
+      "then": {
+        "required": ["chapterIndex", "charOffset"],
+        "properties": {
+          "chapterIndex": { "type": "integer", "minimum": 0 },
+          "charOffset": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "format": { "enum": ["EPUB", "MOBI", "AZW3", "FB2"] } },
+        "required": ["format"]
+      },
+      "then": {
+        "required": ["epubCfi"],
+        "properties": {
+          "epubCfi": { "type": "string", "pattern": "^epubcfi\\(.+\\)$" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "format": { "const": "PDF" } },
+        "required": ["format"]
+      },
+      "then": {
+        "required": ["pageIndex", "scrollYRatio"],
+        "properties": {
+          "pageIndex": { "type": "integer", "minimum": 0 },
+          "scrollYRatio": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "format": { "const": "WEB" } },
+        "required": ["format"]
+      },
+      "then": {
+        "required": ["chapterIndex", "chapterTitle", "charOffset"],
+        "properties": {
+          "chapterIndex": { "type": "integer", "minimum": 0 },
+          "chapterTitle": { "type": "string", "minLength": 1 },
+          "charOffset": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  ]
+}

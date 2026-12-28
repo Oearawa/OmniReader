@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.local/schemas/reader_settings.schema.json",
+  "title": "ReaderSettings",
+  "description": "Cross-platform persisted reader typography, layout, and TTS preferences.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "theme",
+    "fontSizeSp",
+    "lineHeightMultiplier",
+    "letterSpacingEm",
+    "paragraphSpacingDp",
+    "pageTurnMode",
+    "dualColumnMode",
+    "ttsSpeechRate"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "theme": {
+      "type": "string",
+      "anyOf": [
+        { "enum": ["light", "sepia", "green", "dark"] },
+        { "pattern": "^custom:[a-zA-Z0-9_-]{1,64}$" }
+      ]
+    },
+    "fontSizeSp": {
+      "type": "number",
+      "minimum": 12,
+      "maximum": 36
+    },
+    "lineHeightMultiplier": {
+      "type": "number",
+      "minimum": 1.2,
+      "maximum": 2.4
+    },
+    "letterSpacingEm": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 0.3
+    },
+    "paragraphSpacingDp": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 32
+    },
+    "pageTurnMode": {
+      "type": "string",
+      "enum": ["slide", "simulation", "scroll", "none"]
+    },
+    "dualColumnMode": {
+      "type": "string",
+      "enum": ["auto", "single", "double"]
+    },
+    "ttsSpeechRate": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 2.0
+    },
+    "horizontalMarginDp": {
+      "type": "number",
+      "minimum": 12,
+      "maximum": 40
+    },
+    "paragraphSpacingEm": {
+      "type": "number",
+      "minimum": 0.2,
+      "maximum": 1.2
+    },
+    "firstLineIndent": {
+      "type": "boolean"
+    },
+    "fontFamily": {
+      "type": "string",
+      "anyOf": [
+        { "enum": ["system", "serif", "kai", "book"] },
+        { "pattern": "^custom:[a-zA-Z0-9_-]{1,64}$" }
+      ]
+    },
+    "typographyMode": {
+      "type": "string",
+      "enum": ["purified"]
+    },
+    "darkMode": {
+      "type": "string",
+      "enum": ["system", "light", "dark"]
+    },
+    "appTheme": {
+      "type": "string",
+      "enum": ["paper", "ivory", "sage", "mist", "sakura", "obsidian"]
+    },
+    "keepScreenOn": {
+      "type": "boolean"
+    },
+    "volumeKeyTurn": {
+      "type": "boolean"
+    },
+    "volumeKeyInvert": {
+      "type": "boolean"
+    },
+    "leftTapNextPage": {
+      "type": "boolean"
+    },
+    "preloadChapterCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20
+    },
+    "chineseConversionMode": {
+      "type": "string",
+      "enum": ["none", "t2s", "s2t"]
+    },
+    "tapZonePreset": {
+      "type": "string",
+      "enum": ["default", "left_next", "full_next", "custom"]
+    },
+    "nineGridTapActions": {
+      "type": "string"
+    },
+    "autoTurnIntervalSec": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60
+    },
+    "featureModules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ttsEnabled": { "type": "boolean" },
+        "syncAndBackupEnabled": { "type": "boolean" },
+        "transferAndOpdsEnabled": { "type": "boolean" },
+        "statsAndCustomStylingEnabled": { "type": "boolean" }
+      }
+    },
+    "updatedAt": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

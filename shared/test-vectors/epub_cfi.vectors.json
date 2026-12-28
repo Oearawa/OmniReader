@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "description": "Cross-platform EPUB CFI parsing, generation, ordering, validation, and EPUB 2/3 container parsing test vectors.",
+  "cfiCases": [
+    {
+      "id": "cfi_01_valid_spine0_basic",
+      "cfi": "epubcfi(/6/2!/4/2/1:0)",
+      "expectValid": true,
+      "expectedSpineIndex": 0,
+      "expectedSpineStep": 2,
+      "expectedIdAssertion": null,
+      "expectedCharOffset": 0
+    },
+    {
+      "id": "cfi_02_valid_spine4_with_assertion",
+      "cfi": "epubcfi(/6/10[chap05]!/4/2/14/1:22)",
+      "expectValid": true,
+      "expectedSpineIndex": 4,
+      "expectedSpineStep": 10,
+      "expectedIdAssertion": "chap05",
+      "expectedCharOffset": 22
+    },
+    {
+      "id": "cfi_03_valid_spine8_no_offset",
+      "cfi": "epubcfi(/6/18[chap08]!/4/2/6)",
+      "expectValid": true,
+      "expectedSpineIndex": 8,
+      "expectedSpineStep": 18,
+      "expectedIdAssertion": "chap08",
+      "expectedCharOffset": 0
+    },
+    {
+      "id": "cfi_04_valid_nested_steps",
+      "cfi": "epubcfi(/6/4[intro]!/4/6/2/4/1:128)",
+      "expectValid": true,
+      "expectedSpineIndex": 1,
+      "expectedSpineStep": 4,
+      "expectedIdAssertion": "intro",
+      "expectedCharOffset": 128
+    },
+    {
+      "id": "cfi_05_invalid_missing_wrapper",
+      "cfi": "/6/2!/4/2/1:0",
+      "expectValid": false,
+      "expectedSpineIndex": -1
+    },
+    {
+      "id": "cfi_06_invalid_odd_spine_step",
+      "cfi": "epubcfi(/6/3!/4/2/1:0)",
+      "expectValid": false,
+      "expectedSpineIndex": -1
+    },
+    {
+      "id": "cfi_07_invalid_zero_spine_step",
+      "cfi": "epubcfi(/6/0!/4/2/1:0)",
+      "expectValid": false,
+      "expectedSpineIndex": -1
+    },
+    {
+      "id": "cfi_08_invalid_missing_indirection",
+      "cfi": "epubcfi(/6/4/4/2/1:0)",
+      "expectValid": false,
+      "expectedSpineIndex": -1
+    },
+    {
+      "id": "cfi_09_invalid_negative_offset",
+      "cfi": "epubcfi(/6/4!/4/2/1:-5)",
+      "expectValid": false,
+      "expectedSpineIndex": -1
+    },
+    {
+      "id": "cfi_10_invalid_empty_string",
+      "cfi": "",
+      "expectValid": false,
+      "expectedSpineIndex": -1
+    }
+  ],
+  "orderingCases": [
+    {
+      "id": "ord_01_spine_order",
+      "a": "epubcfi(/6/2!/4/10/1:50)",
+      "b": "epubcfi(/6/4!/4/2/1:0)",
+      "expected": -1
+    },
+    {
+      "id": "ord_02_paragraph_order",
+      "a": "epubcfi(/6/6!/4/2/1:99)",
+      "b": "epubcfi(/6/6!/4/4/1:0)",
+      "expected": -1
+    },
+    {
+      "id": "ord_03_char_offset_order",
+      "a": "epubcfi(/6/6!/4/4/1:30)",
+      "b": "epubcfi(/6/6!/4/4/1:10)",
+      "expected": 1
+    },
+    {
+      "id": "ord_04_equal",
+      "a": "epubcfi(/6/18[chap08]!/4/2/14/1:22)",
+      "b": "epubcfi(/6/18[chap08]!/4/2/14/1:22)",
+      "expected": 0
+    }
+  ],
+  "containerCases": [
+    {
+      "id": "epub3_minimal_nav",
+      "containerXml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"OEBPS/content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>",
+      "opfPath": "OEBPS/content.opf",
+      "opfXml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><package version=\"3.0\" xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>三体</dc:title><dc:creator>刘慈欣</dc:creator></metadata><manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"cover\" href=\"images/cover.jpg\" media-type=\"image/jpeg\" properties=\"cover-image\"/><item id=\"c1\" href=\"text/ch1.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"c2\" href=\"text/ch2.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"c1\"/><itemref idref=\"c2\"/></spine></package>",
+      "tocXml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><body><nav epub:type=\"toc\"><ol><li><a href=\"text/ch1.xhtml\">第一章 科学边界</a></li><li><a href=\"text/ch2.xhtml\">第二章 台球</a></li></ol></nav></body></html>",
+      "expectedTitle": "三体",
+      "expectedAuthor": "刘慈欣",
+      "expectedCoverHref": "OEBPS/images/cover.jpg",
+      "expectedSpineHrefs": ["OEBPS/text/ch1.xhtml", "OEBPS/text/ch2.xhtml"],
+      "expectedTocTitles": ["第一章 科学边界", "第二章 台球"]
+    },
+    {
+      "id": "epub2_minimal_ncx",
+      "containerXml": "<?xml version=\"1.0\"?><container version=\"1.0\"><rootfiles><rootfile full-path=\"content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>",
+      "opfPath": "content.opf",
+      "opfXml": "<?xml version=\"1.0\"?><package version=\"2.0\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>The Time Machine</dc:title><dc:creator>H. G. Wells</dc:creator></metadata><manifest><item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/><item id=\"p1\" href=\"ch1.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"p2\" href=\"ch2.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine toc=\"ncx\"><itemref idref=\"p1\"/><itemref idref=\"p2\"/></spine></package>",
+      "tocXml": "<?xml version=\"1.0\"?><ncx><navMap><navPoint id=\"n1\"><navLabel><text>Introduction</text></navLabel><content src=\"ch1.xhtml\"/></navPoint><navPoint id=\"n2\"><navLabel><text>The Machine</text></navLabel><content src=\"ch2.xhtml\"/></navPoint></navMap></ncx>",
+      "expectedTitle": "The Time Machine",
+      "expectedAuthor": "H. G. Wells",
+      "expectedCoverHref": null,
+      "expectedSpineHrefs": ["ch1.xhtml", "ch2.xhtml"],
+      "expectedTocTitles": ["Introduction", "The Machine"]
+    }
+  ],
+  "tocResolutionCases": [
+    {
+      "id": "toc_01_parent_relative_with_fragment",
+      "tocFilePath": "OEBPS/Text/nav.xhtml",
+      "rawHref": "../Text/ch01.xhtml#p1",
+      "spineHrefs": [
+        "OEBPS/Text/ch01.xhtml",
+        "OEBPS/Text/ch02.xhtml",
+        "OEBPS/Text/第1章.xhtml",
+        "OEBPS/chapters/ch03.xhtml"
+      ],
+      "expectedPath": "OEBPS/Text/ch01.xhtml",
+      "expectedFragment": "p1",
+      "expectedSpineIndex": 0
+    },
+    {
+      "id": "toc_02_current_dir_relative",
+      "tocFilePath": "OEBPS/Text/nav.xhtml",
+      "rawHref": "./ch02.xhtml",
+      "spineHrefs": [
+        "OEBPS/Text/ch01.xhtml",
+        "OEBPS/Text/ch02.xhtml",
+        "OEBPS/Text/第1章.xhtml",
+        "OEBPS/chapters/ch03.xhtml"
+      ],
+      "expectedPath": "OEBPS/Text/ch02.xhtml",
+      "expectedFragment": null,
+      "expectedSpineIndex": 1
+    },
+    {
+      "id": "toc_03_url_encoded_chinese_with_fragment",
+      "tocFilePath": "OEBPS/toc.ncx",
+      "rawHref": "Text/%E7%AC%AC1%E7%AB%A0.xhtml#title",
+      "spineHrefs": [
+        "OEBPS/Text/ch01.xhtml",
+        "OEBPS/Text/ch02.xhtml",
+        "OEBPS/Text/第1章.xhtml",
+        "OEBPS/chapters/ch03.xhtml"
+      ],
+      "expectedPath": "OEBPS/Text/第1章.xhtml",
+      "expectedFragment": "title",
+      "expectedSpineIndex": 2
+    },
+    {
+      "id": "toc_04_unique_filename_fallback",
+      "tocFilePath": "OEBPS/toc.ncx",
+      "rawHref": "ch03.xhtml#sec2",
+      "spineHrefs": [
+        "OEBPS/Text/ch01.xhtml",
+        "OEBPS/Text/ch02.xhtml",
+        "OEBPS/Text/第1章.xhtml",
+        "OEBPS/chapters/ch03.xhtml"
+      ],
+      "expectedPath": "OEBPS/ch03.xhtml",
+      "expectedFragment": "sec2",
+      "expectedSpineIndex": 3
+    }
+  ],
+  "resourceUrlCases": [
+    {
+      "id": "res_01_chinese_with_query_and_fragment",
+      "virtualUrl": "https://epub.omnireader.local/OEBPS/Text/%E7%AC%AC1%E7%AB%A0.xhtml?v=2#title",
+      "expectedNormalizedPath": "OEBPS/Text/第1章.xhtml"
+    },
+    {
+      "id": "res_02_parent_dots_and_double_slash",
+      "virtualUrl": "https://epub.omnireader.local//OEBPS/Text/../Images/cover.jpg#top",
+      "expectedNormalizedPath": "OEBPS/Images/cover.jpg"
+    },
+    {
+      "id": "res_03_dot_segment_and_query",
+      "virtualUrl": "https://epub.omnireader.local/OEBPS/./styles/main.css?cache=1",
+      "expectedNormalizedPath": "OEBPS/styles/main.css"
+    }
+  ]
+}

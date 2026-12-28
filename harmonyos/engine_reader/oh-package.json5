@@ -1,0 +1,11 @@
+{
+  "name": "engine_reader",
+  "version": "0.1.0",
+  "description": "Unified ReaderEngine interface and format router for HarmonyOS.",
+  "main": "Index.ets",
+  "author": "omnireader",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "core_model": "file:../core_model"
+  }
+}

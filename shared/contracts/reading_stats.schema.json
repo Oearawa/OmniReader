@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.local/contracts/reading_stats.schema.json",
+  "title": "ReadingStatsBundle",
+  "description": "Cross-platform schema for F021 active reading duration sessions and WebDAV sync payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "updatedAt",
+    "sessions"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "updatedAt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sessionId",
+          "bookId",
+          "bookFingerprint",
+          "bookTitle",
+          "dateKey",
+          "durationSec",
+          "startedAt",
+          "endedAt",
+          "deviceId"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bookId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bookFingerprint": {
+            "type": "string"
+          },
+          "bookTitle": {
+            "type": "string"
+          },
+          "dateKey": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "durationSec": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "startedAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "endedAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deviceId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

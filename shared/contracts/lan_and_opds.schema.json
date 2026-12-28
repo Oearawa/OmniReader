@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.local/contracts/lan_and_opds.schema.json",
+  "title": "LanAndOpdsBundle",
+  "description": "Cross-platform schema for F026 LAN Wi-Fi transfer records and OPDS 1.2 catalog/feed models.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["catalog", "feed", "transferRecord"],
+  "properties": {
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["catalogId", "name", "baseUrl", "createdAt", "updatedAt"],
+      "properties": {
+        "catalogId": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "baseUrl": { "type": "string", "pattern": "^https?://.+" },
+        "username": { "type": ["string", "null"] },
+        "password": { "type": ["string", "null"] },
+        "createdAt": { "type": "integer", "minimum": 0 },
+        "updatedAt": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "feed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "feedUrl", "entries"],
+      "properties": {
+        "title": { "type": "string" },
+        "feedUrl": { "type": "string", "minLength": 1 },
+        "nextPageUrl": { "type": ["string", "null"] },
+        "searchTemplateUrl": { "type": ["string", "null"] },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "author", "summary", "isNavigation", "acquisitions"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "title": { "type": "string", "minLength": 1 },
+              "author": { "type": "string" },
+              "summary": { "type": "string" },
+              "coverUrl": { "type": ["string", "null"] },
+              "navigationUrl": { "type": ["string", "null"] },
+              "language": { "type": ["string", "null"] },
+              "isNavigation": { "type": "boolean" },
+              "acquisitions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["href", "mimeType", "format"],
+                  "properties": {
+                    "href": { "type": "string", "minLength": 1 },
+                    "mimeType": { "type": "string", "minLength": 1 },
+                    "format": { "type": "string", "enum": ["epub", "mobi", "azw3", "fb2", "txt", "pdf"] },
+                    "title": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "transferRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fileName", "format", "sizeBytes", "receivedAt", "bookId", "status"],
+      "properties": {
+        "fileName": { "type": "string", "minLength": 1 },
+        "format": { "type": "string", "enum": ["EPUB", "MOBI", "AZW3", "FB2", "TXT", "PDF"] },
+        "sizeBytes": { "type": "integer", "minimum": 0 },
+        "receivedAt": { "type": "integer", "minimum": 0 },
+        "bookId": { "type": "string" },
+        "status": { "type": "string", "enum": ["IMPORTED", "DUPLICATE", "FAILED"] }
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Node / Shared
+node_modules/
+npm-debug.log*
+shared/epub-runtime/dist/
+.tmp/
+HANDOFF.md
+.hvigor/
+
+# Local test books & signing materials
+*.epub
+*.azw3
+*.azw
+*.mobi
+*.p12
+*.cer
+*.p7b
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/**/build/
+android/feature-ui/src/main/assets/epub/
+android/app/src/debug/assets/debug_books/
+android/app/src/main/assets/debug_books/
+android/keystore/
+*.jks
+*.keystore
+
+# HarmonyOS
+harmonyos/.hvigor/
+harmonyos/oh_modules/
+harmonyos/**/oh_modules/
+harmonyos/**/build/
+harmonyos/**/.test/
+harmonyos/**/oh-package-lock.json5
+harmonyos/**/*.generated.ets
+harmonyos/entry/src/main/resources/rawfile/epub/
+harmonyos/entry/src/main/resources/rawfile/debug_books/

@@ -1,0 +1,515 @@
+import { curves } from '@kit.ArkUI';
+import { SegmentedPillOption } from './WeReadTheme';
+import {
+  APP_THEME_STORAGE_KEY,
+  OMNI_LIGHT_SURFACE_PALETTE,
+  OMNI_MOTION,
+  OMNI_REDUCE_MOTION_STORAGE_KEY,
+  OMNI_SHAPES,
+  OMNI_SPACING,
+  OmniGlassStyle,
+  OmniSurfacePalette,
+  resolveOmniSurfacePalette,
+  resolvePressScale,
+  resolveReaderGlassStyle,
+} from './OmniDesignTokens';
+
+const PILL_TRACK_PADDING_VP: number = 3;
+const PILL_ITEM_HEIGHT_VP: number = 34;
+
+@Component
+export struct OmniGlassSurface {
+  @Prop glassStyle: OmniGlassStyle = resolveReaderGlassStyle(OMNI_LIGHT_SURFACE_PALETTE.paperCanvas, false);
+  @Prop radiusVp: number = OMNI_SHAPES.radiusCard;
+  @Prop enableBlur: boolean = true;
+  @Prop shadowRadius: number = 12;
+  @BuilderParam content: () => void = this.emptyContent;
+
+  @Builder
+  private emptyContent(): void {
+  }
+
+  private resolvedShadow(): ShadowOptions {
+    if (this.shadowRadius <= 0) {
+      return {
+        radius: 0,
+        color: '#00000000',
+        offsetX: 0,
+        offsetY: 0,
+      };
+    }
+    return {
+      radius: this.shadowRadius,
+      color: this.glassStyle.isDark ? '#47000000' : '#1A000000',
+      offsetX: 0,
+      offsetY: 4,
+    };
+  }
+
+  private topInsetVp(): number {
+    return Math.min(this.radiusVp, 18);
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.Top }) {
+      Column() {
+        this.content()
+      }
+      .width('100%')
+
+      Row() {
+        Column()
+          .layoutWeight(1)
+          .height(OMNI_SHAPES.hairlineWidth)
+          .backgroundColor(this.glassStyle.strokeTopHex)
+      }
+      .width('100%')
+      .padding({ left: this.topInsetVp(), right: this.topInsetVp() })
+      .hitTestBehavior(HitTestMode.None)
+    }
+    .borderRadius(this.radiusVp)
+    .backgroundColor(this.enableBlur ? this.glassStyle.fillHex : this.glassStyle.fillFallbackHex)
+    .backdropBlur(this.enableBlur ? this.glassStyle.blurRadius : 0)
+    .border({
+      width: OMNI_SHAPES.borderWidth,
+      color: this.glassStyle.strokeOuterHex,
+    })
+    .shadow(this.resolvedShadow())
+    .clip(true)
+  }
+}
+
+export function omniGlassCardFillHex(isDark: boolean): string {
+  return isDark ? '#14FFFFFF' : '#A6FFFFFF';
+}
+
+export function resolveOmniGlassSheetOptions(
+  isDark: boolean,
+  onDisappear?: () => void,
+): SheetOptions {
+  const pal: OmniSurfacePalette = resolveOmniSurfacePalette(isDark);
+  return {
+    detents: [SheetSize.FIT_CONTENT],
+    dragBar: true,
+    showClose: false,
+    blurStyle: isDark ? BlurStyle.BACKGROUND_THICK : BlurStyle.BACKGROUND_REGULAR,
+    backgroundColor: pal.glassFill,
+    preferType: SheetType.BOTTOM,
+    onDisappear: onDisappear,
+  };
+}
+
+@Component
+export struct OmniGlassSheetSurface {
+  @Prop isDark: boolean = false;
+  @Prop radiusVp: number = OMNI_SHAPES.radiusSheet;
+  @BuilderParam content: () => void = this.emptyContent;
+
+  @Builder
+  private emptyContent(): void {
+  }
+
+  private pal(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.isDark);
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.Top }) {
+      Column() {
+        this.content()
+      }
+      .width('100%')
+
+      Row() {
+        Column()
+          .layoutWeight(1)
+          .height(OMNI_SHAPES.hairlineWidth)
+          .backgroundColor(this.pal().glassStrokeTop)
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20 })
+      .hitTestBehavior(HitTestMode.None)
+    }
+    .width('100%')
+    .borderRadius({ topLeft: this.radiusVp, topRight: this.radiusVp, bottomLeft: 0, bottomRight: 0 })
+    .backgroundColor(this.pal().glassFill)
+    .backdropBlur(this.pal().glassBlurRadius)
+    .border({
+      width: OMNI_SHAPES.borderWidth,
+      color: this.pal().glassStrokeOuter,
+    })
+    .clip(true)
+  }
+}
+
+@Component
+export struct OmniGlassDialogCard {
+  @Prop isDark: boolean = false;
+  @Prop widthPercent: string = '88%';
+  @Prop maxWidthVp: number = 440;
+  @Prop paddingVp: number = 20;
+  @BuilderParam content: () => void = this.emptyContent;
+
+  @Builder
+  private emptyContent(): void {
+  }
+
+  private pal(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.isDark);
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.Top }) {
+      Column() {
+        this.content()
+      }
+      .width('100%')
+      .padding(this.paddingVp)
+
+      Row() {
+        Column()
+          .layoutWeight(1)
+          .height(OMNI_SHAPES.hairlineWidth)
+          .backgroundColor(this.pal().glassStrokeTop)
+      }
+      .width('100%')
+      .padding({ left: 18, right: 18 })
+      .hitTestBehavior(HitTestMode.None)
+    }
+    .width(this.widthPercent)
+    .constraintSize({ maxWidth: this.maxWidthVp })
+    .borderRadius(OMNI_SHAPES.radiusCard)
+    .backgroundColor(this.pal().glassFill)
+    .backdropBlur(this.pal().glassBlurRadius)
+    .border({
+      width: OMNI_SHAPES.borderWidth,
+      color: this.pal().glassStrokeOuter,
+    })
+    .shadow({
+      radius: 16,
+      color: this.isDark ? '#47000000' : '#1F000000',
+      offsetX: 0,
+      offsetY: 6,
+    })
+    .clip(true)
+  }
+}
+
+@Component
+export struct OmniPressable {
+  @Prop isEnabled: boolean = true;
+  @Prop reduceMotion: boolean = false;
+  @StorageProp(OMNI_REDUCE_MOTION_STORAGE_KEY) globalReduceMotion: boolean = false;
+  onTap: () => void = () => {};
+  @BuilderParam content: () => void = this.emptyContent;
+
+  @State private isPressed: boolean = false;
+
+  @Builder
+  private emptyContent(): void {
+  }
+
+  private effectiveReduceMotion(): boolean {
+    return this.reduceMotion || this.globalReduceMotion;
+  }
+
+  private currentScale(): number {
+    return resolvePressScale(this.isPressed && this.isEnabled, this.effectiveReduceMotion());
+  }
+
+  private pressAnimation(): AnimateParam {
+    if (this.effectiveReduceMotion()) {
+      return { duration: 0 };
+    }
+    return {
+      curve: curves.springMotion(
+        OMNI_MOTION.pressSpringResponse,
+        OMNI_MOTION.pressSpringDampingFraction,
+      ),
+    };
+  }
+
+  build() {
+    Column() {
+      this.content()
+    }
+    .enabled(this.isEnabled)
+    .scale({ x: this.currentScale(), y: this.currentScale() })
+    .animation(this.pressAnimation())
+    .onTouch((ev: TouchEvent) => {
+      if (!this.isEnabled) {
+        if (this.isPressed) {
+          this.isPressed = false;
+        }
+        return;
+      }
+      if (ev.type === TouchType.Down) {
+        this.isPressed = true;
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.isPressed = false;
+      }
+    })
+    .onClick(() => {
+      if (this.isEnabled) {
+        this.onTap();
+      }
+    })
+  }
+}
+
+@Component
+export struct OmniMorphingPillTabs {
+  @Prop options: SegmentedPillOption[] = [];
+  @Prop selectedKey: string = '';
+  @Prop isDark: boolean = false;
+  @Prop reduceMotion: boolean = false;
+  @StorageProp(OMNI_REDUCE_MOTION_STORAGE_KEY) globalReduceMotion: boolean = false;
+  onSelect: (key: string) => void = () => {};
+
+  @State private trackInnerWidthVp: number = 0;
+
+  private palette(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.isDark);
+  }
+
+  private trackBgColor(): string {
+    return this.isDark ? this.palette().paperElevated : this.palette().paperCanvas;
+  }
+
+  private thumbBgColor(): string {
+    return this.isDark ? '#3A3D43' : '#FFFFFF';
+  }
+
+  private selectedIndex(): number {
+    for (let i = 0; i < this.options.length; i++) {
+      if (this.options[i].key === this.selectedKey) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  private pillWidthVp(): number {
+    if (this.options.length <= 0 || this.trackInnerWidthVp <= 0) {
+      return 0;
+    }
+    return this.trackInnerWidthVp / this.options.length;
+  }
+
+  private pillOffsetXVp(): number {
+    return this.selectedIndex() * this.pillWidthVp();
+  }
+
+  private slideAnimation(): AnimateParam {
+    if (this.reduceMotion || this.globalReduceMotion) {
+      return { duration: 0 };
+    }
+    return {
+      curve: curves.springMotion(
+        OMNI_MOTION.pillSlideResponse,
+        OMNI_MOTION.pillSlideDampingFraction,
+      ),
+    };
+  }
+
+  build() {
+    Row() {
+      Stack({ alignContent: Alignment.Start }) {
+        if (this.options.length > 0 && this.trackInnerWidthVp > 0 && this.selectedIndex() >= 0) {
+          Row()
+            .width(this.pillWidthVp())
+            .height(PILL_ITEM_HEIGHT_VP)
+            .borderRadius(OMNI_SHAPES.radiusPill)
+            .backgroundColor(this.thumbBgColor())
+            .border({
+              width: OMNI_SHAPES.hairlineWidth,
+              color: this.palette().inkHairline,
+            })
+            .shadow({
+              radius: 4,
+              color: this.isDark ? '#33000000' : '#1A000000',
+              offsetX: 0,
+              offsetY: 1,
+            })
+            .translate({ x: this.pillOffsetXVp() })
+            .animation(this.slideAnimation())
+            .hitTestBehavior(HitTestMode.None)
+        }
+
+        Row() {
+          ForEach(this.options, (opt: SegmentedPillOption) => {
+            Row() {
+              Text(opt.label)
+                .fontSize(12)
+                .fontWeight(opt.key === this.selectedKey ? FontWeight.Medium : FontWeight.Regular)
+                .fontColor(opt.key === this.selectedKey
+                  ? this.palette().accent
+                  : this.palette().inkSecondary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+            }
+            .layoutWeight(1)
+            .height(PILL_ITEM_HEIGHT_VP)
+            .padding({ left: OMNI_SPACING.inlineDefault, right: OMNI_SPACING.inlineDefault })
+            .alignItems(VerticalAlign.Center)
+            .justifyContent(FlexAlign.Center)
+            .borderRadius(OMNI_SHAPES.radiusPill)
+            .onClick(() => {
+              this.onSelect(opt.key);
+            })
+          }, (opt: SegmentedPillOption) => `${opt.key}_${this.selectedKey === opt.key}_${this.isDark}`)
+        }
+        .width('100%')
+        .height(PILL_ITEM_HEIGHT_VP)
+      }
+      .width('100%')
+      .height(PILL_ITEM_HEIGHT_VP)
+      .onAreaChange((_oldArea: Area, newArea: Area) => {
+        const w: number = Number(newArea.width);
+        if (Number.isFinite(w) && w > 0) {
+          this.trackInnerWidthVp = w;
+        }
+      })
+    }
+    .width('100%')
+    .padding(PILL_TRACK_PADDING_VP)
+    .borderRadius(OMNI_SHAPES.radiusPill)
+    .backgroundColor(this.trackBgColor())
+    .border({
+      width: OMNI_SHAPES.borderWidth,
+      color: this.palette().inkHairline,
+    })
+  }
+}
+
+@Component
+export struct OmniSlidingNumber {
+  @Prop @Watch('onValueChanged') valueText: string = '';
+  @Prop textColor: string = '';
+  @Prop fontSizeVp: number = 14;
+  @Prop weight: FontWeight = FontWeight.Medium;
+  @Prop reduceMotion: boolean = false;
+  @StorageProp(OMNI_REDUCE_MOTION_STORAGE_KEY) globalReduceMotion: boolean = false;
+
+  @State private displayedText: string = '';
+  @State private offsetY: number = 0;
+  @State private textOpacity: number = 1;
+
+  aboutToAppear(): void {
+    this.displayedText = this.valueText;
+  }
+
+  private onValueChanged(): void {
+    if (this.valueText === this.displayedText) {
+      return;
+    }
+    if (this.reduceMotion || this.globalReduceMotion) {
+      this.displayedText = this.valueText;
+      this.offsetY = 0;
+      this.textOpacity = 1;
+      return;
+    }
+    this.displayedText = this.valueText;
+    this.offsetY = 6;
+    this.textOpacity = 0;
+    this.getUIContext().animateTo(
+      {
+        duration: OMNI_MOTION.numberRollMs,
+        curve: Curve.EaseOut,
+      },
+      () => {
+        this.offsetY = 0;
+        this.textOpacity = 1;
+      },
+    );
+  }
+
+  private resolvedColor(): string {
+    return this.textColor.length > 0 ? this.textColor : OMNI_LIGHT_SURFACE_PALETTE.inkPrimary;
+  }
+
+  build() {
+    Text(this.displayedText)
+      .fontSize(this.fontSizeVp)
+      .fontWeight(this.weight)
+      .fontColor(this.resolvedColor())
+      .maxLines(1)
+      .translate({ y: this.offsetY })
+      .opacity(this.textOpacity)
+      .clip(true)
+  }
+}
+
+@Component
+export struct OmniGroupedCard {
+  @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
+  @Prop paddingVp: number = OMNI_SPACING.insetDefault;
+  @BuilderParam content: () => void = this.emptyContent;
+
+  @Builder
+  private emptyContent(): void {
+  }
+
+  private palette(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.isDark, this.appThemeId);
+  }
+
+  build() {
+    Column() {
+      this.content()
+    }
+    .width('100%')
+    .padding(this.paddingVp)
+    .borderRadius(OMNI_SHAPES.radiusCard)
+    .backgroundColor(this.palette().paperSurface)
+    .border({
+      width: OMNI_SHAPES.borderWidth,
+      color: this.palette().inkHairline,
+    })
+  }
+}
+
+@Component
+export struct OmniShimmerBox {
+  @Prop isDark: boolean = false;
+  @Prop widthValue: Length = '100%';
+  @Prop heightVp: number = 16;
+  @Prop radiusVp: number = OMNI_SHAPES.radiusControl;
+  @Prop reduceMotion: boolean = false;
+  @StorageProp(OMNI_REDUCE_MOTION_STORAGE_KEY) globalReduceMotion: boolean = false;
+
+  @State private shimmerOpacity: number = 0.65;
+
+  private effectiveReduceMotion(): boolean {
+    return this.reduceMotion || this.globalReduceMotion;
+  }
+
+  aboutToAppear(): void {
+    if (this.effectiveReduceMotion()) {
+      this.shimmerOpacity = 0.65;
+      return;
+    }
+    this.shimmerOpacity = 0.48;
+    this.getUIContext().animateTo(
+      {
+        duration: 900,
+        curve: Curve.EaseInOut,
+        iterations: -1,
+        playMode: PlayMode.Alternate,
+      },
+      () => {
+        this.shimmerOpacity = 0.88;
+      },
+    );
+  }
+
+  build() {
+    Row()
+      .width(this.widthValue)
+      .height(this.heightVp)
+      .borderRadius(this.radiusVp)
+      .backgroundColor(this.isDark ? '#2C2F36' : '#E7E4DC')
+      .opacity(this.effectiveReduceMotion() ? 0.65 : this.shimmerOpacity)
+  }
+}

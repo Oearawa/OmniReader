@@ -1,0 +1,145 @@
+{
+  "schemaSamples": [
+    {
+      "id": "valid-manifest-with-groups-and-filter",
+      "expectValid": true,
+      "payload": {
+        "schemaVersion": 1,
+        "appFormat": "omni-reader-backup/v1",
+        "exportedAt": 1795850000000,
+        "platform": "ANDROID",
+        "counts": {
+          "books": 3,
+          "groups": 2,
+          "bookmarks": 5,
+          "highlights": 4,
+          "sessions": 12,
+          "fonts": 1
+        },
+        "fontFiles": [
+          {
+            "fontId": "ariblk_01",
+            "archivePath": "fonts/ariblk_01.ttf",
+            "format": "ttf"
+          }
+        ],
+        "sampleGroups": [
+          {
+            "groupId": "grp-1",
+            "name": "玄幻",
+            "sortOrder": 0,
+            "createdAt": 1000,
+            "updatedAt": 2000,
+            "deleted": false
+          }
+        ],
+        "sampleFilterState": {
+          "statusFilter": "reading",
+          "formatFilter": "EPUB",
+          "groupId": "grp-1",
+          "sortBy": "recent",
+          "viewMode": "list"
+        }
+      }
+    },
+    {
+      "id": "invalid-manifest-wrong-format",
+      "expectValid": false,
+      "payload": {
+        "schemaVersion": 1,
+        "appFormat": "wrong-format/v2",
+        "exportedAt": 1795850000000,
+        "platform": "HARMONYOS",
+        "counts": { "books": 0, "groups": 0, "bookmarks": 0, "highlights": 0, "sessions": 0, "fonts": 0 },
+        "fontFiles": []
+      }
+    },
+    {
+      "id": "invalid-font-traversal-path",
+      "expectValid": false,
+      "payload": {
+        "schemaVersion": 1,
+        "appFormat": "omni-reader-backup/v1",
+        "exportedAt": 1795850000000,
+        "platform": "ANDROID",
+        "counts": { "books": 0, "groups": 0, "bookmarks": 0, "highlights": 0, "sessions": 0, "fonts": 1 },
+        "fontFiles": [
+          {
+            "fontId": "evil",
+            "archivePath": "../evil.ttf",
+            "format": "ttf"
+          }
+        ]
+      }
+    }
+  ],
+  "filterSortCases": {
+    "books": [
+      { "bookId": "b1", "title": "龙族", "format": "EPUB", "progress": 0.45, "lastReadAt": 3000, "addedAt": 1000 },
+      { "bookId": "b2", "title": "三体", "format": "TXT", "progress": 0.0, "lastReadAt": 0, "addedAt": 4000 },
+      { "bookId": "b3", "title": "百年孤独", "format": "EPUB", "progress": 0.996, "lastReadAt": 2000, "addedAt": 2000 },
+      { "bookId": "b4", "title": "设计模式", "format": "PDF", "progress": 0.2, "lastReadAt": 5000, "addedAt": 3000 }
+    ],
+    "groupMembership": {
+      "b1": ["grp-novel"],
+      "b2": ["grp-novel", "grp-scifi"]
+    },
+    "queries": [
+      {
+        "id": "reading-recent",
+        "filter": { "statusFilter": "reading", "formatFilter": "ALL", "groupId": null, "sortBy": "recent", "viewMode": "grid" },
+        "expectedIds": ["b4", "b1"]
+      },
+      {
+        "id": "unread-added",
+        "filter": { "statusFilter": "unread", "formatFilter": "ALL", "groupId": null, "sortBy": "added", "viewMode": "list" },
+        "expectedIds": ["b2"]
+      },
+      {
+        "id": "finished-epub",
+        "filter": { "statusFilter": "finished", "formatFilter": "EPUB", "groupId": null, "sortBy": "progress", "viewMode": "grid" },
+        "expectedIds": ["b3"]
+      },
+      {
+        "id": "group-novel-title",
+        "filter": { "statusFilter": "all", "formatFilter": "ALL", "groupId": "grp-novel", "sortBy": "title", "viewMode": "list" },
+        "expectedIds": ["b1", "b2"]
+      }
+    ]
+  },
+  "groupMergeCase": {
+    "local": [
+      { "groupId": "g-1", "name": "玄幻", "sortOrder": 0, "createdAt": 100, "updatedAt": 200, "deleted": false },
+      { "groupId": "g-2", "name": "科幻", "sortOrder": 1, "createdAt": 100, "updatedAt": 200, "deleted": false }
+    ],
+    "remote": [
+      { "groupId": "g-1", "name": "奇幻玄幻", "sortOrder": 0, "createdAt": 100, "updatedAt": 500, "deleted": false },
+      { "groupId": "g-2", "name": "科幻", "sortOrder": 1, "createdAt": 100, "updatedAt": 600, "deleted": true },
+      { "groupId": "g-3", "name": "历史", "sortOrder": 2, "createdAt": 400, "updatedAt": 400, "deleted": false }
+    ],
+    "expectedIds": ["g-1", "g-2", "g-3"],
+    "expectedG1Name": "奇幻玄幻",
+    "expectedG2Deleted": true
+  },
+  "zipPathValidationCases": [
+    { "path": "manifest.json", "expectValid": true },
+    { "path": "books.json", "expectValid": true },
+    { "path": "fonts/ariblk_01.ttf", "expectValid": true },
+    { "path": "fonts/NotoSerif-Regular.otf", "expectValid": true },
+    { "path": "../etc/passwd", "expectValid": false },
+    { "path": "fonts/../../evil.ttf", "expectValid": false },
+    { "path": "/abs/path.json", "expectValid": false },
+    { "path": "fonts/script.sh", "expectValid": false }
+  ],
+  "backupRestoreCase": {
+    "localBooks": [
+      { "bookId": "local-1", "title": "龙族", "format": "EPUB", "partialHash": "fp_dragon", "fileUri": "file:///local/dragon.epub", "progress": 0.25, "lastReadAt": 1000, "groupIds": ["g-1"] }
+    ],
+    "backupBooks": [
+      { "bookId": "remote-99", "title": "龙族", "format": "EPUB", "partialHash": "fp_dragon", "fileUri": "file:///other_device/dragon.epub", "progress": 0.65, "lastReadAt": 5000, "groupIds": ["g-3"] }
+    ],
+    "expectedPreservedFileUri": "file:///local/dragon.epub",
+    "expectedMergedProgress": 0.65,
+    "expectedMergedGroupIds": ["g-1", "g-3"]
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.local/contracts/tts_and_lookup.schema.json",
+  "title": "TtsAndLookupBundle",
+  "description": "Cross-platform schema for F025 TTS sleep timer state, lookup result, and all-books notes export input.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sleepTimer", "lookupResult", "allBooksExport"],
+  "properties": {
+    "sleepTimer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "remainingSec", "targetEndMs", "stopAfterChapterIndex"],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["off", "minutes_15", "minutes_30", "minutes_60", "end_of_chapter"]
+        },
+        "remainingSec": { "type": "integer", "minimum": 0 },
+        "targetEndMs": { "type": "integer", "minimum": 0 },
+        "stopAfterChapterIndex": { "type": "integer", "minimum": -1 }
+      }
+    },
+    "lookupResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rawQuery", "normalizedQuery", "source", "summary", "definitions", "externalUrl"],
+      "properties": {
+        "rawQuery": { "type": "string" },
+        "normalizedQuery": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "source": { "type": "string", "enum": ["offline", "online"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "definitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["partOfSpeech", "meaning"],
+            "properties": {
+              "partOfSpeech": { "type": "string" },
+              "meaning": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "externalUrl": { "type": "string" }
+      }
+    },
+    "allBooksExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exportedDateLabel", "books"],
+      "properties": {
+        "exportedDateLabel": { "type": "string", "minLength": 1 },
+        "books": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["bookId", "bookTitle", "bookAuthor", "bookmarks", "highlights"],
+            "properties": {
+              "bookId": { "type": "string", "minLength": 1 },
+              "bookTitle": { "type": "string", "minLength": 1 },
+              "bookAuthor": { "type": "string" },
+              "bookmarks": { "type": "array" },
+              "highlights": { "type": "array" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

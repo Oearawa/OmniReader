@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.dev/contracts/annotations.schema.json",
+  "title": "BookAnnotationsBundle",
+  "description": "Cross-platform schema for F020 per-book bookmarks, 4-color highlights, and thought notes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bookId",
+    "bookmarks",
+    "highlights"
+  ],
+  "properties": {
+    "bookId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bookFingerprint": {
+      "type": ["string", "null"]
+    },
+    "updatedAt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bookmarks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "bookId",
+          "bookFingerprint",
+          "chapterIndex",
+          "chapterTitle",
+          "charOffset",
+          "excerpt",
+          "createdAt",
+          "updatedAt",
+          "deleted"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "bookId": { "type": "string", "minLength": 1 },
+          "bookFingerprint": { "type": "string" },
+          "chapterIndex": { "type": "integer", "minimum": 0 },
+          "chapterTitle": { "type": "string" },
+          "charOffset": { "type": "integer", "minimum": 0 },
+          "cfi": { "type": ["string", "null"] },
+          "excerpt": { "type": "string" },
+          "createdAt": { "type": "integer", "minimum": 0 },
+          "updatedAt": { "type": "integer", "minimum": 0 },
+          "deleted": { "type": "boolean" }
+        }
+      }
+    },
+    "highlights": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "bookId",
+          "bookFingerprint",
+          "chapterIndex",
+          "chapterTitle",
+          "startCharOffset",
+          "endCharOffset",
+          "quoteText",
+          "noteText",
+          "color",
+          "createdAt",
+          "updatedAt",
+          "deleted"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "bookId": { "type": "string", "minLength": 1 },
+          "bookFingerprint": { "type": "string" },
+          "chapterIndex": { "type": "integer", "minimum": 0 },
+          "chapterTitle": { "type": "string" },
+          "startCharOffset": { "type": "integer", "minimum": 0 },
+          "endCharOffset": { "type": "integer", "minimum": 0 },
+          "cfiRange": { "type": ["string", "null"] },
+          "quoteText": { "type": "string", "minLength": 1 },
+          "noteText": { "type": "string" },
+          "color": {
+            "type": "string",
+            "enum": ["yellow", "blue", "green", "pink"]
+          },
+          "createdAt": { "type": "integer", "minimum": 0 },
+          "updatedAt": { "type": "integer", "minimum": 0 },
+          "deleted": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

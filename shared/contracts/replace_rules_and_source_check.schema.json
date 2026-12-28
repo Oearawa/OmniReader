@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.local/contracts/replace_rules_and_source_check.schema.json",
+  "title": "ReplaceRulesBundle",
+  "description": "Cross-platform schema for F027 replace/purify rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["replaceRule"],
+  "properties": {
+    "replaceRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "groupName",
+        "pattern",
+        "replacement",
+        "isRegex",
+        "enabled",
+        "scope",
+        "excludeScope",
+        "applyToTitle",
+        "applyToContent",
+        "sortOrder",
+        "createdAt",
+        "updatedAt",
+        "deleted"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "groupName": { "type": "string", "maxLength": 64 },
+        "pattern": { "type": "string", "minLength": 1 },
+        "replacement": { "type": "string" },
+        "isRegex": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "scope": { "type": "string" },
+        "excludeScope": { "type": "string" },
+        "applyToTitle": { "type": "boolean" },
+        "applyToContent": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "integer", "minimum": 0 },
+        "updatedAt": { "type": "integer", "minimum": 0 },
+        "deleted": { "type": "boolean" }
+      }
+    }
+  }
+}

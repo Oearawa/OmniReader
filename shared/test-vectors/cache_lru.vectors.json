@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "description": "Deterministic cross-platform DiskCacheLruManager eviction test vectors.",
+  "defaultPolicy": {
+    "schemaVersion": 1,
+    "epubExtractMaxBytes": 268435456,
+    "epubExtractMaxEntries": 20,
+    "chapterCacheMaxBytes": 134217728,
+    "chapterCacheMaxEntries": 5000
+  },
+  "evictionCases": [
+    {
+      "id": "lru_01_within_quota_no_eviction",
+      "maxBytes": 1000,
+      "maxEntries": 5,
+      "entries": [
+        { "key": "book_a", "sizeBytes": 300, "lastAccessedAt": 100 },
+        { "key": "book_b", "sizeBytes": 400, "lastAccessedAt": 200 }
+      ],
+      "touches": [],
+      "pinnedKeys": [],
+      "expectedEvictedKeys": [],
+      "expectedRemainingKeys": ["book_a", "book_b"]
+    },
+    {
+      "id": "lru_02_over_bytes_evicts_oldest_first",
+      "maxBytes": 500,
+      "maxEntries": 10,
+      "entries": [
+        { "key": "book_b", "sizeBytes": 300, "lastAccessedAt": 200 },
+        { "key": "book_a", "sizeBytes": 300, "lastAccessedAt": 100 },
+        { "key": "book_c", "sizeBytes": 200, "lastAccessedAt": 300 }
+      ],
+      "touches": [],
+      "pinnedKeys": [],
+      "expectedEvictedKeys": ["book_a"],
+      "expectedRemainingKeys": ["book_b", "book_c"]
+    },
+    {
+      "id": "lru_03_over_max_entries_evicts_oldest",
+      "maxBytes": 10000,
+      "maxEntries": 2,
+      "entries": [
+        { "key": "c1", "sizeBytes": 10, "lastAccessedAt": 10 },
+        { "key": "c2", "sizeBytes": 10, "lastAccessedAt": 20 },
+        { "key": "c3", "sizeBytes": 10, "lastAccessedAt": 30 },
+        { "key": "c4", "sizeBytes": 10, "lastAccessedAt": 40 }
+      ],
+      "touches": [],
+      "pinnedKeys": [],
+      "expectedEvictedKeys": ["c1", "c2"],
+      "expectedRemainingKeys": ["c3", "c4"]
+    },
+    {
+      "id": "lru_04_touch_refreshes_order",
+      "maxBytes": 500,
+      "maxEntries": 10,
+      "entries": [
+        { "key": "book_a", "sizeBytes": 300, "lastAccessedAt": 100 },
+        { "key": "book_b", "sizeBytes": 300, "lastAccessedAt": 200 },
+        { "key": "book_c", "sizeBytes": 200, "lastAccessedAt": 300 }
+      ],
+      "touches": [
+        { "key": "book_a", "timestamp": 500 }
+      ],
+      "pinnedKeys": [],
+      "expectedEvictedKeys": ["book_b"],
+      "expectedRemainingKeys": ["book_a", "book_c"]
+    },
+    {
+      "id": "lru_05_pinned_oldest_never_evicted",
+      "maxBytes": 500,
+      "maxEntries": 2,
+      "entries": [
+        { "key": "reading_now", "sizeBytes": 300, "lastAccessedAt": 10 },
+        { "key": "old_unpinned", "sizeBytes": 300, "lastAccessedAt": 20 },
+        { "key": "newest", "sizeBytes": 200, "lastAccessedAt": 30 }
+      ],
+      "touches": [],
+      "pinnedKeys": ["reading_now"],
+      "expectedEvictedKeys": ["old_unpinned"],
+      "expectedRemainingKeys": ["reading_now", "newest"]
+    },
+    {
+      "id": "lru_06_all_pinned_safe_no_eviction_no_loop",
+      "maxBytes": 100,
+      "maxEntries": 1,
+      "entries": [
+        { "key": "pin_1", "sizeBytes": 300, "lastAccessedAt": 10 },
+        { "key": "pin_2", "sizeBytes": 300, "lastAccessedAt": 20 }
+      ],
+      "touches": [],
+      "pinnedKeys": ["pin_1", "pin_2"],
+      "expectedEvictedKeys": [],
+      "expectedRemainingKeys": ["pin_1", "pin_2"]
+    }
+  ]
+}

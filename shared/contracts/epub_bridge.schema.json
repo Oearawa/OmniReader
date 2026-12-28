@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.dev/schemas/epub_bridge.schema.json",
+  "title": "EpubBridgeProtocol",
+  "description": "Unified Native <-> JS bridge contract shared by Android WebView and HarmonyOS ArkWeb loading omni-epub-runtime.js.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "virtualOrigin", "runtimeScriptPath", "nativeToJs", "jsToNative"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "virtualOrigin": { "type": "string", "const": "https://epub.omnireader.local" },
+    "runtimeScriptPath": { "type": "string", "const": "/__omni__/omni-epub-runtime.js" },
+    "readerShellPath": { "type": "string", "const": "/__omni__/reader.html" },
+    "foliateHostPath": { "type": "string", "const": "/__omni__/omni-foliate-host.js" },
+    "bookMountPrefix": { "type": "string", "const": "/book/" },
+    "nativeToJs": {
+      "type": "object",
+      "required": ["applyConfig", "goToCfi", "nextPage", "prevPage", "restoreHighlights"],
+      "properties": {
+        "openBook": {
+          "type": "object",
+          "properties": {
+            "bookBaseUrl": { "type": "string" },
+            "rawBookUrl": { "type": ["string", "null"] },
+            "format": { "type": "string", "enum": ["EPUB", "MOBI", "AZW3", "FB2"] },
+            "lastLocation": { "type": ["string", "null"] }
+          }
+        },
+        "goTo": {
+          "type": "object",
+          "properties": {
+            "target": { "type": "string", "minLength": 1 }
+          }
+        },
+        "applyConfig": {
+          "type": "object",
+          "required": ["theme", "fontSizePx", "lineHeight", "columnCount", "marginPx"],
+          "properties": {
+            "theme": { "type": "string", "enum": ["light", "sepia", "dark"] },
+            "fontSizePx": { "type": "number", "minimum": 12, "maximum": 36 },
+            "lineHeight": { "type": "number", "minimum": 1.0, "maximum": 2.5 },
+            "columnCount": { "type": "integer", "enum": [1, 2] },
+            "marginPx": { "type": "number", "minimum": 8, "maximum": 96 },
+            "flow": { "type": "string", "enum": ["paginated", "scrolled"] },
+            "animated": { "type": "boolean" }
+          }
+        },
+        "goToCfi": {
+          "type": "object",
+          "required": ["cfi"],
+          "properties": {
+            "cfi": { "type": "string", "pattern": "^epubcfi\\(.+\\)$" }
+          }
+        },
+        "goToFragment": {
+          "type": "object",
+          "required": ["fragmentId"],
+          "properties": {
+            "fragmentId": { "type": "string", "minLength": 1 }
+          }
+        },
+        "nextPage": { "type": "object" },
+        "prevPage": { "type": "object" },
+        "restoreHighlights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "startCfi", "color", "quote"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "startCfi": { "type": "string", "pattern": "^epubcfi\\(.+\\)$" },
+              "endCfi": { "type": ["string", "null"] },
+              "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+              "quote": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "jsToNative": {
+      "type": "object",
+      "required": ["onReady", "onLocationChanged", "onTapZone", "onHighlightCreated"],
+      "properties": {
+        "onReady": {
+          "type": "object",
+          "required": ["totalPagesInChapter"],
+          "properties": {
+            "totalPagesInChapter": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "onLocationChanged": {
+          "type": "object",
+          "required": ["epubCfi", "pageInChapter", "totalPagesInChapter", "progressInChapter", "anchorText"],
+          "properties": {
+            "epubCfi": { "type": "string", "pattern": "^epubcfi\\(.+\\)$" },
+            "pageInChapter": { "type": "integer", "minimum": 0 },
+            "totalPagesInChapter": { "type": "integer", "minimum": 1 },
+            "progressInChapter": { "type": "number", "minimum": 0, "maximum": 1 },
+            "anchorText": { "type": "string" }
+          }
+        },
+        "onTapZone": {
+          "type": "object",
+          "required": ["zone"],
+          "properties": {
+            "zone": { "type": "string", "enum": ["left", "center", "right"] }
+          }
+        },
+        "onBoundaryReached": {
+          "type": "object",
+          "required": ["direction"],
+          "properties": {
+            "direction": { "type": "string", "enum": ["next", "prev"] }
+          }
+        },
+        "onHighlightCreated": {
+          "type": "object",
+          "required": ["startCfi", "endCfi", "selectedText"],
+          "properties": {
+            "startCfi": { "type": "string", "pattern": "^epubcfi\\(.+\\)$" },
+            "endCfi": { "type": "string", "pattern": "^epubcfi\\(.+\\)$" },
+            "selectedText": { "type": "string", "minLength": 1 }
+          }
+        },
+        "onHostReady": { "type": "object" },
+        "onTocLoaded": {
+          "type": "object",
+          "required": ["tocJson"],
+          "properties": {
+            "tocJson": { "type": "string" }
+          }
+        },
+        "onRelocate": {
+          "type": "object",
+          "required": ["epubCfi", "spineIndex", "chapterTitle", "pageInChapter", "totalPagesInChapter", "bookFraction", "anchorText"],
+          "properties": {
+            "epubCfi": { "type": "string" },
+            "spineIndex": { "type": "integer", "minimum": 0 },
+            "chapterTitle": { "type": "string" },
+            "pageInChapter": { "type": "integer", "minimum": 0 },
+            "totalPagesInChapter": { "type": "integer", "minimum": 1 },
+            "bookFraction": { "type": "number", "minimum": 0, "maximum": 1 },
+            "anchorText": { "type": "string" }
+          }
+        },
+        "onBookMetadata": {
+          "type": "object",
+          "required": ["metadataJson"],
+          "properties": {
+            "metadataJson": { "type": "string" }
+          }
+        },
+        "onError": {
+          "type": "object",
+          "required": ["message"],
+          "properties": {
+            "message": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

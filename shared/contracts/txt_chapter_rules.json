@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "omni_reader_txt_chapter_rules_v1",
+  "newlineNormalization": "CRLF_AND_CR_TO_LF",
+  "maxTitleLength": 45,
+  "preambleTitle": "序言",
+  "singleChunkTitle": "正文",
+  "fallbackChunkTitleTemplate": "第 {index} 部分",
+  "fallbackChunkChars": 4000,
+  "fallbackChunkBytes": 12288,
+  "maxChapterChars": 120000,
+  "maxChapterBytes": 360000,
+  "patterns": [
+    "^第[零一二三四五六七八九十百千万两0-9]{1,9}[章节卷回集部篇](?:[\\s　:：\\-—·、.].*)?$",
+    "^【第[零一二三四五六七八九十百千万两0-9]{1,9}[章节卷回集部篇][^】]{0,30}】$",
+    "^(?:序章|楔子|引子|前言|序言|尾声|后记|番外)(?:[\\s　:：\\-—·、.0-9零一二三四五六七八九十].*)?$",
+    "^(?:Chapter|CHAPTER|chapter|Prologue|PROLOGUE|prologue|Epilogue|EPILOGUE|epilogue)(?:\\s+[0-9IVXLCDMivxlcdm]+)?(?:[\\s:：\\-—.].*)?$",
+    "^[0-9]{1,4}[\\s　、.．:：\\-—]+\\S.*$"
+  ]
+}

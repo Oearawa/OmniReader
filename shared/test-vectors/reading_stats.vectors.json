@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "schemaSamples": [
+    {
+      "id": "rs_valid_bundle",
+      "expectValid": true,
+      "payload": {
+        "schemaVersion": 1,
+        "updatedAt": 1732704000000,
+        "sessions": [
+          {
+            "sessionId": "sess-and-001",
+            "bookId": "local:fp01",
+            "bookFingerprint": "fp01",
+            "bookTitle": "龙族",
+            "dateKey": "2026-11-27",
+            "durationSec": 1860,
+            "startedAt": 1732698000000,
+            "endedAt": 1732699860000,
+            "deviceId": "android-dev-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rs_invalid_zero_duration",
+      "expectValid": false,
+      "payload": {
+        "schemaVersion": 1,
+        "updatedAt": 1732704000000,
+        "sessions": [
+          {
+            "sessionId": "sess-bad-0",
+            "bookId": "local:fp01",
+            "bookFingerprint": "fp01",
+            "bookTitle": "龙族",
+            "dateKey": "2026-11-27",
+            "durationSec": 0,
+            "startedAt": 1732698000000,
+            "endedAt": 1732698000000,
+            "deviceId": "android-dev-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rs_invalid_bad_datekey",
+      "expectValid": false,
+      "payload": {
+        "schemaVersion": 1,
+        "updatedAt": 1732704000000,
+        "sessions": [
+          {
+            "sessionId": "sess-bad-date",
+            "bookId": "local:fp01",
+            "bookFingerprint": "fp01",
+            "bookTitle": "龙族",
+            "dateKey": "2026/11/27",
+            "durationSec": 120,
+            "startedAt": 1732698000000,
+            "endedAt": 1732698120000,
+            "deviceId": "harmony-dev-1"
+          }
+        ]
+      }
+    }
+  ],
+  "aggregationCases": [
+    {
+      "id": "agg_01_active_streak_and_rankings",
+      "todayDateKey": "2026-11-27",
+      "sessions": [
+        {
+          "sessionId": "s1",
+          "bookId": "local:b1",
+          "bookFingerprint": "fp-b1",
+          "bookTitle": "三体",
+          "dateKey": "2026-11-27",
+          "durationSec": 1200,
+          "startedAt": 1000,
+          "endedAt": 1010,
+          "deviceId": "android-1"
+        },
+        {
+          "sessionId": "s2",
+          "bookId": "local:b2",
+          "bookFingerprint": "fp-b2",
+          "bookTitle": "龙族",
+          "dateKey": "2026-11-26",
+          "durationSec": 1800,
+          "startedAt": 900,
+          "endedAt": 910,
+          "deviceId": "harmony-1"
+        },
+        {
+          "sessionId": "s3",
+          "bookId": "local:b1",
+          "bookFingerprint": "fp-b1",
+          "bookTitle": "三体",
+          "dateKey": "2026-11-25",
+          "durationSec": 900,
+          "startedAt": 800,
+          "endedAt": 810,
+          "deviceId": "android-1"
+        },
+        {
+          "sessionId": "s4",
+          "bookId": "local:b2",
+          "bookFingerprint": "fp-b2",
+          "bookTitle": "龙族",
+          "dateKey": "2026-11-18",
+          "durationSec": 600,
+          "startedAt": 500,
+          "endedAt": 510,
+          "deviceId": "harmony-1"
+        }
+      ],
+      "expected": {
+        "todayDurationSec": 1200,
+        "weekDurationSec": 3900,
+        "totalDurationSec": 4500,
+        "streakDays": 3,
+        "last7DayTotals": [0, 0, 0, 0, 900, 1800, 1200],
+        "topBookFingerprint": "fp-b2",
+        "topBookDurationSec": 2400
+      }
+    },
+    {
+      "id": "agg_02_yesterday_grace_streak",
+      "todayDateKey": "2026-11-27",
+      "sessions": [
+        {
+          "sessionId": "y1",
+          "bookId": "local:b1",
+          "bookFingerprint": "fp-b1",
+          "bookTitle": "三体",
+          "dateKey": "2026-11-26",
+          "durationSec": 600,
+          "startedAt": 900,
+          "endedAt": 910,
+          "deviceId": "android-1"
+        },
+        {
+          "sessionId": "y2",
+          "bookId": "local:b1",
+          "bookFingerprint": "fp-b1",
+          "bookTitle": "三体",
+          "dateKey": "2026-11-25",
+          "durationSec": 300,
+          "startedAt": 800,
+          "endedAt": 810,
+          "deviceId": "android-1"
+        }
+      ],
+      "expected": {
+        "todayDurationSec": 0,
+        "weekDurationSec": 900,
+        "totalDurationSec": 900,
+        "streakDays": 2,
+        "last7DayTotals": [0, 0, 0, 0, 300, 600, 0],
+        "topBookFingerprint": "fp-b1",
+        "topBookDurationSec": 900
+      }
+    },
+    {
+      "id": "agg_03_broken_streak",
+      "todayDateKey": "2026-11-27",
+      "sessions": [
+        {
+          "sessionId": "b1",
+          "bookId": "local:b1",
+          "bookFingerprint": "fp-b1",
+          "bookTitle": "三体",
+          "dateKey": "2026-11-24",
+          "durationSec": 500,
+          "startedAt": 700,
+          "endedAt": 710,
+          "deviceId": "android-1"
+        }
+      ],
+      "expected": {
+        "todayDurationSec": 0,
+        "weekDurationSec": 500,
+        "totalDurationSec": 500,
+        "streakDays": 0,
+        "last7DayTotals": [0, 0, 0, 500, 0, 0, 0],
+        "topBookFingerprint": "fp-b1",
+        "topBookDurationSec": 500
+      }
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "description": "Positive and negative schema validation samples for all 4 OmniReader contracts.",
+  "samples": [
+    {
+      "id": "sample_book_local_txt_valid",
+      "schema": "book.schema.json",
+      "expectValid": true,
+      "payload": {
+        "bookId": "local:1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845",
+        "format": "TXT",
+        "title": "斗破苍穹",
+        "author": "天蚕土豆",
+        "coverUri": null,
+        "sourceType": "LOCAL",
+        "localPath": "/storage/emulated/0/Books/dpcq.txt",
+        "fileSize": 131,
+        "partialHash": "1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845",
+        "charset": "UTF-8",
+        "totalChapters": 1648,
+        "addedAt": 1730000000000,
+        "lastReadAt": 1730000100000,
+        "progressRatio": 0.12,
+        "currentLocator": {
+          "format": "TXT",
+          "progressRatio": 0.12,
+          "chapterIndex": 10,
+          "chapterTitle": "第十一章 聚气散",
+          "charOffset": 420,
+          "anchorText": "萧炎微微点头"
+        },
+        "groupName": "玄幻"
+      }
+    },
+    {
+      "id": "sample_book_local_missing_hash_invalid",
+      "schema": "book.schema.json",
+      "expectValid": false,
+      "payload": {
+        "bookId": "local:1a71862315f0e885abe8f9513836585c3dc00d697d812e2f7a7cec3e36554845",
+        "format": "TXT",
+        "title": "斗破苍穹",
+        "author": "天蚕土豆",
+        "sourceType": "LOCAL",
+        "fileSize": 131,
+        "partialHash": null,
+        "totalChapters": 10,
+        "addedAt": 1730000000000,
+        "lastReadAt": 1730000100000,
+        "progressRatio": 0.1
+      }
+    },
+    {
+      "id": "sample_locator_epub_valid",
+      "schema": "locator.schema.json",
+      "expectValid": true,
+      "payload": {
+        "format": "EPUB",
+        "progressRatio": 0.45,
+        "chapterIndex": 8,
+        "chapterTitle": "红岸基地",
+        "epubCfi": "epubcfi(/6/18[chap08]!/4/2/14/1:22)"
+      }
+    },
+    {
+      "id": "sample_locator_epub_missing_cfi_invalid",
+      "schema": "locator.schema.json",
+      "expectValid": false,
+      "payload": {
+        "format": "EPUB",
+        "progressRatio": 0.45,
+        "chapterIndex": 8
+      }
+    },
+    {
+      "id": "sample_locator_pdf_valid",
+      "schema": "locator.schema.json",
+      "expectValid": true,
+      "payload": {
+        "format": "PDF",
+        "progressRatio": 0.36,
+        "pageIndex": 144,
+        "scrollYRatio": 0.5
+      }
+    },
+    {
+      "id": "sample_sync_payload_with_annotations_valid",
+      "schema": "sync_payload.schema.json",
+      "expectValid": true,
+      "payload": {
+        "schemaVersion": 1,
+        "bookId": "local:7b5a2598fcd1ea4851b778348f5d6b49d5e448af5be380c9f1f765edf0064198",
+        "bookTitle": "三体",
+        "bookAuthor": "刘慈欣",
+        "format": "EPUB",
+        "deviceId": "harmony-matepad-pro",
+        "deviceName": "MatePad Pro 13.2",
+        "platform": "HARMONYOS",
+        "updatedAt": 1730000500000,
+        "locator": {
+          "format": "EPUB",
+          "progressRatio": 0.45,
+          "chapterIndex": 8,
+          "chapterTitle": "红岸基地",
+          "epubCfi": "epubcfi(/6/18[chap08]!/4/2/14/1:22)"
+        },
+        "bookmarks": [
+          {
+            "id": "bm-001",
+            "createdAt": 1730000490000,
+            "note": "经典段落",
+            "locator": {
+              "format": "EPUB",
+              "progressRatio": 0.45,
+              "epubCfi": "epubcfi(/6/18[chap08]!/4/2/14/1:0)"
+            }
+          }
+        ],
+        "highlights": [
+          {
+            "id": "hl-001",
+            "createdAt": 1730000495000,
+            "color": "#FFE082",
+            "quote": "给岁月以文明，而不是给文明以岁月。",
+            "note": null,
+            "locator": {
+              "format": "EPUB",
+              "progressRatio": 0.45,
+              "epubCfi": "epubcfi(/6/18[chap08]!/4/2/14/1:0)"
+            },
+            "endLocator": {
+              "format": "EPUB",
+              "progressRatio": 0.45,
+              "epubCfi": "epubcfi(/6/18[chap08]!/4/2/14/1:18)"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

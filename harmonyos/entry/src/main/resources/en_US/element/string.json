@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "OmniReader HarmonyOS Entry Module"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "OmniReader Main Ability"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "OmniReader"
+    }
+  ]
+}

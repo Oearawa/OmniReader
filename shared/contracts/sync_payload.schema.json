@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.dev/schemas/sync_payload.schema.json",
+  "title": "SyncRecord",
+  "description": "WebDAV cloud sync payload indexed by bookId, carrying latest Locator, bookmarks, and highlights.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "bookId",
+    "bookTitle",
+    "bookAuthor",
+    "format",
+    "deviceId",
+    "deviceName",
+    "platform",
+    "updatedAt",
+    "locator"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1,
+      "description": "Sync payload schema version."
+    },
+    "bookId": {
+      "type": "string",
+      "pattern": "^(local|web):[0-9a-f]{64}$"
+    },
+    "bookTitle": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bookAuthor": {
+      "type": "string"
+    },
+    "format": {
+      "type": "string",
+      "enum": ["TXT", "EPUB", "MOBI", "AZW3", "FB2", "PDF", "WEB"]
+    },
+    "deviceId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable unique identifier for the originating device."
+    },
+    "deviceName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable device label displayed in conflict jump banners."
+    },
+    "platform": {
+      "type": "string",
+      "enum": ["ANDROID", "HARMONYOS"]
+    },
+    "updatedAt": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "UTC epoch milliseconds when this reading record was last updated."
+    },
+    "locator": {
+      "$ref": "locator.schema.json"
+    },
+    "bookmarks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "createdAt", "locator"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "createdAt": { "type": "integer", "minimum": 0 },
+          "note": { "type": ["string", "null"] },
+          "locator": { "$ref": "locator.schema.json" }
+        }
+      }
+    },
+    "highlights": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "createdAt", "color", "quote", "locator"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "createdAt": { "type": "integer", "minimum": 0 },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+          },
+          "quote": { "type": "string", "minLength": 1 },
+          "note": { "type": ["string", "null"] },
+          "locator": { "$ref": "locator.schema.json" },
+          "endLocator": {
+            "anyOf": [
+              { "$ref": "locator.schema.json" },
+              { "type": "null" }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

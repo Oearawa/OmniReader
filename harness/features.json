@@ -1,0 +1,436 @@
+{
+  "project": "omni-reader",
+  "features": [
+    {
+      "id": "F001",
+      "phase": "0-contracts",
+      "title": "建立跨端数据契约与一致性测试向量",
+      "depends_on": [],
+      "scope": "shared",
+      "acceptance_criteria": [
+        "在 shared/contracts/ 定义 book.schema.json、locator.schema.json、sync_payload.schema.json",
+        "在 shared/test-vectors/ 生成至少 5 组局部哈希计算用例与 6 组同步冲突/TXT锚点回退测试用例",
+        "提供 Node/Python 校验脚本验证所有 JSON Schema 与测试向量格式合法"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope shared",
+      "passes": true
+    },
+    {
+      "id": "F002",
+      "phase": "1-foundation",
+      "title": "初始化 Android (Kotlin/Compose) 模块骨架与三断点自适应壳子",
+      "depends_on": [
+        "F001"
+      ],
+      "scope": "android",
+      "acceptance_criteria": [
+        "搭建 core-model / core-sync / engine-reader / feature-ui 多模块 Gradle 结构",
+        "实现基于 WindowWidthSizeClass 的 Compact/Medium/Expanded 自适应导航与书架列数切换",
+        "在 core-model 中实现局部哈希与 Locator 序列化，并通过 shared/test-vectors/ 全部单测"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope android",
+      "passes": true
+    },
+    {
+      "id": "F003",
+      "phase": "1-foundation",
+      "title": "初始化 HarmonyOS (ArkTS/ArkUI API 26+) 模块骨架与三断点自适应壳子",
+      "depends_on": [
+        "F001"
+      ],
+      "scope": "harmony",
+      "acceptance_criteria": [
+        "搭建对应 HAR/HSP 模块（core_model / core_sync / engine_reader / entry）",
+        "监听窗口宽度实现 sm/md/lg 断点，适配底部 Tabs、SideBarContainer 与大屏分栏 Navigation",
+        "在 core_model 中实现局部哈希与 Locator 序列化，输出与 shared/test-vectors/ 逐字节一致"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope harmony",
+      "passes": true
+    },
+    {
+      "id": "F004",
+      "phase": "1-txt-reader",
+      "title": "Android 端本地 TXT 分章、Canvas 分页引擎与单双栏阅读页",
+      "depends_on": [
+        "F002"
+      ],
+      "scope": "android",
+      "acceptance_criteria": [
+        "支持大体积 TXT 异步流式分章与 UTF-8/GB18030 编码自动探测",
+        "实现自研 Canvas 分页排版（含标点避头尾、行距/字距调整、覆盖/平滑翻页）",
+        "Expanded 宽屏断点支持双栏对开排版，切换栏数后能通过 charOffset 精准保持当前阅读行"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope android",
+      "passes": true
+    },
+    {
+      "id": "F005",
+      "phase": "1-txt-reader",
+      "title": "HarmonyOS 端本地 TXT 分章、Canvas 分页引擎与单双栏阅读页",
+      "depends_on": [
+        "F003"
+      ],
+      "scope": "harmony",
+      "acceptance_criteria": [
+        "基于 TaskPool 实现大体积 TXT 异步编码识别与章节索引构建",
+        "基于 ArkUI Canvas 实现高性能分页绘制、单双栏动态切换与翻页手势",
+        "字体/窗口尺寸变更后，能通过 charOffset + anchorText 准确复原阅读位置"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope harmony",
+      "passes": true
+    },
+    {
+      "id": "F006",
+      "phase": "2-cloud-sync",
+      "title": "双端 WebDAV 进度云同步与冲突提示闭环",
+      "depends_on": [
+        "F004",
+        "F005"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "双端实现标准 WebDAV 客户端（PROPFIND/GET/PUT/MKCOL）及凭据安全存储",
+        "同步进度文件按 bookId 索引，支持 TXT 锚点窗口容错定位",
+        "检测到异设备更新时间戳更大时触发非打断式顶部跳转提示，不静默覆盖本地进度"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F007",
+      "phase": "3-pdf-engine",
+      "title": "双端 PDF 引擎接入（Android androidx.pdf / 鸿蒙 PDF Kit）",
+      "depends_on": [
+        "F006"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "Android 集成 androidx.pdf 实现预览、搜索、缩放与大屏键鼠支持",
+        "鸿蒙集成 @kit.PDFKit（PdfView/pdfService）实现单双页切换、搜索与缩放",
+        "双端均接入统一 Locator（pageIndex + scrollYRatio）并打通 WebDAV 进度同步"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F008",
+      "phase": "4-epub-engine",
+      "title": "跨端共用 EPUB JS 运行时（CSS 分页 + 标准 CFI + 划线）与双端桥接",
+      "depends_on": [
+        "F006"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "在 shared/epub-runtime 构建统一 JS Bundle，提供分页、主题注入、EPUB CFI 生成与跳转 API",
+        "Android（Readium/WebView）与鸿蒙（ArkWeb）均加载同一产物完成精品 EPUB 渲染",
+        "同一本 EPUB 在两端同步 CFI 后可精准定位至同一段落"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F010",
+      "phase": "5-harmony-plus",
+      "title": "鸿蒙 API 26+ 专属流转接续、平行视界与 TTS 听书打磨",
+      "depends_on": [
+        "F007",
+        "F008",
+        "F008"
+      ],
+      "scope": "harmony",
+      "acceptance_criteria": [
+        "接入跨设备应用接续，传递 bookId 与 Locator 实现手机到平板无缝续读",
+        "大屏端完善平行视界（左目录、右正文）与键盘翻页快捷键",
+        "支持后台 TTS 听书播报及悬浮控制联动"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope harmony",
+      "passes": true
+    },
+    {
+      "id": "F011",
+      "phase": "6-hardening",
+      "title": "双端本地持久化闭环（书架/进度/划线/排版偏好冷启动恢复）",
+      "depends_on": [
+        "F010"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "在 shared/contracts/ 定义 reader_settings.schema.json，统一双端排版偏好与本地持久化字段契约",
+        "Android 端接入 Room（或对齐现有 Kotlin 版本的 SQLite 持久化层）+ DataStore，并处理本地导入文件 SAF 持久授权/沙箱托管与删除联动清理",
+        "HarmonyOS 端接入 @kit.ArkData（relationalStore + preferences，严格 ArkTS 零 any/unknown），实现书架、进度、划线笔记、排版偏好落盘与删除联动清理",
+        "双端重启冷启动后可完整恢复书架列表、最近阅读位置、划线高亮与阅读器设置，且全量离线单测通过"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F013",
+      "phase": "6-hardening",
+      "title": "Release 打包门禁（Android R8 混淆规则）、EPUB 解压缓存 LRU 回收与大文件基准测试",
+      "depends_on": [
+        "F011"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "Android 配置完整的 ProGuard/R8 规则（kotlinx.serialization、@JavascriptInterface、androidx.pdf、持久化模型），并验证 release 编译构建通过",
+        "双端实现 EPUB 解压缓存的容量配额与 LRU 自动回收策略",
+        "补充大体积 TXT 流式分章与局部哈希性能基准用例，并纳入全量门禁回归"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F014",
+      "phase": "6-hardening",
+      "title": "修复双端真机实测 UI 缺陷（多断点自适应/排版设计系统）与 Android Release APK 签名可安装门禁",
+      "depends_on": [
+        "F013"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "Android release 支持通过外部环境变量或 Gradle 属性配置签名并启用 V1/V2 签名，产出已签名 app-release.apk 并通过 apksigner/jarsigner 校验",
+        "HarmonyOS 修复云同步顶部大面积空白、lg 平行视界左侧窄栏书架列数按实际容器宽度动态计算、md 侧栏安全间距避让汉堡按钮、统一按钮/导航分层设计系统及书架封面质感与删除确认弹窗",
+        "Android Compose 同步对齐基于容器实际宽度的书架列数计算、右上角菜单删除确认弹窗与清晰按钮层级，并补齐双端容器宽度列数单测"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F015",
+      "phase": "6-hardening",
+      "title": "修复 Android 本地导入、EPUB 封面翻页与目录白屏、双端沉浸式全屏避让及鸿蒙 md 汉堡图标压字",
+      "depends_on": [
+        "F014"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "Android 升级为 OpenMultipleDocuments(*/*) 批量导入，按 DISPLAY_NAME + 文件头魔数识别 TXT/PDF/EPUB，流式托管拷贝至 filesDir/books/<bookId>.<ext> 并提供明确导入反馈；HarmonyOS 放宽 maxSelectNumber 至 20 支持批量导入",
+        "shared/epub-runtime 注入图片/封面防溢出居中样式、动态页数重算、捕获阶段点击与横滑手势、onBoundaryReached 跨章边界回调及 goToFragment 水平分页跳转，并补充 TOC 相对路径与 URL 解码测试向量",
+        "双端 EPUB 解析与虚拟域名拦截修复 TOC 相对路径/中文 URL 编码/fragment 匹配、MIME 与缺失降级页，消除目录跳转白屏",
+        "双端启用沉浸式全屏（Android enableEdgeToEdge + 系统栏图标自适应；HarmonyOS setWindowLayoutFullScreen + AvoidArea 避让 + expandSafeArea + 系统栏图标同步），消除阅读页上下白条，并修复鸿蒙 md 断点侧栏收起汉堡图标压字问题"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F016",
+      "phase": "6-hardening",
+      "title": "全格式阅读进度持久恢复、三页槽位防跳闪、四种翻页动画与物理手势及双端 5 级全局返回状态机",
+      "depends_on": [
+        "F015"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "扩展 reader_settings.schema.json 的 pageTurnMode 枚举至 cover/slide/simulation/none，新增 shared/test-vectors/reader_interaction.vectors.json 固化翻页物理手势与 5 级全局返回决策向量",
+        "双端打通 TXT/WEB/EPUB/PDF 每次翻页/切章/退出/切后台即时本地进度持久化（pendingSync=true），书架卡片显示最近进度，重进或冷启动首帧直接落至保存位置无跳变",
+        "双端 TXT 引擎实现三页槽位缓存（prev/cur/next 含跨章预备）与动画期零重排防跳闪，EPUB 运行时实现首帧/换章定位完成前淡入隐藏与平滑跟手阻尼；双端实现覆盖/平移/仿真卷页/无动画 4 种翻页渲染与物理级滑动阻尼手势",
+        "双端实现对称 5 级 GlobalBackCoordinator 并绑定 Android BackHandler 与 HarmonyOS @Entry onBackPress，彻底修复任意深层界面返回直接退桌面，全量单测与 ./harness/verify.sh --scope all 通过"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F017",
+      "phase": "6-hardening",
+      "title": "修复 Android 书架刷新/宽屏UI/EPUB插图、对齐 foliate-js 翻页物理与鸿蒙横屏全屏阅读",
+      "depends_on": [
+        "F016"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "Android 收敛单一响应式 StateFlow 书架数据源确保导入 TXT/EPUB/PDF 即时置顶刷新且仅保留 SnackbarHost 去重提示；重构宽屏 UI 移除调试文本与底部遮挡 FAB，点击书籍在任意屏幕宽度直接全屏沉浸阅读",
+        "Android EPUB 改用后台解压至 cacheDir/epub/<safeBookId>/ 配合 DiskCacheLruManager 治理，图片/字体等二进制 WebResourceResponse 传 encoding=null 与 CORS 头，章节 HTML 统一 text/html + UTF-8；shared/epub-runtime 对齐 foliate-js/carrel 整数倍 pageStride 与 img.decode() 重算页数",
+        "升级跨端翻页物理与手势状态机（1:1 跟手、最终意图反悔取消、8%/320 轻划提交、120..260ms 比例时长、abortAnim 动画中断原子结算、HUD 展开点击隔离与 280ms 跨章防抖）并固化至 shared/test-vectors/reader_interaction.vectors.json",
+        "HarmonyOS lg 横屏断点打开书籍默认进入 100% 宽度全屏专注双栏阅读，TXT/EPUB/PDF 三端 HUD 均提供分栏视图/展开全屏切换按钮，新增回归单测并通过 ./harness/verify.sh --scope all"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F018",
+      "phase": "6-hardening",
+      "title": "EPUB 引擎彻底重构：引入正版 johnfactotum/foliate-js 与双端单页持久化宿主",
+      "depends_on": [
+        "F017"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "在 shared/epub-runtime/vendor/foliate-js/ 引入正版 MIT 开源 johnfactotum/foliate-js 核心运行时模块与 LICENSE（无 .git 目录、无 Node 专属依赖）",
+        "构建 shared/epub-runtime/dist/ 单页阅读器外壳（reader.html + omni-foliate-host.js + foliate-js 模块）并通过 Gradle/Hvigor 自动同步至 Android assets/epub/ 与 HarmonyOS rawfile/epub/；WebView/ArkWeb 每本书仅加载一次 reader.html，内部通过自定义解压缓存 loader 按需 fetch 加载资源，零切章重载白屏",
+        "对接 foliate-js paginator（flow/max-column-count/gap/margin/animated）、出版级主题样式注入、iframe 内点击热区与 1:1 末段意图滑动翻页、relocate 精确 CFI/进度回传以及原生 Overlayer SVG 划线高亮",
+        "双端虚拟服务器放行 blob:/data:，精准路由 /__omni__/*（JS MIME + CORS）与 /book/*（二进制 encoding=null + 准确 MIME），同步鸿蒙 DiskCacheLruManager 治理、更新混淆规则与跨端单测，全量 ./harness/verify.sh --scope all 通过"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F019",
+      "phase": "6-hardening",
+      "title": "TXT 引擎彻底重构：离屏位图三槽位、出版级排版引擎与 5 种 PageDelegate",
+      "depends_on": [
+        "F018"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "实现离屏位图三槽位渲染管线（prev/cur/next 预渲染位图缓存，翻页拖拽动画期间零重排与零逐行重绘）",
+        "升级跨端排版引擎（精确中西文混排对齐、禁则处理、自定义页眉页脚、段落间距与首行缩进）",
+        "双端统一实现 5 种 PageDelegate（覆盖/平移/仿真卷页/滚动/无动画）并复用统一物理手势状态机",
+        "全量单测与 ./harness/verify.sh --scope all 通过"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "passes": true
+    },
+    {
+      "id": "F020",
+      "phase": "7-annotations-search",
+      "title": "书内全文搜索与书签/多色划线/想法批注体系（离线开发轮次）",
+      "depends_on": [
+        "F019"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "shared/contracts/annotations.schema.json 与 shared/test-vectors/annotations.vectors.json 定义并校验书签/4色划线批注、全文检索片段裁剪与 Markdown 导出算法",
+        "双端持久化升级：Android SQLite v1->v2 无损迁移与 HarmonyOS ArkData/RDB bookmarks/highlight_notes 表落地，支持软删除 tombstone、删书级联清理与 Markdown 导出",
+        "双端 TXT 与 EPUB（净化 Canvas + 原书 foliate-js findAndScrollToText）全书分章异步全文检索与跳转高亮脉冲落地，并配齐 JUnit/Hypium 单测",
+        "微信读书极简风格纯叠层 HUD（顶栏搜索/书签、3-Tab 目录/书签/笔记抽屉、长按段落 4 色工具条与想法弹窗）1:1 对齐并通过离线全量 verify.sh --scope all（待第 4 轮真机/模拟器实机联调验收）"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "offline_gate_passed": true,
+      "status_note": "第 4 轮双端实测（HarmonyOS 模拟器 + Android 实机）与 ./harness/verify.sh --scope all 全部通过",
+      "passes": true
+    },
+    {
+      "id": "F021",
+      "phase": "8-sync-stats",
+      "title": "WebDAV 全量跨端同步（标注/排版偏好/阅读时长）与微信读书风格阅读时长统计体系（离线开发轮次）",
+      "depends_on": [
+        "F020"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "shared/contracts/reading_stats.schema.json、shared/contracts/webdav_layout.json 与 shared/test-vectors/reading_stats.vectors.json、sync_merge.vectors.json 定义并校验书签/划线 LWW+tombstone 合并、排版偏好合并（强制保留本机 dualColumnMode）、阅读会话按 sessionId 去重并集、连续阅读天数与 7 日聚合统计",
+        "双端持久化升级（Android SQLite v2->v3 无损迁移 + HarmonyOS ArkData/RDB reading_sessions 表）与纯内存无重组 ReadingTimerTracker（3 分钟闲置暂停、切后台暂停、<5 秒丢弃、60 秒幂等增量落库与跨零点切分）落地并配齐 JUnit/Hypium 单测",
+        "WebDAV 增量同步管线（annotations/<fingerprint>.json、settings/reader_settings.json、stats/reading_sessions.json）完整支持 404 初始化、并发合并不重复计时与 4 项同步内容开关，且 100% 保留原有进度同步与冲突弹窗契约",
+        "双端 1:1 微信读书风格书架单行阅读时长条、圆角阅读统计抽屉（4 项 KPI + 自研 7 日柱状图 + 书籍时长排行）、书籍详情增强与云同步内容开关落地，并通过离线全量 ./harness/verify.sh --scope all（待第 4 轮真机/模拟器联调验收）"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "offline_gate_passed": true,
+      "status_note": "第 4 轮双端实测（HarmonyOS 模拟器 + Android 实机）与 ./harness/verify.sh --scope all 全部通过",
+      "passes": true
+    },
+    {
+      "id": "F022",
+      "phase": "9-fonts-illustrations-pdf",
+      "title": "本地自定义字体导入（.ttf/.otf）、净化模式 EPUB 章节插图排版与大图预览、PDF 微信读书风格 HUD 对齐（离线开发轮次）",
+      "depends_on": [
+        "F021"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "shared/contracts/reader_settings.schema.json 与 shared/test-vectors/reader_settings.vectors.json 支持 custom:<fontId> 并拦截路径穿越；shared/epub-runtime 注入 @font-face OmniCustomFont 与缺失字体 fallback",
+        "双端本地沙箱字体管理（CustomFontRegistry + AndroidCustomFontManager / HarmonyCustomFontManager）打通 TXT Canvas Typeface/font-face 与 EPUB /__omni_fonts/ 虚拟路由，字体抽屉支持导入与删除回退",
+        "EPUB 净化模式支持 <img>/<svg><image> 结构化插图提取（保持 extractPlainText TTS 纯文本洁净）、等比不超 70% 栏高整块推至下一页防截断分页、12 MiB LRU 异步缩放解码缓存与点击大图 Lightbox 缩放预览",
+        "双端 PDF 阅读器（PdfReaderScreen.kt / PdfReaderView.ets）1:1 重构为微信读书极简纯叠层 HUD（正常/护眼/夜间视觉模式、亮度调节、进度定位胶囊、缩放/适合宽度/单双页排版与 5 级返回栈），并通过离线 ./harness/verify.sh --scope all（待第 4 轮真机/模拟器联调验收）"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "offline_gate_passed": true,
+      "status_note": "第 4 轮双端实测（HarmonyOS 模拟器 + Android 实机）与 ./harness/verify.sh --scope all 全部通过",
+      "passes": true
+    },
+    {
+      "id": "F023",
+      "phase": "10-bookshelf-groups-backup",
+      "title": "书架分组/筛选/列表视图与批量管理、本地 .zip 完整备份与还原、Android WebDAV 默认字段序列化修复（离线开发轮次）",
+      "depends_on": [
+        "F022"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "Android core-sync（SyncCoordinator.kt）启用显式 encodeDefaults = true 的 SyncPayloadJson，确保 WebDAV 远端载荷完整输出默认字段（如 theme=\"sepia\"、fontSizeSp=18.0、deleted=false、color=\"yellow\"），MultiDimensionalWebDavSyncTest 校验通过",
+        "shared/contracts/bookshelf_backup.schema.json、shared/test-vectors/bookshelf_backup.vectors.json 与 shared/scripts/algorithms.mjs 落地 BookGroupRecord、BookshelfFilterState、LocalBackupManifest、filterAndSortBooks、mergeBookGroups、validateBackupEntryPath 与 planBackupRestoreMerge",
+        "双端持久化（Android SQLite v3->v4 + HarmonyOS ArkData RDB book_groups/book_group_memberships）与纯逻辑 BackupArchiveCodec / LocalBackupManager 落地完整 .zip 备份打包/安全解包（Zip-Slip 防护 + partialHash 匹配保留本机有效路径）",
+        "双端 1:1 微信读书极简书架增强（筛选胶囊条、分组管理、格式/排序菜单、网格/列表切换、多选批量移入分组/移出书架）与云同步页/书架菜单「本地备份与还原」落地，并通过离线全量 ./harness/verify.sh --scope all（待模拟器集中联调验收）"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "offline_gate_passed": true,
+      "status_note": "第 5 轮双端模拟器集中验收、4 套冒烟回归与 ./harness/verify.sh --scope all 全部通过",
+      "passes": true
+    },
+    {
+      "id": "F025",
+      "phase": "12-tts-lookup-export",
+      "title": "听书全面升级（定时关闭/媒体会话/跟随自动翻页与句高亮）、长按查词与全书库 Markdown 批量导出（离线开发轮次）",
+      "depends_on": [
+        "F023"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "shared/contracts/tts_and_lookup.schema.json、shared/test-vectors/tts_and_lookup.vectors.json 与 shared/scripts/algorithms.mjs 定义并校验 TtsSleepTimerState、LookupResult、AllBooksNotesExportInput、tickSleepTimer、locateSentenceOnPages、normalizeLookupQuery 与 formatAllBooksAnnotationsMarkdown",
+        "双端 TTS 升级：TtsSleepTimerController（5 档定时关闭，1 秒倒计时隔离在 TtsFloatingBar 内不触发阅读画布重组）、TtsMediaSessionController（Android MediaSession + ACTION_AUDIO_BECOMING_NOISY / HarmonyOS AVSession 优雅降级）及跟随朗读自动翻页/当前句高亮（TxtPageTurnRenderer + omni-foliate-host.js highlightTtsSentence）",
+        "阅读器长按动作条补齐「查词」与 WeReadLookupSheet（离线词典 + 可注入在线查词，支持「记入笔记」写入 HighlightNoteRecord.noteText）",
+        "全书库批量导出全部笔记（Markdown）入口接入书架菜单与阅读统计抽屉（预览弹窗 + 复制 + 系统文件选择器保存 .md），配齐双端离线单测并通过 ./harness/verify.sh --scope all（待 F023–F025 集中双端模拟器联调）"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "offline_gate_passed": true,
+      "status_note": "第 5 轮双端模拟器集中验收（TTS 5 档定时、1s 倒计时隔离下 10 次连续翻页 gfxinfo 95th 18ms、0 [OMNI_GEOM]、查词记入笔记与全库 Markdown 导出）与 ./harness/verify.sh --scope all 全部通过",
+      "passes": true
+    },
+    {
+      "id": "F026",
+      "phase": "13-lan-wifi-opds",
+      "title": "局域网 Wi-Fi 浏览器传书与 OPDS 1.2 在线书库浏览及一键下载入架（离线开发轮次）",
+      "depends_on": [
+        "F025"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "shared/contracts/lan_and_opds.schema.json、shared/test-vectors/lan_and_opds.vectors.json 与 shared/scripts/algorithms.mjs 落地 OpdsCatalogConfig、OpdsFeed/OpdsEntry/OpdsAcquisitionLink、LanTransferRecord 以及 sanitizeTransferFilename、resolveOpdsUrl、expandOpdsSearchTemplate、classifyOpdsLink，并通过 shared 24/24 测试",
+        "双端持久化平滑升级（Android SQLite v5->v6 + HarmonyOS ArkData RDB 新增 opds_catalogs 表与 OpdsCatalogDao）及 core-model / core_model 模型与确定性算法 1:1 对齐",
+        "双端 OPDS 1.2 Atom XML 解析器与客户端服务（OpdsCatalogService.kt / OpdsCatalogService.ets）落地：支持 Basic Auth、相对路径拼接、目录层级与 next 分页、OpenSearch 模板自动提取搜索、下载流式入架与 partialHash 去重及 EPUB 封面提取",
+        "双端局域网 Wi-Fi 浏览器传书引擎（LanTransferHttpCodec + LanTransferServer）与微信读书极简 UI（LanTransferSheet / LanTransferView、OpdsCatalogSheet / OpdsCatalogView、WeReadIcons 新增 WIFI_TRANSFER/OPDS_CATALOG/COPY、书架更多菜单胶囊入口）落地，配齐双端 100% 离线单测（含 Android 127.0.0.1 真实回环 Socket 上传回归）并通过 ./harness/verify.sh --scope all（待 F026–F028 完成后集中模拟器联调）"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "offline_gate_passed": true,
+      "status_note": "F026 离线开发与双端模拟器集中端到端验收（Wi-Fi 浏览器传书 + 中文文件名 + 重复去重 + 端口释放；OPDS 1.2 Basic Auth + 分页 + 搜索 + EPUB 下载入架）全部通过",
+      "passes": true
+    },
+    {
+      "id": "F027",
+      "phase": "14-replace-rules-source-pro",
+      "title": "正文替换净化规则引擎（实时沙箱与插图保护）（离线开发轮次）",
+      "depends_on": [
+        "F026"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "shared/contracts/replace_rules_and_source_check.schema.json、shared/test-vectors/replace_rules_and_source_check.vectors.json 与 shared/scripts/algorithms.mjs 落地 ReplaceRuleRecord、applyReplaceRulesToText（含 [[OMNI_IMG:...]] 插图锚点保护与畸形正则容错）、parseReplaceRulesJson 与 BACKUP_ALLOWED_ROOT_JSON 追加 replace_rules.json",
+        "双端持久化平滑升级（Android SQLite v6->v7 + HarmonyOS ArkData RDB 新增 replace_rules、book_replace_prefs 表与 DAO）及 BackupArchiveCodec 向后兼容读写可选 replace_rules.json",
+        "双端 ReplaceRuleEngine（按 revision 缓存编译正则、3 条默认关闭内置模板、单书开关）无缝接入 TxtReaderEngine（覆盖 TXT / 净化 EPUB / WEB，仅在章节加载与修订变化时执行，零热路径 Canvas 绘制开销）与 TtsPlaybackEngine（分句前过滤并剔除插图标记），并落地含「实时测试预览」沙箱与内联红字正则校验的 ReplaceRulesSheet / ReplaceRulesView（接入书架更多菜单与阅读器更多菜单）",
+        "配齐双端 100% 离线单测并通过 ./harness/verify.sh --scope all"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "offline_gate_passed": true,
+      "status_note": "F027 离线开发与双端模拟器集中端到端验收（替换净化正则校验 + 插图标记保护）全部通过",
+      "passes": true
+    },
+    {
+      "id": "F028",
+      "phase": "15-custom-themes-tts-voices-heatmap",
+      "title": "自定义阅读主题配色编辑器（Canvas + 原书双引擎生效）、系统 TTS 音色选择与跳过规则、年度/月度阅读日历热力图（离线开发轮次）",
+      "depends_on": [
+        "F027"
+      ],
+      "scope": "all",
+      "acceptance_criteria": [
+        "shared/contracts/reader_settings.schema.json 支持 custom:<themeId>；新增 shared/contracts/custom_themes_and_heatmap.schema.json、shared/test-vectors/custom_themes_and_heatmap.vectors.json 及 shared/scripts/algorithms.mjs（WCAG 2.1 computeContrastRatio、applyTtsSkipRules、classifyHeatmapLevel、buildReadingHeatmap、BACKUP_ALLOWED_ROOT_JSON 追加 custom_themes.json），并通过 shared 26/26 测试",
+        "双端持久化平滑升级（Android SQLite v7->v8 + HarmonyOS ArkData RDB 新增 custom_themes 表与 CustomThemeDao + TTS 音色/跳过偏好持久化）与 BackupArchiveCodec 向后兼容可选 custom_themes.json",
+        "自定义主题配色在双端 Canvas（TxtPageTurnRenderer + 缺失自动回退 sepia）、foliate-js 原书样式（omni-foliate-host.js customThemeColors）与 PublisherSnapshotTurnLayout / PublisherSnapshotTurnOverlay 翻页底纸全部生效，且独立 CustomThemeEditorSheet / CustomThemeEditorView 挂载于主题抽屉支持实时预览、WCAG 2.1 对比度提示与删除回退",
+        "双端系统 TTS 音色列表/切换（Android TextToSpeech.voices 离线/中文优先 + HarmonyOS @kit.CoreSpeechKit listVoices try/catch 优雅降级）与朗读跳过规则（串联于 F027 替换规则之后，仅影响听书不改写页面原文）落地独立 TtsVoiceAndSkipSheet / TtsVoiceAndSkipView；年度/月度阅读日历热力图卡片（近 12 周 + 按月切换 + 点击单日明细与书籍列表）落地独立 ReadingHeatmapCard 并嵌入阅读统计抽屉，配齐双端离线单测并通过 ./harness/verify.sh --scope all（待 F026–F028 集中模拟器联调）"
+      ],
+      "verify_cmd": "./harness/verify.sh --scope all",
+      "offline_gate_passed": true,
+      "status_note": "F028 离线开发与双端模拟器集中端到端验收（自定义主题双引擎 + WCAG 警告 + 删除回退 + TTS 音色/跳过 + 阅读日历热力图 + Release APK 拆分修复 R8 VerifyError）全部通过",
+      "passes": true
+    }
+  ]
+}

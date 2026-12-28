@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "algorithmSpec": {
+    "name": "omni_reader_txt_anchor_fallback_v1",
+    "defaultWindowRadius": 2048,
+    "description": "1) Clamp offset to [0, text.length]. If anchorText empty -> clamped_offset. 2) Exact prefix match at clampedOffset -> exact. 3) Nearest occurrence in [clampedOffset-windowRadius, clampedOffset+windowRadius] (tie-break: smaller index) -> window. 4) Nearest occurrence globally (tie-break: smaller index) -> global. 5) Otherwise -> fallback_offset."
+  },
+  "cases": [
+    {
+      "id": "ta_01_exact_match",
+      "description": "Anchor text matches verbatim at expectedCharOffset.",
+      "chapterText": "清晨的微风拂过青石板路，远处的钟声缓缓回荡在山谷之间。",
+      "expectedCharOffset": 12,
+      "anchorText": "远处的钟声缓缓",
+      "windowRadius": 32,
+      "expectedResolvedOffset": 12,
+      "expectedMatchType": "exact"
+    },
+    {
+      "id": "ta_02_shifted_forward_within_window",
+      "description": "Line-ending or prefix insertion shifted anchor forward within windowRadius.",
+      "chapterText": "【修订版前言】清晨的微风拂过青石板路，远处的钟声缓缓回荡在山谷之间。",
+      "expectedCharOffset": 12,
+      "anchorText": "远处的钟声缓缓",
+      "windowRadius": 32,
+      "expectedResolvedOffset": 19,
+      "expectedMatchType": "window"
+    },
+    {
+      "id": "ta_03_shifted_backward_within_window",
+      "description": "Header removal shifted anchor earlier within windowRadius.",
+      "chapterText": "远处的钟声缓缓回荡在山谷之间，行人纷纷驻足聆听。",
+      "expectedCharOffset": 12,
+      "anchorText": "远处的钟声缓缓",
+      "windowRadius": 32,
+      "expectedResolvedOffset": 0,
+      "expectedMatchType": "window"
+    },
+    {
+      "id": "ta_04_repeated_anchor_picks_nearest",
+      "description": "Two occurrences at indices 0 and 7 with expectedCharOffset 5: picks nearest occurrence (7).",
+      "chapterText": "他说好的。然后他说好的。",
+      "expectedCharOffset": 5,
+      "anchorText": "他说好的",
+      "windowRadius": 20,
+      "expectedResolvedOffset": 7,
+      "expectedMatchType": "window"
+    },
+    {
+      "id": "ta_05_repeated_anchor_exact_tie",
+      "description": "Exact equidistant tie: occurrences at 0 and 10 with expectedCharOffset 5 -> chooses 0.",
+      "chapterText": "ABCD123456ABCD",
+      "expectedCharOffset": 5,
+      "anchorText": "ABCD",
+      "windowRadius": 20,
+      "expectedResolvedOffset": 0,
+      "expectedMatchType": "window"
+    },
+    {
+      "id": "ta_06_outside_window_global_fallback",
+      "description": "Anchor exists outside windowRadius and is recovered by global search.",
+      "chapterText": "0123456789012345678901234567890123456789关键转折点在这里出现。",
+      "expectedCharOffset": 2,
+      "anchorText": "关键转折点",
+      "windowRadius": 10,
+      "expectedResolvedOffset": 40,
+      "expectedMatchType": "global"
+    },
+    {
+      "id": "ta_07_anchor_not_found_fallback_offset",
+      "description": "Anchor text does not exist in chapter; falls back to clamped expectedCharOffset.",
+      "chapterText": "这一章的内容已经被作者彻底重写了。",
+      "expectedCharOffset": 6,
+      "anchorText": "不存在的锚点片段",
+      "windowRadius": 32,
+      "expectedResolvedOffset": 6,
+      "expectedMatchType": "fallback_offset"
+    },
+    {
+      "id": "ta_08_empty_anchor_clamps_overflow",
+      "description": "Empty anchorText clamps out-of-bounds offset to chapterText.length.",
+      "chapterText": "短章节正文。",
+      "expectedCharOffset": 999,
+      "anchorText": "",
+      "windowRadius": 32,
+      "expectedResolvedOffset": 6,
+      "expectedMatchType": "clamped_offset"
+    }
+  ]
+}

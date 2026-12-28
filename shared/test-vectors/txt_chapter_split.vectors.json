@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "description": "Cross-platform TXT chapter splitting and newline normalization consistency vectors.",
+  "cases": [
+    {
+      "id": "tc_01_chinese_with_preamble_and_crlf",
+      "description": "CRLF normalization + preamble before Chapter 1 + standard Chinese chapter headings.",
+      "rawText": "这是一段书本简介。\r\n\r\n第一章 陨落的天才\r\n萧炎看着测验魔石碑。\r\n第二章 斗气大陆\r\n这里属于斗气的世界。",
+      "expectedNormalizedNewlines": true,
+      "expectedChapters": [
+        { "index": 0, "title": "序言", "startsWith": "这是一段书本简介。" },
+        { "index": 1, "title": "第一章 陨落的天才", "startsWith": "第一章 陨落的天才\n萧炎看着测验魔石碑。" },
+        { "index": 2, "title": "第二章 斗气大陆", "startsWith": "第二章 斗气大陆\n这里属于斗气的世界。" }
+      ]
+    },
+    {
+      "id": "tc_02_special_titles_and_cr",
+      "description": "CR-only line endings + special headings (楔子, 第12回, 番外).",
+      "rawText": "楔子 风起青萍\r风雨欲来。\r第12回 决战光明顶\r群雄汇聚。\r番外 多年以后\r一切归于平静。",
+      "expectedNormalizedNewlines": true,
+      "expectedChapters": [
+        { "index": 0, "title": "楔子 风起青萍", "startsWith": "楔子 风起青萍\n风雨欲来。" },
+        { "index": 1, "title": "第12回 决战光明顶", "startsWith": "第12回 决战光明顶\n群雄汇聚。" },
+        { "index": 2, "title": "番外 多年以后", "startsWith": "番外 多年以后\n一切归于平静。" }
+      ]
+    },
+    {
+      "id": "tc_03_english_chapters",
+      "description": "English Prologue and Chapter headings.",
+      "rawText": "Prologue\nBefore the dawn.\nChapter 1: The Beginning\nIt was a bright cold day.\nChapter 2 - The Journey\nThey walked north.",
+      "expectedNormalizedNewlines": true,
+      "expectedChapters": [
+        { "index": 0, "title": "Prologue", "startsWith": "Prologue\nBefore the dawn." },
+        { "index": 1, "title": "Chapter 1: The Beginning", "startsWith": "Chapter 1: The Beginning\nIt was a bright cold day." },
+        { "index": 2, "title": "Chapter 2 - The Journey", "startsWith": "Chapter 2 - The Journey\nThey walked north." }
+      ]
+    },
+    {
+      "id": "tc_04_long_line_ignored_as_heading",
+      "description": "A line exceeding maxTitleLength (64 chars) must NOT be treated as a chapter heading.",
+      "rawText": "第一章 正常标题\n正文开始。\n第二章 这是一行故意写得非常非常长超过六十四个字符用来测试不会误判为章节标题的正文句子内容继续延伸直到远远超过六十四字上限为止啦啦啦啦啦啦啦啦啦啦\n还是第一章的内容。\n第二章 真正的第二章\n第二章正文。",
+      "expectedNormalizedNewlines": true,
+      "expectedChapters": [
+        { "index": 0, "title": "第一章 正常标题", "startsWith": "第一章 正常标题\n正文开始。" },
+        { "index": 1, "title": "第二章 真正的第二章", "startsWith": "第二章 真正的第二章\n第二章正文。" }
+      ]
+    },
+    {
+      "id": "tc_05_no_headings_short_single_chunk",
+      "description": "Short text with no chapter headings falls back to a single chapter titled 正文.",
+      "rawText": "这是一篇没有分章标题的短篇散文。\n全文只有短短两行。",
+      "expectedNormalizedNewlines": true,
+      "expectedChapters": [
+        { "index": 0, "title": "正文", "startsWith": "这是一篇没有分章标题的短篇散文。" }
+      ]
+    },
+    {
+      "id": "tc_06_no_headings_fallback_chunking",
+      "description": "Text with no headings exceeding custom fallbackChunkChars splits deterministically.",
+      "fallbackChunkCharsOverride": 20,
+      "rawText": "0123456789abcdefghijABCDEFGHIJ0123456789ZZZZZ",
+      "expectedNormalizedNewlines": true,
+      "expectedChapters": [
+        { "index": 0, "title": "第 1 部分", "startsWith": "0123456789abcdefghij" },
+        { "index": 1, "title": "第 2 部分", "startsWith": "ABCDEFGHIJ0123456789" },
+        { "index": 2, "title": "第 3 部分", "startsWith": "ZZZZZ" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.local/schemas/custom_themes_and_heatmap.schema.json",
+  "title": "CustomThemesTtsVoiceSkipAndHeatmapBundle",
+  "description": "Cross-platform F028 schema for CustomThemeRecord, TtsVoiceOption, TtsSkipRuleConfig, ReadingHeatmapCell, and ReadingHeatmapSummary.",
+  "type": "object",
+  "required": ["customTheme", "ttsVoice", "ttsSkipRuleConfig", "heatmapSummary"],
+  "additionalProperties": false,
+  "properties": {
+    "customTheme": {
+      "type": "object",
+      "required": [
+        "themeId",
+        "name",
+        "backgroundHex",
+        "textHex",
+        "secondaryTextHex",
+        "accentHex",
+        "isDark",
+        "createdAt",
+        "updatedAt",
+        "deleted"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "themeId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,64}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "backgroundHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "textHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "secondaryTextHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "accentHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "isDark": { "type": "boolean" },
+        "createdAt": { "type": "integer", "minimum": 0 },
+        "updatedAt": { "type": "integer", "minimum": 0 },
+        "deleted": { "type": "boolean" }
+      }
+    },
+    "ttsVoice": {
+      "type": "object",
+      "required": ["voiceId", "displayName", "locale", "quality", "isNetworkRequired"],
+      "additionalProperties": false,
+      "properties": {
+        "voiceId": { "type": "string", "minLength": 1 },
+        "displayName": { "type": "string", "minLength": 1 },
+        "locale": { "type": "string" },
+        "quality": { "type": "integer", "minimum": 0 },
+        "isNetworkRequired": { "type": "boolean" }
+      }
+    },
+    "ttsSkipRuleConfig": {
+      "type": "object",
+      "required": [
+        "skipBracketedNotes",
+        "skipUrlsAndEmails",
+        "skipSymbolOnlyLines",
+        "customSkipPatterns"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "skipBracketedNotes": { "type": "boolean" },
+        "skipUrlsAndEmails": { "type": "boolean" },
+        "skipSymbolOnlyLines": { "type": "boolean" },
+        "customSkipPatterns": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "heatmapSummary": {
+      "type": "object",
+      "required": [
+        "totalActiveDays",
+        "longestStreakDays",
+        "currentStreakDays",
+        "totalDurationSec",
+        "cells"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "totalActiveDays": { "type": "integer", "minimum": 0 },
+        "longestStreakDays": { "type": "integer", "minimum": 0 },
+        "currentStreakDays": { "type": "integer", "minimum": 0 },
+        "totalDurationSec": { "type": "integer", "minimum": 0 },
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["dateKey", "durationSec", "level", "bookCount"],
+            "additionalProperties": false,
+            "properties": {
+              "dateKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "durationSec": { "type": "integer", "minimum": 0 },
+              "level": { "type": "integer", "enum": [0, 1, 2, 3, 4] },
+              "bookCount": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

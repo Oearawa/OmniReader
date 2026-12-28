@@ -1,0 +1,589 @@
+{
+  "version": 2,
+  "description": "Cross-platform foliate-js final-intent page-turn physics, abortAnim settlement, overlay tap isolation, and 5-level global back navigation decision vectors.",
+  "physicsConfig": {
+    "touchSlop": 10,
+    "commitDistanceRatio": 0.08,
+    "commitVelocityThreshold": 320,
+    "pullBackCancelDistance": 12,
+    "lastMoveUpdateSlop": 3,
+    "maxRubberBandRatio": 0.16,
+    "rubberBandDampingRatio": 0.42,
+    "minAnimDurationMs": 120,
+    "maxAnimDurationMs": 260,
+    "crossChapterCooldownMs": 280
+  },
+  "backConfig": {
+    "exitConfirmWindowMs": 2000
+  },
+  "gesturePhysicsCases": [
+    {
+      "id": "gp_01_below_touch_slop",
+      "viewportWidth": 400,
+      "initialDx": -7,
+      "initialDy": 2,
+      "moveSteps": [-7],
+      "finalDx": -7,
+      "velocityPerSec": -90,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedLockedDirection": "NONE",
+      "expectedOutcome": "IGNORE",
+      "expectedClampedDragOffset": 0,
+      "expectedRubberBand": false
+    },
+    {
+      "id": "gp_02_vertical_gesture_rejected",
+      "viewportWidth": 400,
+      "initialDx": -16,
+      "initialDy": 36,
+      "moveSteps": [-16],
+      "finalDx": -16,
+      "velocityPerSec": -200,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedLockedDirection": "NONE",
+      "expectedOutcome": "IGNORE",
+      "expectedClampedDragOffset": 0,
+      "expectedRubberBand": false
+    },
+    {
+      "id": "gp_03_next_1to1_light_distance_10pct_commit",
+      "viewportWidth": 400,
+      "initialDx": -14,
+      "initialDy": 2,
+      "moveSteps": [-14, -28, -40],
+      "finalDx": -40,
+      "velocityPerSec": -120,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedLockedDirection": "NEXT",
+      "expectedOutcome": "COMMIT_NEXT",
+      "expectedClampedDragOffset": -40,
+      "expectedRubberBand": false
+    },
+    {
+      "id": "gp_04_next_commit_by_light_fling_velocity",
+      "viewportWidth": 400,
+      "initialDx": -12,
+      "initialDy": 2,
+      "moveSteps": [-12, -22],
+      "finalDx": -22,
+      "velocityPerSec": -360,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedLockedDirection": "NEXT",
+      "expectedOutcome": "COMMIT_NEXT",
+      "expectedClampedDragOffset": -22,
+      "expectedRubberBand": false
+    },
+    {
+      "id": "gp_05_next_cancel_below_both_thresholds",
+      "viewportWidth": 400,
+      "initialDx": -12,
+      "initialDy": 3,
+      "moveSteps": [-12, -24],
+      "finalDx": -24,
+      "velocityPerSec": -150,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedLockedDirection": "NEXT",
+      "expectedOutcome": "CANCEL_SNAP_BACK",
+      "expectedClampedDragOffset": -24,
+      "expectedRubberBand": false
+    },
+    {
+      "id": "gp_06_prev_1to1_distance_commit",
+      "viewportWidth": 400,
+      "initialDx": 15,
+      "initialDy": 3,
+      "moveSteps": [15, 56, 96],
+      "finalDx": 96,
+      "velocityPerSec": 180,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedLockedDirection": "PREV",
+      "expectedOutcome": "COMMIT_PREV",
+      "expectedClampedDragOffset": 96,
+      "expectedRubberBand": false
+    },
+    {
+      "id": "gp_07_next_pull_back_after_over_50pct_cancels_by_final_intent",
+      "viewportWidth": 400,
+      "initialDx": -18,
+      "initialDy": 2,
+      "moveSteps": [-18, -140, -230, -205],
+      "finalDx": -205,
+      "velocityPerSec": 180,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedLockedDirection": "NEXT",
+      "expectedOutcome": "CANCEL_SNAP_BACK",
+      "expectedClampedDragOffset": -205,
+      "expectedRubberBand": false
+    },
+    {
+      "id": "gp_08_prev_pull_back_after_over_50pct_cancels_by_final_intent",
+      "viewportWidth": 400,
+      "initialDx": 18,
+      "initialDy": 2,
+      "moveSteps": [18, 160, 220, 196],
+      "finalDx": 196,
+      "velocityPerSec": -160,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedLockedDirection": "PREV",
+      "expectedOutcome": "CANCEL_SNAP_BACK",
+      "expectedClampedDragOffset": 196,
+      "expectedRubberBand": false
+    },
+    {
+      "id": "gp_09_next_locked_reverse_clamped_to_zero",
+      "viewportWidth": 400,
+      "initialDx": -18,
+      "initialDy": 2,
+      "moveSteps": [-18, 40],
+      "finalDx": 40,
+      "velocityPerSec": 300,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedLockedDirection": "NEXT",
+      "expectedOutcome": "CANCEL_SNAP_BACK",
+      "expectedClampedDragOffset": 0,
+      "expectedRubberBand": false
+    },
+    {
+      "id": "gp_10_prev_locked_reverse_clamped_to_zero",
+      "viewportWidth": 400,
+      "initialDx": 20,
+      "initialDy": 4,
+      "moveSteps": [20, -35],
+      "finalDx": -35,
+      "velocityPerSec": -250,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedLockedDirection": "PREV",
+      "expectedOutcome": "CANCEL_SNAP_BACK",
+      "expectedClampedDragOffset": 0,
+      "expectedRubberBand": false
+    },
+    {
+      "id": "gp_11_first_page_rubber_band_damping",
+      "viewportWidth": 400,
+      "initialDx": 24,
+      "initialDy": 2,
+      "moveSteps": [24, 120, 200],
+      "finalDx": 200,
+      "velocityPerSec": 700,
+      "hasPrev": false,
+      "hasNext": true,
+      "expectedLockedDirection": "PREV",
+      "expectedOutcome": "BOUNDARY_FIRST_PAGE",
+      "expectedClampedDragOffset": 44.54,
+      "expectedRubberBand": true
+    },
+    {
+      "id": "gp_12_last_page_rubber_band_damping",
+      "viewportWidth": 400,
+      "initialDx": -24,
+      "initialDy": 3,
+      "moveSteps": [-24, -120, -200],
+      "finalDx": -200,
+      "velocityPerSec": -700,
+      "hasPrev": true,
+      "hasNext": false,
+      "expectedLockedDirection": "NEXT",
+      "expectedOutcome": "BOUNDARY_LAST_PAGE",
+      "expectedClampedDragOffset": -44.54,
+      "expectedRubberBand": true
+    }
+  ],
+  "abortAnimCases": [
+    {
+      "id": "aa_01_mid_flight_next_commits_atomically",
+      "isAnimating": true,
+      "pendingDirection": "NEXT",
+      "currentPage": 3,
+      "totalPages": 10,
+      "expectedSettledPage": 4,
+      "expectedCommittedPendingTurn": true,
+      "expectedResetOffsetToZero": true
+    },
+    {
+      "id": "aa_02_mid_flight_prev_commits_atomically",
+      "isAnimating": true,
+      "pendingDirection": "PREV",
+      "currentPage": 3,
+      "totalPages": 10,
+      "expectedSettledPage": 2,
+      "expectedCommittedPendingTurn": true,
+      "expectedResetOffsetToZero": true
+    },
+    {
+      "id": "aa_03_mid_flight_snap_back_keeps_current_page",
+      "isAnimating": true,
+      "pendingDirection": "NONE",
+      "currentPage": 3,
+      "totalPages": 10,
+      "expectedSettledPage": 3,
+      "expectedCommittedPendingTurn": false,
+      "expectedResetOffsetToZero": true
+    },
+    {
+      "id": "aa_04_idle_no_settlement",
+      "isAnimating": false,
+      "pendingDirection": "NEXT",
+      "currentPage": 3,
+      "totalPages": 10,
+      "expectedSettledPage": 3,
+      "expectedCommittedPendingTurn": false,
+      "expectedResetOffsetToZero": false
+    }
+  ],
+  "overlayTapIsolationCases": [
+    {
+      "id": "ot_01_hud_open_right_tap_only_dismisses_overlay",
+      "hasOverlayOpen": true,
+      "wasDraggingPastSlop": false,
+      "tapXRatio": 0.85,
+      "expectedTapAction": "DISMISS_OVERLAY"
+    },
+    {
+      "id": "ot_02_hud_open_left_tap_only_dismisses_overlay",
+      "hasOverlayOpen": true,
+      "wasDraggingPastSlop": false,
+      "tapXRatio": 0.12,
+      "expectedTapAction": "DISMISS_OVERLAY"
+    },
+    {
+      "id": "ot_03_after_drag_past_slop_never_triggers_tap",
+      "hasOverlayOpen": false,
+      "wasDraggingPastSlop": true,
+      "tapXRatio": 0.88,
+      "expectedTapAction": "NONE"
+    },
+    {
+      "id": "ot_04_clean_tap_left_turns_prev",
+      "hasOverlayOpen": false,
+      "wasDraggingPastSlop": false,
+      "tapXRatio": 0.2,
+      "expectedTapAction": "PREV_PAGE"
+    },
+    {
+      "id": "ot_05_clean_tap_center_toggles_hud",
+      "hasOverlayOpen": false,
+      "wasDraggingPastSlop": false,
+      "tapXRatio": 0.5,
+      "expectedTapAction": "TOGGLE_HUD"
+    },
+    {
+      "id": "ot_06_clean_tap_right_turns_next",
+      "hasOverlayOpen": false,
+      "wasDraggingPastSlop": false,
+      "tapXRatio": 0.85,
+      "expectedTapAction": "NEXT_PAGE"
+    }
+  ],
+  "globalBackCases": [
+    {
+      "id": "gb_01_level1_dismiss_dialog",
+      "hasActiveDialog": true,
+      "hasReaderOverlay": true,
+      "isReaderOpen": true,
+      "isFocusMode": true,
+      "activeTab": "SOURCES",
+      "nowMs": 10000,
+      "lastBackPressMs": 0,
+      "expectedAction": "DISMISS_DIALOG",
+      "expectedIntercepted": true
+    },
+    {
+      "id": "gb_02_level2_dismiss_reader_overlay",
+      "hasActiveDialog": false,
+      "hasReaderOverlay": true,
+      "isReaderOpen": true,
+      "isFocusMode": false,
+      "activeTab": "BOOKSHELF",
+      "nowMs": 10000,
+      "lastBackPressMs": 0,
+      "expectedAction": "DISMISS_READER_OVERLAY",
+      "expectedIntercepted": true
+    },
+    {
+      "id": "gb_03_level3_exit_parallel_focus_mode",
+      "hasActiveDialog": false,
+      "hasReaderOverlay": false,
+      "isReaderOpen": true,
+      "isFocusMode": true,
+      "activeTab": "BOOKSHELF",
+      "nowMs": 10000,
+      "lastBackPressMs": 0,
+      "expectedAction": "EXIT_FOCUS_MODE",
+      "expectedIntercepted": true
+    },
+    {
+      "id": "gb_04_level3_close_reader",
+      "hasActiveDialog": false,
+      "hasReaderOverlay": false,
+      "isReaderOpen": true,
+      "isFocusMode": false,
+      "activeTab": "BOOKSHELF",
+      "nowMs": 10000,
+      "lastBackPressMs": 0,
+      "expectedAction": "CLOSE_READER",
+      "expectedIntercepted": true
+    },
+    {
+      "id": "gb_05_level4_switch_to_bookshelf_tab",
+      "hasActiveDialog": false,
+      "hasReaderOverlay": false,
+      "isReaderOpen": false,
+      "isFocusMode": false,
+      "activeTab": "SOURCES",
+      "nowMs": 10000,
+      "lastBackPressMs": 0,
+      "expectedAction": "SWITCH_TO_BOOKSHELF",
+      "expectedIntercepted": true
+    },
+    {
+      "id": "gb_06_level5_first_back_prompt_exit",
+      "hasActiveDialog": false,
+      "hasReaderOverlay": false,
+      "isReaderOpen": false,
+      "isFocusMode": false,
+      "activeTab": "BOOKSHELF",
+      "nowMs": 10000,
+      "lastBackPressMs": 0,
+      "expectedAction": "PROMPT_EXIT",
+      "expectedIntercepted": true
+    },
+    {
+      "id": "gb_07_level5_second_back_within_2000ms_exits",
+      "hasActiveDialog": false,
+      "hasReaderOverlay": false,
+      "isReaderOpen": false,
+      "isFocusMode": false,
+      "activeTab": "BOOKSHELF",
+      "nowMs": 11500,
+      "lastBackPressMs": 10000,
+      "expectedAction": "EXIT_APP",
+      "expectedIntercepted": false
+    },
+    {
+      "id": "gb_08_level5_expired_window_prompts_again",
+      "hasActiveDialog": false,
+      "hasReaderOverlay": false,
+      "isReaderOpen": false,
+      "isFocusMode": false,
+      "activeTab": "BOOKSHELF",
+      "nowMs": 12500,
+      "lastBackPressMs": 10000,
+      "expectedAction": "PROMPT_EXIT",
+      "expectedIntercepted": true
+    }
+  ],
+  "simulationCurlCases": [
+    {
+      "id": "sim_01_normal_mid_page_curl",
+      "viewWidth": 400,
+      "viewHeight": 800,
+      "rawCreaseX": 220,
+      "touchY": 400,
+      "expectedCurlVisible": true,
+      "expectedCreaseX": 220
+    },
+    {
+      "id": "sim_02_extreme_left_edge_clamped_no_tear",
+      "viewWidth": 400,
+      "viewHeight": 800,
+      "rawCreaseX": 0.5,
+      "touchY": 5,
+      "expectedCurlVisible": false,
+      "expectedCreaseX": 0.5
+    },
+    {
+      "id": "sim_03_extreme_right_edge_clamped",
+      "viewWidth": 400,
+      "viewHeight": 800,
+      "rawCreaseX": 450,
+      "touchY": 795,
+      "expectedCurlVisible": false,
+      "expectedCreaseX": 400
+    },
+    {
+      "id": "sim_04_negative_and_zero_viewport_guarded",
+      "viewWidth": 0,
+      "viewHeight": 0,
+      "rawCreaseX": -50,
+      "touchY": -20,
+      "expectedCurlVisible": false,
+      "expectedCreaseX": 0
+    },
+    {
+      "id": "sim_05_non_finite_inputs_safe",
+      "viewWidth": 400,
+      "viewHeight": 800,
+      "rawCreaseX": null,
+      "touchY": null,
+      "expectedCurlVisible": false,
+      "expectedCreaseX": 400
+    }
+  ],
+  "scrollDelegateCases": [
+    {
+      "id": "scr_01_within_current_page",
+      "viewportHeight": 800,
+      "currentScrollOffsetY": -120,
+      "deltaY": -180,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedSlotShift": "NONE",
+      "expectedSettledOffsetY": -300,
+      "expectedBoundary": "NONE"
+    },
+    {
+      "id": "scr_02_cross_bottom_seam_rotates_next_slot",
+      "viewportHeight": 800,
+      "currentScrollOffsetY": -650,
+      "deltaY": -200,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedSlotShift": "NEXT",
+      "expectedSettledOffsetY": -50,
+      "expectedBoundary": "NONE"
+    },
+    {
+      "id": "scr_03_cross_top_seam_rotates_prev_slot",
+      "viewportHeight": 800,
+      "currentScrollOffsetY": 620,
+      "deltaY": 230,
+      "hasPrev": true,
+      "hasNext": true,
+      "expectedSlotShift": "PREV",
+      "expectedSettledOffsetY": 50,
+      "expectedBoundary": "NONE"
+    },
+    {
+      "id": "scr_04_first_page_top_boundary_rubber_band",
+      "viewportHeight": 800,
+      "currentScrollOffsetY": 0,
+      "deltaY": 160,
+      "hasPrev": false,
+      "hasNext": true,
+      "expectedSlotShift": "NONE",
+      "expectedSettledOffsetY": 48.49,
+      "expectedBoundary": "FIRST_PAGE"
+    }
+  ],
+  "slotCacheCases": [
+    {
+      "id": "sc_01_rotate_next_reuses_3_buffers_and_redraws_only_1_slot",
+      "initialKeys": ["c0p0", "c0p1", "c0p2"],
+      "operations": [
+        { "op": "DRAG_FRAME" },
+        { "op": "DRAG_FRAME" },
+        { "op": "ROTATE_NEXT", "incomingKey": "c0p3" }
+      ],
+      "expectedFinalKeys": ["c0p1", "c0p2", "c0p3"],
+      "expectedBufferAllocations": 3,
+      "expectedTotalRenders": 4
+    },
+    {
+      "id": "sc_02_rotate_prev_and_cross_chapter_reuses_3_buffers",
+      "initialKeys": ["c0p4", "c1p0", "c1p1"],
+      "operations": [
+        { "op": "ROTATE_PREV", "incomingKey": "c0p3" },
+        { "op": "INVALIDATE_ALL", "keys": ["c1p0_fs22", "c1p1_fs22", "c1p2_fs22"] }
+      ],
+      "expectedFinalKeys": ["c1p0_fs22", "c1p1_fs22", "c1p2_fs22"],
+      "expectedBufferAllocations": 3,
+      "expectedTotalRenders": 7
+    }
+  ],
+  "pageTurnLayerCases": [
+    {
+      "id": "ptl_01_legacy_cover_migrates_to_coplanar_slide_next",
+      "mode": "cover",
+      "viewportWidth": 400,
+      "dragOffsetPx": -120,
+      "lockedDirection": "NEXT",
+      "expectedBottomSlot": "NEXT",
+      "expectedTopSlot": "CURRENT",
+      "expectedBottomOffsetX": 280,
+      "expectedTopOffsetX": -120,
+      "expectedShadowEdgeX": 280,
+      "expectedShadowToRight": false,
+      "expectedTurningNext": true
+    },
+    {
+      "id": "ptl_02_legacy_cover_migrates_to_coplanar_slide_prev",
+      "mode": "cover",
+      "viewportWidth": 400,
+      "dragOffsetPx": 120,
+      "lockedDirection": "PREV",
+      "expectedBottomSlot": "CURRENT",
+      "expectedTopSlot": "PREV",
+      "expectedBottomOffsetX": 120,
+      "expectedTopOffsetX": -280,
+      "expectedShadowEdgeX": 120,
+      "expectedShadowToRight": true,
+      "expectedTurningNext": false
+    },
+    {
+      "id": "ptl_03_simulation_next_peels_current_over_next",
+      "mode": "simulation",
+      "viewportWidth": 400,
+      "dragOffsetPx": -150,
+      "lockedDirection": "NEXT",
+      "expectedBottomSlot": "NEXT",
+      "expectedTopSlot": "CURRENT",
+      "expectedBottomOffsetX": 0,
+      "expectedTopOffsetX": 0,
+      "expectedShadowEdgeX": 250,
+      "expectedShadowToRight": true,
+      "expectedTurningNext": true
+    },
+    {
+      "id": "ptl_04_simulation_prev_unfolds_prev_over_current",
+      "mode": "simulation",
+      "viewportWidth": 400,
+      "dragOffsetPx": 150,
+      "lockedDirection": "PREV",
+      "expectedBottomSlot": "CURRENT",
+      "expectedTopSlot": "PREV",
+      "expectedBottomOffsetX": 0,
+      "expectedTopOffsetX": 0,
+      "expectedShadowEdgeX": 150,
+      "expectedShadowToRight": true,
+      "expectedTurningNext": false
+    },
+    {
+      "id": "ptl_05_slide_next_moves_both_left_1_to_1",
+      "mode": "slide",
+      "viewportWidth": 400,
+      "dragOffsetPx": -120,
+      "lockedDirection": "NEXT",
+      "expectedBottomSlot": "NEXT",
+      "expectedTopSlot": "CURRENT",
+      "expectedBottomOffsetX": 280,
+      "expectedTopOffsetX": -120,
+      "expectedShadowEdgeX": 280,
+      "expectedShadowToRight": false,
+      "expectedTurningNext": true
+    },
+    {
+      "id": "ptl_06_slide_prev_moves_both_right_1_to_1",
+      "mode": "slide",
+      "viewportWidth": 400,
+      "dragOffsetPx": 120,
+      "lockedDirection": "PREV",
+      "expectedBottomSlot": "CURRENT",
+      "expectedTopSlot": "PREV",
+      "expectedBottomOffsetX": 120,
+      "expectedTopOffsetX": -280,
+      "expectedShadowEdgeX": 120,
+      "expectedShadowToRight": true,
+      "expectedTurningNext": false
+    }
+  ]
+}

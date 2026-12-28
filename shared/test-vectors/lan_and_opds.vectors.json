@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "description": "Cross-platform test vectors for F026 LAN Wi-Fi book transfer and OPDS 1.2 catalog client.",
+  "schemaSamples": [
+    {
+      "id": "valid_opds_and_lan_bundle",
+      "expectValid": true,
+      "payload": {
+        "catalog": {
+          "catalogId": "opds-calibre-1",
+          "name": "家庭 Calibre 书库",
+          "baseUrl": "http://198.51.100.10:8083/opds",
+          "username": "reader",
+          "password": "secret",
+          "createdAt": 1764000000000,
+          "updatedAt": 1764000001000
+        },
+        "feed": {
+          "title": "Calibre Library",
+          "feedUrl": "http://198.51.100.10:8083/opds",
+          "nextPageUrl": "http://198.51.100.10:8083/opds/new?offset=20",
+          "searchTemplateUrl": "http://198.51.100.10:8083/opds/search/{searchTerms}",
+          "entries": [
+            {
+              "id": "nav-new",
+              "title": "最新上架",
+              "author": "",
+              "summary": "最近导入的电子书",
+              "coverUrl": null,
+              "navigationUrl": "http://198.51.100.10:8083/opds/new",
+              "language": null,
+              "isNavigation": true,
+              "acquisitions": []
+            },
+            {
+              "id": "urn:uuid:book-1",
+              "title": "三体",
+              "author": "刘慈欣",
+              "summary": "地球往事三部曲",
+              "coverUrl": "http://198.51.100.10:8083/opds/cover/1",
+              "navigationUrl": null,
+              "language": "zh",
+              "isNavigation": false,
+              "acquisitions": [
+                {
+                  "href": "http://198.51.100.10:8083/opds/download/1/epub",
+                  "mimeType": "application/epub+zip",
+                  "format": "epub",
+                  "title": "下载 EPUB"
+                }
+              ]
+            }
+          ]
+        },
+        "transferRecord": {
+          "fileName": "三体.epub",
+          "format": "EPUB",
+          "sizeBytes": 1048576,
+          "receivedAt": 1764000005000,
+          "bookId": "local:abcdef123456",
+          "status": "IMPORTED"
+        }
+      }
+    },
+    {
+      "id": "invalid_catalog_url_scheme",
+      "expectValid": false,
+      "payload": {
+        "catalog": {
+          "catalogId": "opds-bad",
+          "name": "Bad Scheme",
+          "baseUrl": "ftp://198.51.100.10/opds",
+          "createdAt": 1,
+          "updatedAt": 1
+        },
+        "feed": {
+          "title": "Bad",
+          "feedUrl": "http://127.0.0.1/opds",
+          "entries": []
+        },
+        "transferRecord": {
+          "fileName": "a.epub",
+          "format": "EPUB",
+          "sizeBytes": 128,
+          "receivedAt": 1,
+          "bookId": "local:1",
+          "status": "IMPORTED"
+        }
+      }
+    },
+    {
+      "id": "invalid_acquisition_format",
+      "expectValid": false,
+      "payload": {
+        "catalog": {
+          "catalogId": "opds-1",
+          "name": "Lib",
+          "baseUrl": "https://example.com/opds",
+          "createdAt": 1,
+          "updatedAt": 1
+        },
+        "feed": {
+          "title": "Lib",
+          "feedUrl": "https://example.com/opds",
+          "entries": [
+            {
+              "id": "b1",
+              "title": "Book",
+              "author": "A",
+              "summary": "",
+              "isNavigation": false,
+              "acquisitions": [
+                {
+                  "href": "https://example.com/b1.lit",
+                  "mimeType": "application/x-ms-reader",
+                  "format": "lit"
+                }
+              ]
+            }
+          ]
+        },
+        "transferRecord": {
+          "fileName": "a.epub",
+          "format": "EPUB",
+          "sizeBytes": 128,
+          "receivedAt": 1,
+          "bookId": "local:1",
+          "status": "IMPORTED"
+        }
+      }
+    }
+  ],
+  "sanitizeFilenameCases": [
+    {
+      "id": "valid_chinese_epub",
+      "raw": "  龙族1：火之晨曦.epub  ",
+      "expectValid": true,
+      "expectedSafeName": "龙族1：火之晨曦.epub",
+      "expectedExtension": "epub",
+      "expectedFormat": "EPUB"
+    },
+    {
+      "id": "strip_windows_fakepath",
+      "raw": "C:\\fakepath\\三体全集.TXT",
+      "expectValid": true,
+      "expectedSafeName": "三体全集.txt",
+      "expectedExtension": "txt",
+      "expectedFormat": "TXT"
+    },
+    {
+      "id": "strip_unix_dir_and_ctrl",
+      "raw": "books/深入理解\u0000计算机系统.PDF",
+      "expectValid": true,
+      "expectedSafeName": "深入理解计算机系统.pdf",
+      "expectedExtension": "pdf",
+      "expectedFormat": "PDF"
+    },
+    {
+      "id": "reject_unix_traversal",
+      "raw": "../../etc/passwd.epub",
+      "expectValid": false,
+      "expectedSafeName": "",
+      "expectedExtension": "",
+      "expectedFormat": null
+    },
+    {
+      "id": "reject_windows_traversal",
+      "raw": "..\\..\\secret.txt",
+      "expectValid": false,
+      "expectedSafeName": "",
+      "expectedExtension": "",
+      "expectedFormat": null
+    },
+    {
+      "id": "reject_nested_traversal",
+      "raw": "books/../evil.pdf",
+      "expectValid": false,
+      "expectedSafeName": "",
+      "expectedExtension": "",
+      "expectedFormat": null
+    },
+    {
+      "id": "reject_unsupported_ext",
+      "raw": "payload.exe",
+      "expectValid": false,
+      "expectedSafeName": "",
+      "expectedExtension": "",
+      "expectedFormat": null
+    },
+    {
+      "id": "reject_empty_stem",
+      "raw": ".epub",
+      "expectValid": false,
+      "expectedSafeName": "",
+      "expectedExtension": "",
+      "expectedFormat": null
+    }
+  ],
+  "resolveUrlCases": [
+    {
+      "id": "absolute_passthrough",
+      "baseUrl": "http://198.51.100.10:8083/opds/new",
+      "href": "https://cdn.example.com/covers/1.jpg",
+      "expected": "https://cdn.example.com/covers/1.jpg"
+    },
+    {
+      "id": "protocol_relative",
+      "baseUrl": "https://lib.example.com/opds/",
+      "href": "//img.example.com/c.png",
+      "expected": "https://img.example.com/c.png"
+    },
+    {
+      "id": "root_relative",
+      "baseUrl": "http://198.51.100.10:8083/opds/books/page2",
+      "href": "/opds/download/42/epub",
+      "expected": "http://198.51.100.10:8083/opds/download/42/epub"
+    },
+    {
+      "id": "relative_sibling",
+      "baseUrl": "http://198.51.100.10:8083/opds/catalog/index.xml",
+      "href": "items/book1.epub?token=abc",
+      "expected": "http://198.51.100.10:8083/opds/catalog/items/book1.epub?token=abc"
+    },
+    {
+      "id": "relative_parent_dotdot",
+      "baseUrl": "http://198.51.100.10:8083/opds/sub/feed.xml",
+      "href": "../download/book.pdf",
+      "expected": "http://198.51.100.10:8083/opds/download/book.pdf"
+    }
+  ],
+  "searchTemplateCases": [
+    {
+      "id": "standard_placeholder_cn",
+      "templateUrl": "http://198.51.100.10:8083/opds/search/{searchTerms}",
+      "query": "三体 刘慈欣",
+      "expected": "http://198.51.100.10:8083/opds/search/%E4%B8%89%E4%BD%93%20%E5%88%98%E6%85%88%E6%AC%A3"
+    },
+    {
+      "id": "query_param_with_optional_page",
+      "templateUrl": "https://komga.local/opds/v1.2/catalog?search={searchTerms}&page={startPage?}",
+      "query": "Dune & Co",
+      "expected": "https://komga.local/opds/v1.2/catalog?search=Dune%20%26%20Co"
+    },
+    {
+      "id": "fallback_append_q",
+      "templateUrl": "http://127.0.0.1:8080/opds/search",
+      "query": "test",
+      "expected": "http://127.0.0.1:8080/opds/search?q=test"
+    }
+  ],
+  "classifyLinkCases": [
+    {
+      "id": "nav_subsection",
+      "rel": "subsection",
+      "type": "application/atom+xml;profile=opds-catalog;kind=navigation",
+      "href": "/opds/new",
+      "expectedKind": "navigation",
+      "expectedFormat": null
+    },
+    {
+      "id": "acq_epub_mime",
+      "rel": "http://opds-spec.org/acquisition/open-access",
+      "type": "application/epub+zip",
+      "href": "/opds/download/1",
+      "expectedKind": "acquisition",
+      "expectedFormat": "epub"
+    },
+    {
+      "id": "acq_txt_mime",
+      "rel": "http://opds-spec.org/acquisition",
+      "type": "text/plain;charset=utf-8",
+      "href": "/opds/download/2",
+      "expectedKind": "acquisition",
+      "expectedFormat": "txt"
+    },
+    {
+      "id": "acq_pdf_ext_fallback",
+      "rel": "http://opds-spec.org/acquisition",
+      "type": "application/octet-stream",
+      "href": "/files/csapp.pdf?dl=1",
+      "expectedKind": "acquisition",
+      "expectedFormat": "pdf"
+    },
+    {
+      "id": "cover_thumbnail",
+      "rel": "http://opds-spec.org/image/thumbnail",
+      "type": "image/jpeg",
+      "href": "/covers/1.jpg",
+      "expectedKind": "image",
+      "expectedFormat": null
+    },
+    {
+      "id": "pagination_next",
+      "rel": "next",
+      "type": "application/atom+xml;profile=opds-catalog;kind=acquisition",
+      "href": "/opds/new?offset=20",
+      "expectedKind": "next",
+      "expectedFormat": null
+    },
+    {
+      "id": "opensearch_link",
+      "rel": "search",
+      "type": "application/opensearchdescription+xml",
+      "href": "/opds/search.xml",
+      "expectedKind": "search",
+      "expectedFormat": null
+    }
+  ]
+}

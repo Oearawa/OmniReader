@@ -1,0 +1,13 @@
+{
+  "name": "entry",
+  "version": "0.1.0",
+  "description": "OmniReader HarmonyOS entry HAP with 3-breakpoint adaptive ArkUI shell.",
+  "main": "",
+  "author": "omnireader",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "core_model": "file:../core_model",
+    "core_sync": "file:../core_sync",
+    "engine_reader": "file:../engine_reader"
+  }
+}

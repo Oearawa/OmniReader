@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnireader.local/contracts/bookshelf_backup.schema.json",
+  "title": "LocalBackupManifest",
+  "description": "Cross-platform schema for F023 bookshelf groups, filter state, and local .zip backup manifest (omni-reader-backup/v1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "appFormat",
+    "exportedAt",
+    "platform",
+    "counts",
+    "fontFiles"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "appFormat": {
+      "type": "string",
+      "const": "omni-reader-backup/v1"
+    },
+    "exportedAt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "platform": {
+      "type": "string",
+      "enum": ["ANDROID", "HARMONYOS", "SHARED"]
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["books", "groups", "bookmarks", "highlights", "sessions", "fonts"],
+      "properties": {
+        "books": { "type": "integer", "minimum": 0 },
+        "groups": { "type": "integer", "minimum": 0 },
+        "bookmarks": { "type": "integer", "minimum": 0 },
+        "highlights": { "type": "integer", "minimum": 0 },
+        "sessions": { "type": "integer", "minimum": 0 },
+        "fonts": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "fontFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fontId", "archivePath", "format"],
+        "properties": {
+          "fontId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+          },
+          "archivePath": {
+            "type": "string",
+            "pattern": "^fonts/[a-zA-Z0-9_-]{1,64}\\.(ttf|otf)$"
+          },
+          "format": {
+            "type": "string",
+            "enum": ["ttf", "otf"]
+          }
+        }
+      }
+    },
+    "sampleGroups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["groupId", "name", "sortOrder", "createdAt", "updatedAt", "deleted"],
+        "properties": {
+          "groupId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "sortOrder": { "type": "integer", "minimum": 0 },
+          "createdAt": { "type": "integer", "minimum": 0 },
+          "updatedAt": { "type": "integer", "minimum": 0 },
+          "deleted": { "type": "boolean" }
+        }
+      }
+    },
+    "sampleFilterState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statusFilter", "formatFilter", "sortBy", "viewMode"],
+      "properties": {
+        "statusFilter": { "type": "string", "enum": ["all", "reading", "unread", "finished"] },
+        "formatFilter": { "type": "string", "enum": ["ALL", "EPUB", "MOBI", "AZW3", "FB2", "TXT", "PDF", "WEB"] },
+        "groupId": { "type": ["string", "null"] },
+        "sortBy": { "type": "string", "enum": ["recent", "added", "title", "progress"] },
+        "viewMode": { "type": "string", "enum": ["grid", "list"] }
+      }
+    }
+  }
+}

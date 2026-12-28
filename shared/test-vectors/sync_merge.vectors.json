@@ -1,0 +1,302 @@
+{
+  "version": 1,
+  "bookmarkMergeCase": {
+    "local": [
+      {
+        "id": "bm-1",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "chapterIndex": 0,
+        "chapterTitle": "序章",
+        "charOffset": 120,
+        "cfi": null,
+        "excerpt": "本地旧版本书签",
+        "createdAt": 1000,
+        "updatedAt": 1000,
+        "deleted": false
+      },
+      {
+        "id": "bm-2",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "chapterIndex": 2,
+        "chapterTitle": "第二章",
+        "charOffset": 40,
+        "cfi": null,
+        "excerpt": "同时时间戳未删",
+        "createdAt": 2000,
+        "updatedAt": 2000,
+        "deleted": false
+      }
+    ],
+    "remote": [
+      {
+        "id": "bm-1",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "chapterIndex": 0,
+        "chapterTitle": "序章",
+        "charOffset": 120,
+        "cfi": null,
+        "excerpt": "远端更新后的书签",
+        "createdAt": 1000,
+        "updatedAt": 1500,
+        "deleted": false
+      },
+      {
+        "id": "bm-2",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "chapterIndex": 2,
+        "chapterTitle": "第二章",
+        "charOffset": 40,
+        "cfi": null,
+        "excerpt": "同时时间戳已删",
+        "createdAt": 2000,
+        "updatedAt": 2000,
+        "deleted": true
+      },
+      {
+        "id": "bm-3",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "chapterIndex": 1,
+        "chapterTitle": "第一章",
+        "charOffset": 300,
+        "cfi": null,
+        "excerpt": "远端新增书签",
+        "createdAt": 1800,
+        "updatedAt": 1800,
+        "deleted": false
+      }
+    ],
+    "expectedIds": ["bm-1", "bm-3", "bm-2"],
+    "expectedBm1Excerpt": "远端更新后的书签",
+    "expectedBm2Deleted": true
+  },
+  "highlightMergeCase": {
+    "local": [
+      {
+        "id": "hl-1",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "chapterIndex": 0,
+        "chapterTitle": "序章",
+        "startCharOffset": 10,
+        "endCharOffset": 25,
+        "cfiRange": null,
+        "quoteText": "卡塞尔学院的钟声响起",
+        "noteText": "本地较晚修改的想法",
+        "color": "blue",
+        "createdAt": 1000,
+        "updatedAt": 3000,
+        "deleted": false
+      },
+      {
+        "id": "hl-2",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "chapterIndex": 1,
+        "chapterTitle": "第一章",
+        "startCharOffset": 50,
+        "endCharOffset": 80,
+        "cfiRange": null,
+        "quoteText": "路明非推开学院铁门",
+        "noteText": "",
+        "color": "yellow",
+        "createdAt": 1200,
+        "updatedAt": 2500,
+        "deleted": true
+      }
+    ],
+    "remote": [
+      {
+        "id": "hl-1",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "chapterIndex": 0,
+        "chapterTitle": "序章",
+        "startCharOffset": 10,
+        "endCharOffset": 25,
+        "cfiRange": null,
+        "quoteText": "卡塞尔学院的钟声响起",
+        "noteText": "远端较早的想法",
+        "color": "yellow",
+        "createdAt": 1000,
+        "updatedAt": 2000,
+        "deleted": false
+      },
+      {
+        "id": "hl-2",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "chapterIndex": 1,
+        "chapterTitle": "第一章",
+        "startCharOffset": 50,
+        "endCharOffset": 80,
+        "cfiRange": null,
+        "quoteText": "路明非推开学院铁门",
+        "noteText": "旧想法",
+        "color": "pink",
+        "createdAt": 1200,
+        "updatedAt": 2100,
+        "deleted": false
+      },
+      {
+        "id": "hl-3",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "chapterIndex": 2,
+        "chapterTitle": "第二章",
+        "startCharOffset": 15,
+        "endCharOffset": 45,
+        "cfiRange": null,
+        "quoteText": "青铜与火之王",
+        "noteText": "四大君主之一",
+        "color": "green",
+        "createdAt": 2200,
+        "updatedAt": 2200,
+        "deleted": false
+      }
+    ],
+    "expectedIds": ["hl-1", "hl-2", "hl-3"],
+    "expectedHl1Note": "本地较晚修改的想法",
+    "expectedHl1Color": "blue",
+    "expectedHl2Deleted": true
+  },
+  "settingsMergeCases": [
+    {
+      "id": "settings_remote_newer_preserves_local_dual_column",
+      "local": {
+        "schemaVersion": 1,
+        "theme": "light",
+        "fontSizeSp": 18,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "single",
+        "ttsSpeechRate": 1.0,
+        "horizontalMarginDp": 24,
+        "paragraphSpacingEm": 0.5,
+        "firstLineIndent": true,
+        "fontFamily": "system",
+        "typographyMode": "purified",
+        "updatedAt": 1000
+      },
+      "remote": {
+        "schemaVersion": 1,
+        "theme": "sepia",
+        "fontSizeSp": 21,
+        "lineHeightMultiplier": 1.9,
+        "letterSpacingEm": 0.05,
+        "paragraphSpacingDp": 14,
+        "pageTurnMode": "simulation",
+        "dualColumnMode": "double",
+        "ttsSpeechRate": 1.2,
+        "horizontalMarginDp": 28,
+        "paragraphSpacingEm": 0.8,
+        "firstLineIndent": false,
+        "fontFamily": "serif",
+        "typographyMode": "purified",
+        "updatedAt": 2000
+      },
+      "expected": {
+        "theme": "sepia",
+        "fontSizeSp": 21,
+        "pageTurnMode": "simulation",
+        "dualColumnMode": "single",
+        "fontFamily": "serif",
+        "typographyMode": "purified",
+        "updatedAt": 2000
+      }
+    },
+    {
+      "id": "settings_local_newer_kept",
+      "local": {
+        "schemaVersion": 1,
+        "theme": "green",
+        "fontSizeSp": 20,
+        "lineHeightMultiplier": 1.7,
+        "letterSpacingEm": 0.02,
+        "paragraphSpacingDp": 10,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "double",
+        "ttsSpeechRate": 1.0,
+        "updatedAt": 3000
+      },
+      "remote": {
+        "schemaVersion": 1,
+        "theme": "dark",
+        "fontSizeSp": 16,
+        "lineHeightMultiplier": 1.5,
+        "letterSpacingEm": 0.0,
+        "paragraphSpacingDp": 8,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "single",
+        "ttsSpeechRate": 1.0,
+        "updatedAt": 2500
+      },
+      "expected": {
+        "theme": "green",
+        "fontSizeSp": 20,
+        "pageTurnMode": "slide",
+        "dualColumnMode": "double",
+        "updatedAt": 3000
+      }
+    }
+  ],
+  "sessionMergeCase": {
+    "local": [
+      {
+        "sessionId": "s-1",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "bookTitle": "龙族",
+        "dateKey": "2026-11-27",
+        "durationSec": 180,
+        "startedAt": 1000,
+        "endedAt": 118000,
+        "deviceId": "android-1"
+      },
+      {
+        "sessionId": "s-2",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "bookTitle": "龙族",
+        "dateKey": "2026-11-27",
+        "durationSec": 240,
+        "startedAt": 200000,
+        "endedAt": 440000,
+        "deviceId": "harmony-1"
+      }
+    ],
+    "remote": [
+      {
+        "sessionId": "s-1",
+        "bookId": "local:fp1",
+        "bookFingerprint": "fp1",
+        "bookTitle": "龙族",
+        "dateKey": "2026-11-27",
+        "durationSec": 300,
+        "startedAt": 1000,
+        "endedAt": 301000,
+        "deviceId": "android-1"
+      },
+      {
+        "sessionId": "s-3",
+        "bookId": "local:fp2",
+        "bookFingerprint": "fp2",
+        "bookTitle": "三体",
+        "dateKey": "2026-11-26",
+        "durationSec": 600,
+        "startedAt": 500,
+        "endedAt": 600500,
+        "deviceId": "harmony-1"
+      }
+    ],
+    "expectedSessionIds": ["s-3", "s-1", "s-2"],
+    "expectedS1DurationSec": 300,
+    "expectedTotalDurationSec": 1140
+  }
+}

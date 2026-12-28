@@ -1,0 +1,9 @@
+{
+  "name": "core_model",
+  "version": "0.1.0",
+  "description": "OmniReader cross-platform data contracts and deterministic algorithms for HarmonyOS.",
+  "main": "Index.ets",
+  "author": "omnireader",
+  "license": "Apache-2.0",
+  "dependencies": {}
+}

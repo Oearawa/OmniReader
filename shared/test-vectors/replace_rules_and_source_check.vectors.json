@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "description": "Cross-platform test vectors for F027 replace/purify rules engine.",
+  "schemaSamples": [
+    {
+      "id": "valid_replace_rule",
+      "expectValid": true,
+      "payload": {
+        "replaceRule": {
+          "id": "rr-ad-01",
+          "name": "清除常见广告行",
+          "groupName": "广告净化",
+          "pattern": "请记住本站域名[:：]?\\S*",
+          "replacement": "",
+          "isRegex": true,
+          "enabled": true,
+          "scope": "",
+          "excludeScope": "",
+          "applyToTitle": false,
+          "applyToContent": true,
+          "sortOrder": 10,
+          "createdAt": 1764000000000,
+          "updatedAt": 1764000001000,
+          "deleted": false
+        }
+      }
+    },
+    {
+      "id": "invalid_empty_pattern",
+      "expectValid": false,
+      "payload": {
+        "replaceRule": {
+          "id": "rr-bad",
+          "name": "空规则",
+          "groupName": "",
+          "pattern": "",
+          "replacement": "",
+          "isRegex": false,
+          "enabled": true,
+          "scope": "",
+          "excludeScope": "",
+          "applyToTitle": false,
+          "applyToContent": true,
+          "sortOrder": 0,
+          "createdAt": 1,
+          "updatedAt": 1,
+          "deleted": false
+        }
+      }
+    }
+  ],
+  "replaceRuleCases": [
+    {
+      "id": "ordered_plain_and_regex_with_image_protection",
+      "text": "正文前\n[[OMNI_IMG:fig_01|alt=插图请记住本站域名:abc.com]]\n请记住本站域名:abc.com\n[水印] 真实内容",
+      "context": {
+        "bookTitle": "龙族",
+        "bookId": "local:4a90b6cd",
+        "sourceId": "",
+        "target": "content"
+      },
+      "rules": [
+        {
+          "id": "r-2",
+          "name": "去水印",
+          "groupName": "广告",
+          "pattern": "[水印] ",
+          "replacement": "",
+          "isRegex": false,
+          "enabled": true,
+          "scope": "龙族",
+          "excludeScope": "",
+          "applyToTitle": false,
+          "applyToContent": true,
+          "sortOrder": 20,
+          "deleted": false
+        },
+        {
+          "id": "r-1",
+          "name": "去域名广告",
+          "groupName": "广告",
+          "pattern": "请记住本站域名[:：]?\\S*",
+          "replacement": "",
+          "isRegex": true,
+          "enabled": true,
+          "scope": "",
+          "excludeScope": "",
+          "applyToTitle": false,
+          "applyToContent": true,
+          "sortOrder": 10,
+          "deleted": false
+        },
+        {
+          "id": "r-disabled",
+          "name": "禁用规则",
+          "groupName": "",
+          "pattern": "正文前",
+          "replacement": "SKIP",
+          "isRegex": false,
+          "enabled": false,
+          "scope": "",
+          "excludeScope": "",
+          "applyToTitle": false,
+          "applyToContent": true,
+          "sortOrder": 1,
+          "deleted": false
+        },
+        {
+          "id": "r-deleted",
+          "name": "软删规则",
+          "groupName": "",
+          "pattern": "真实内容",
+          "replacement": "DELETED",
+          "isRegex": false,
+          "enabled": true,
+          "scope": "",
+          "excludeScope": "",
+          "applyToTitle": false,
+          "applyToContent": true,
+          "sortOrder": 2,
+          "deleted": true
+        },
+        {
+          "id": "r-bad-regex",
+          "name": "畸形正则",
+          "groupName": "",
+          "pattern": "[unclosed(",
+          "replacement": "",
+          "isRegex": true,
+          "enabled": true,
+          "scope": "",
+          "excludeScope": "",
+          "applyToTitle": false,
+          "applyToContent": true,
+          "sortOrder": 5,
+          "deleted": false
+        }
+      ],
+      "expectedText": "正文前\n[[OMNI_IMG:fig_01|alt=插图请记住本站域名:abc.com]]\n\n真实内容",
+      "expectedInvalidRuleIds": ["r-bad-regex"]
+    },
+    {
+      "id": "scope_exclude_and_title_target",
+      "text": "第1章 （求月票）开端",
+      "context": {
+        "bookTitle": "三体",
+        "bookId": "web:santi",
+        "sourceId": "https://src-a.local",
+        "target": "title"
+      },
+      "rules": [
+        {
+          "id": "t-1",
+          "name": "标题去求票",
+          "groupName": "标题",
+          "pattern": "（求月票）",
+          "replacement": "",
+          "isRegex": false,
+          "enabled": true,
+          "scope": "三体, 龙族",
+          "excludeScope": "",
+          "applyToTitle": true,
+          "applyToContent": false,
+          "sortOrder": 1,
+          "deleted": false
+        },
+        {
+          "id": "t-excluded",
+          "name": "排除三体",
+          "groupName": "标题",
+          "pattern": "开端",
+          "replacement": "终结",
+          "isRegex": false,
+          "enabled": true,
+          "scope": "",
+          "excludeScope": "三体",
+          "applyToTitle": true,
+          "applyToContent": true,
+          "sortOrder": 2,
+          "deleted": false
+        }
+      ],
+      "expectedText": "第1章 开端",
+      "expectedInvalidRuleIds": []
+    }
+  ],
+  "ruleImportCases": [
+    {
+      "id": "array_with_aliases",
+      "rawJson": "[{\"id\":101,\"name\":\"去广告\",\"group\":\"通用\",\"pattern\":\"AD\\\\d+\",\"replacement\":\"\",\"isEnabled\":true,\"isRegex\":true,\"scope\":\"\",\"scopeTitle\":false,\"scopeContent\":true,\"order\":5},{\"name\":\"\",\"pattern\":\"\"}]",
+      "expectedCount": 1,
+      "expectedRejected": 1,
+      "expectedFirstName": "去广告",
+      "expectedFirstGroup": "通用"
+    },
+    {
+      "id": "single_object_import",
+      "rawJson": "{\"name\":\"全角空格\",\"groupName\":\"排版\",\"pattern\":\"　　\",\"replacement\":\"  \",\"enabled\":false,\"isRegex\":false,\"applyToTitle\":true,\"applyToContent\":true}",
+      "expectedCount": 1,
+      "expectedRejected": 0,
+      "expectedFirstName": "全角空格",
+      "expectedFirstGroup": "排版"
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "description": "NoyACG-derived cross-platform screen aspect-ratio navigation and adaptive dual-column policy vectors.",
+  "constants": {
+    "initialSideRatio": 1.2,
+    "sideEnterRatio": 1.25,
+    "bottomEnterRatio": 1.15,
+    "ratioEpsilon": 1e-6,
+    "minDualColumnWidthVp": 600,
+    "minSquareDualColumnRatio": 0.85
+  },
+  "navigationModeCases": [
+    {
+      "id": "nm_01_cold_portrait_phone",
+      "widthVp": 412,
+      "heightVp": 915,
+      "currentMode": null,
+      "expectedMode": "BOTTOM_IMMERSIVE"
+    },
+    {
+      "id": "nm_02_cold_square_foldable",
+      "widthVp": 700,
+      "heightVp": 700,
+      "currentMode": null,
+      "expectedMode": "BOTTOM_IMMERSIVE"
+    },
+    {
+      "id": "nm_03_cold_threshold_120_side",
+      "widthVp": 720,
+      "heightVp": 600,
+      "currentMode": null,
+      "expectedMode": "SIDE"
+    },
+    {
+      "id": "nm_04_hysteresis_bottom_stays_bottom_at_122",
+      "widthVp": 732,
+      "heightVp": 600,
+      "currentMode": "BOTTOM_IMMERSIVE",
+      "expectedMode": "BOTTOM_IMMERSIVE"
+    },
+    {
+      "id": "nm_05_hysteresis_bottom_enters_side_at_125",
+      "widthVp": 750,
+      "heightVp": 600,
+      "currentMode": "BOTTOM_IMMERSIVE",
+      "expectedMode": "SIDE"
+    },
+    {
+      "id": "nm_06_hysteresis_side_stays_side_at_120",
+      "widthVp": 720,
+      "heightVp": 600,
+      "currentMode": "SIDE",
+      "expectedMode": "SIDE"
+    },
+    {
+      "id": "nm_07_hysteresis_side_exits_to_bottom_at_115",
+      "widthVp": 690,
+      "heightVp": 600,
+      "currentMode": "SIDE",
+      "expectedMode": "BOTTOM_IMMERSIVE"
+    },
+    {
+      "id": "nm_08_invalid_zero_preserves_current",
+      "widthVp": 0,
+      "heightVp": 800,
+      "currentMode": "SIDE",
+      "expectedMode": "SIDE"
+    }
+  ],
+  "dualColumnCases": [
+    {
+      "id": "dc_01_portrait_phone_390x844_auto",
+      "widthVp": 390,
+      "heightVp": 844,
+      "dualColumnMode": "auto",
+      "expectedSupportsDualColumn": false,
+      "expectedColumnCount": 1
+    },
+    {
+      "id": "dc_02_portrait_phone_412x915_persisted_double_honored",
+      "widthVp": 412,
+      "heightVp": 915,
+      "dualColumnMode": "double",
+      "expectedSupportsDualColumn": false,
+      "expectedColumnCount": 2
+    },
+    {
+      "id": "dc_03_portrait_phone_430x932_persisted_double_honored",
+      "widthVp": 430,
+      "heightVp": 932,
+      "dualColumnMode": "double",
+      "expectedSupportsDualColumn": false,
+      "expectedColumnCount": 2
+    },
+    {
+      "id": "dc_04_narrow_tall_split_500x900_double_honored",
+      "widthVp": 500,
+      "heightVp": 900,
+      "dualColumnMode": "double",
+      "expectedSupportsDualColumn": false,
+      "expectedColumnCount": 2
+    },
+    {
+      "id": "dc_05_narrow_landscape_phone_580x360_double_honored",
+      "widthVp": 580,
+      "heightVp": 360,
+      "dualColumnMode": "double",
+      "expectedSupportsDualColumn": false,
+      "expectedColumnCount": 2
+    },
+    {
+      "id": "dc_06_portrait_tablet_640x960_low_ratio_double_honored",
+      "widthVp": 640,
+      "heightVp": 960,
+      "dualColumnMode": "double",
+      "expectedSupportsDualColumn": false,
+      "expectedColumnCount": 2
+    },
+    {
+      "id": "dc_07_square_foldable_700x700_auto_stays_single",
+      "widthVp": 700,
+      "heightVp": 700,
+      "dualColumnMode": "auto",
+      "expectedSupportsDualColumn": false,
+      "expectedColumnCount": 1
+    },
+    {
+      "id": "dc_08_near_square_foldable_680x780_ratio_087_auto_stays_single",
+      "widthVp": 680,
+      "heightVp": 780,
+      "dualColumnMode": "auto",
+      "expectedSupportsDualColumn": false,
+      "expectedColumnCount": 1
+    },
+    {
+      "id": "dc_09_landscape_phone_915x412_auto_allows_dual",
+      "widthVp": 915,
+      "heightVp": 412,
+      "dualColumnMode": "auto",
+      "expectedSupportsDualColumn": true,
+      "expectedColumnCount": 2
+    },
+    {
+      "id": "dc_10_tablet_landscape_1108x660_single_override_respected",
+      "widthVp": 1108,
+      "heightVp": 660,
+      "dualColumnMode": "single",
+      "expectedSupportsDualColumn": true,
+      "expectedColumnCount": 1
+    },
+    {
+      "id": "dc_11_tablet_landscape_1280x800_double_allows_dual",
+      "widthVp": 1280,
+      "heightVp": 800,
+      "dualColumnMode": "double",
+      "expectedSupportsDualColumn": true,
+      "expectedColumnCount": 2
+    }
+  ]
+}
