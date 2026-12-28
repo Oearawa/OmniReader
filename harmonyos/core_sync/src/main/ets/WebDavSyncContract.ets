@@ -22,6 +22,15 @@ export interface WebDavHttpRequest {
 export interface WebDavHttpResponse {
   statusCode: number;
   body: Uint8Array;
+  headers?: Record<string, string>;
+}
+
+export interface WebDavProbeResult {
+  connected: boolean;
+  needsSubpath: boolean;
+  writable: boolean;
+  folders: string[];
+  message: string;
 }
 
 export interface WebDavTransport {
@@ -35,6 +44,8 @@ export interface WebDavClient {
   mkcol(remotePath: string): Promise<boolean>;
   ensureDirectories(segments?: string[]): Promise<boolean>;
   testConnection(): Promise<boolean>;
+  probeConnection?(): Promise<WebDavProbeResult>;
+  lastErrorMessage?(): string | null;
 }
 
 export const WEBDAV_DIRECTORY_SEGMENTS: string[] = ['omni-reader', 'v1', 'progress'];

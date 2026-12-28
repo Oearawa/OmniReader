@@ -1010,7 +1010,7 @@ private object PaperBackGrainCache {
         for (i in clumpGrid.indices) {
             clumpGrid[i] = ((nextUnit() * 11f).roundToInt()).coerceIn(0, 11)
         }
-        // Fine two-octave paper tooth (avoids sterile plastic flatness without looking noisy/dirty)
+        // Fine two-octave paper tooth (soft, smooth uncoated paper feel)
         for (y in 0 until TILE_SIZE) {
             val rowOff = y * TILE_SIZE
             val clumpRow = (y ushr 1) * (TILE_SIZE / 2)
@@ -1020,30 +1020,30 @@ private object PaperBackGrainCache {
                 val idx = rowOff + x
                 if (isDark) {
                     if (r < 0.24f) {
-                        val a = (5 + (nextUnit() * 9f).roundToInt() + (clump shr 2)).coerceIn(0, 16)
+                        val a = (2 + (nextUnit() * 5f).roundToInt() + (clump shr 3)).coerceIn(0, 9)
                         pixels[idx] = (a shl 24) or 0xD2CFC8
                     } else {
-                        val a = (4 + (nextUnit() * 15f).roundToInt() + (clump shr 1)).coerceIn(0, 24)
+                        val a = (2 + (nextUnit() * 8f).roundToInt() + (clump shr 2)).coerceIn(0, 12)
                         pixels[idx] = a shl 24
                     }
                 } else {
                     if (r < 0.22f) {
-                        val a = (4 + (nextUnit() * 8f).roundToInt() + (clump shr 2)).coerceIn(0, 14)
+                        val a = (2 + (nextUnit() * 4f).roundToInt() + (clump shr 3)).coerceIn(0, 8)
                         pixels[idx] = (a shl 24) or 0xFFFBF2
                     } else {
-                        val a = (5 + (nextUnit() * 15f).roundToInt() + (clump shr 1)).coerceIn(0, 25)
+                        val a = (2 + (nextUnit() * 8f).roundToInt() + (clump shr 2)).coerceIn(0, 13)
                         pixels[idx] = (a shl 24) or 0x43382B
                     }
                 }
             }
         }
         // Seamless wrapped short cellulose micro-fibers
-        val fiberCount = if (isDark) 78 else 110
+        val fiberCount = if (isDark) 52 else 72
         for (f in 0 until fiberCount) {
             val startX = nextUnit() * TILE_SIZE
             val startY = nextUnit() * TILE_SIZE
             val angle = nextUnit() * kotlin.math.PI.toFloat() * 2f
-            val length = 4 + (nextUnit() * 10f).roundToInt()
+            val length = 4 + (nextUnit() * 9f).roundToInt()
             val dirX = cos(angle)
             val dirY = sin(angle)
             val brightFiber = nextUnit() < (if (isDark) 0.42f else 0.22f)
@@ -1054,10 +1054,10 @@ private object PaperBackGrainCache {
                 else -> 0x4A3E30
             }
             val fAlpha = when {
-                isDark && brightFiber -> (5 + (nextUnit() * 5f).roundToInt()).coerceIn(0, 10)
-                isDark -> (8 + (nextUnit() * 9f).roundToInt()).coerceIn(0, 17)
-                brightFiber -> (7 + (nextUnit() * 7f).roundToInt()).coerceIn(0, 14)
-                else -> (10 + (nextUnit() * 12f).roundToInt()).coerceIn(0, 22)
+                isDark && brightFiber -> (3 + (nextUnit() * 3f).roundToInt()).coerceIn(0, 6)
+                isDark -> (4 + (nextUnit() * 5f).roundToInt()).coerceIn(0, 9)
+                brightFiber -> (4 + (nextUnit() * 4f).roundToInt()).coerceIn(0, 8)
+                else -> (5 + (nextUnit() * 7f).roundToInt()).coerceIn(0, 12)
             }
             val fColor = (fAlpha shl 24) or fRgb
             for (s in 0..length) {
@@ -1073,7 +1073,7 @@ private object PaperBackGrainCache {
     }
 
     fun getPaint(isDark: Boolean, density: Float): Paint {
-        val targetScale = max(1f, density * 0.52f)
+        val targetScale = max(1f, density * 0.42f)
         val shader = if (isDark) {
             var s = darkShader
             if (s == null) {
@@ -1295,8 +1295,10 @@ private fun drawSingleColumnPageCurlToCanvas(
         curlState.resolvePageCurlTouchAndCorner(w, h, progress, turningNext, CURL_TOUCH_SCRATCH)
     } else {
         val u = if (turningNext) progress.coerceIn(0f, 1f) else (1f - progress.coerceIn(0f, 1f))
-        CURL_TOUCH_SCRATCH[0] = w * (1f - 2.0f * u)
-        CURL_TOUCH_SCRATCH[1] = h * (0.86f - 0.14f * kotlin.math.sin(kotlin.math.PI * u.toDouble()).toFloat())
+        val arch = kotlin.math.sin(kotlin.math.PI * u.toDouble()).toFloat()
+        val liftY = min(h * 0.24f, w * 0.45f) * arch
+        CURL_TOUCH_SCRATCH[0] = w * (1f - 2.12f * u)
+        CURL_TOUCH_SCRATCH[1] = h - liftY
         CURL_TOUCH_SCRATCH[2] = w
         CURL_TOUCH_SCRATCH[3] = h
         CURL_TOUCH_SCRATCH[4] = 0f

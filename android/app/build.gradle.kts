@@ -53,8 +53,8 @@ android {
         applicationId = "com.omnireader.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = 10200
+        versionName = "1.2.0"
     }
 
     val extStoreFile = resolveSigningProp("OMNI_STORE_FILE", "OMNI_STORE_FILE")
@@ -97,6 +97,9 @@ android {
         }
     }
 
+    val buildUnsignedRelease = (project.findProperty("OMNI_UNSIGNED")?.toString()?.equals("true", ignoreCase = true) == true) ||
+        (System.getenv("OMNI_UNSIGNED")?.equals("true", ignoreCase = true) == true)
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -105,10 +108,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (hasExternalKeystore || hasLocalKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            signingConfig = when {
+                buildUnsignedRelease -> null
+                hasExternalKeystore || hasLocalKeystore -> signingConfigs.getByName("release")
+                else -> signingConfigs.getByName("debug")
             }
         }
     }

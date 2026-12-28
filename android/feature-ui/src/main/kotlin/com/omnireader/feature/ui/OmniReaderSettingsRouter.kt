@@ -107,11 +107,16 @@ internal fun OmniReaderSettingsRouter(
     onRefreshReadingStats: suspend () -> Unit,
     onShowReadingStatsSheet: () -> Unit,
     onShowReplaceRulesSheet: () -> Unit,
-    onShowOpdsCatalog: () -> Unit,
     onShowLanTransfer: () -> Unit,
+    onImportLocalBooks: () -> Unit = {},
     onShowBackupDialog: () -> Unit,
     onExportAllNotes: () -> Unit,
     onOpenAllNotesLoaded: (List<HighlightNoteRecord>) -> Unit,
+    notesSnapshot: List<HighlightNoteRecord> = emptyList(),
+    notesInitialBookId: String? = null,
+    onNotesUpdated: (List<HighlightNoteRecord>) -> Unit = {},
+    onExportBookMarkdown: (bookTitle: String, markdown: String) -> Unit = { _, _ -> },
+    onOpenBookAtLocator: (Book, Locator) -> Unit = { _, _ -> },
     onLaunchImportSourcesFile: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
@@ -132,6 +137,34 @@ internal fun OmniReaderSettingsRouter(
             }
         }
         Unit
+    }
+
+    val renderNotesBody: @Composable () -> Unit = {
+        LaunchedEffect(allBooks.size) {
+            val loaded = withContext(Dispatchers.IO) {
+                persistenceCoordinator.loadAllActiveHighlights(allBooks)
+            }
+            onNotesUpdated(loaded)
+        }
+        OmniReaderAllNotesOverlay(
+            scope = scope,
+            snackbarHostState = snackbarHostState,
+            persistenceCoordinator = persistenceCoordinator,
+            notes = notesSnapshot,
+            allBooks = allBooks,
+            initialBookId = notesInitialBookId,
+            showTopBackButton = false,
+            applyStatusBarsPadding = false,
+            onNotesUpdated = onNotesUpdated,
+            onExportMarkdown = onExportAllNotes,
+            onExportBookMarkdown = onExportBookMarkdown,
+            onCopyText = { label, text ->
+                copyTextToClipboard(context, label, text)
+                scope.launch { snackbarHostState.showSnackbar("已复制到剪贴板") }
+            },
+            onOpenBookAtLocator = onOpenBookAtLocator,
+            onDismiss = { onSettingsSubPageChange(SettingsSubPage.NONE) },
+        )
     }
     val openLocalBackupAction = {
         if (featureModules.syncAndBackupEnabled) {
@@ -307,14 +340,16 @@ internal fun OmniReaderSettingsRouter(
                             onUpdateSettings = onUpdateSettings,
                             onOpenReadingStats = openReadingStatsAction,
                             onOpenReplaceRules = onShowReplaceRulesSheet,
-                            onOpenOpdsCatalog = onShowOpdsCatalog,
                             onOpenLanTransfer = onShowLanTransfer,
+                            onImportLocalBooks = onImportLocalBooks,
+                            onOpenSyncBackup = { onSettingsSubPageChange(SettingsSubPage.WEBDAV_SYNC) },
                             onOpenAllNotes = openAllNotesAction,
                             onExportAllNotes = onExportAllNotes,
                             onClearCache = clearCacheAction,
                             onOpenSupportAuthorBrowser = openSupportAuthorInBrowser,
                             onCopySupportAuthorLink = copySupportAuthorLink,
                             renderWebDavBody = renderWebDavBody,
+                            renderNotesBody = renderNotesBody,
                             showHeader = false,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -361,14 +396,19 @@ internal fun OmniReaderSettingsRouter(
                     onUpdateSettings = onUpdateSettings,
                     onOpenReadingStats = openReadingStatsAction,
                     onOpenReplaceRules = onShowReplaceRulesSheet,
-                    onOpenOpdsCatalog = onShowOpdsCatalog,
                     onOpenLanTransfer = onShowLanTransfer,
+                    onImportLocalBooks = onImportLocalBooks,
+                    onOpenSyncBackup = {
+                        localCategory = SettingsSplitCategory.SYNC_BACKUP_NOTES
+                        onSettingsSubPageChange(SettingsSubPage.WEBDAV_SYNC)
+                    },
                     onOpenAllNotes = openAllNotesAction,
                     onExportAllNotes = onExportAllNotes,
                     onClearCache = clearCacheAction,
                     onOpenSupportAuthorBrowser = openSupportAuthorInBrowser,
                     onCopySupportAuthorLink = copySupportAuthorLink,
                     renderWebDavBody = renderWebDavBody,
+                    renderNotesBody = renderNotesBody,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
@@ -389,12 +429,38 @@ internal fun OmniReaderAllNotesOverlay(
     onExportMarkdown: () -> Unit,
     onOpenBookAtLocator: (Book, Locator) -> Unit,
     onDismiss: () -> Unit,
+    initialBookId: String? = null,
+    showTopBackButton: Boolean = true,
+    applyStatusBarsPadding: Boolean = true,
+    onCopyText: (label: String, text: String) -> Unit = { _, _ -> },
+    onExportBookMarkdown: (bookTitle: String, markdown: String) -> Unit = { _, _ -> },
 ) {
     AllNotesScreen(
         notes = notes,
         books = allBooks,
+        initialBookId = initialBookId,
+        showTopBackButton = showTopBackButton,
+        applyStatusBarsPadding = applyStatusBarsPadding,
         onBack = onDismiss,
         onExportMarkdown = onExportMarkdown,
+        onCopyText = onCopyText,
+        onExportBookMarkdown = onExportBookMarkdown,
+        onDeleteAllNotesForBook = { _, noteIds ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    val now = System.currentTimeMillis()
+                    for (id in noteIds) {
+                        persistenceCoordinator.deleteHighlight(id, now)
+                    }
+                }
+                onNotesUpdated(
+                    withContext(Dispatchers.IO) {
+                        persistenceCoordinator.loadAllActiveHighlights(allBooks)
+                    },
+                )
+                snackbarHostState.showSnackbar("已清空 ${noteIds.size} 条笔记")
+            }
+        },
         onJumpToNote = { note ->
             val targetBook = allBooks.firstOrNull { it.bookId == note.bookId }
             if (targetBook == null) {

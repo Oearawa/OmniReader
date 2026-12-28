@@ -1191,7 +1191,8 @@ export class TxtReaderEngine implements ReaderEngine {
     const rawSnippet = textForOffset.length > safeOffset ? textForOffset.slice(safeOffset, snippetEnd).trim() : '';
     const anchorText = rawSnippet.length > 0 ? rawSnippet : null;
     const fmt = this.state.book?.format ?? 'TXT';
-    const epubCfi = fmt === 'EPUB' ? buildEpubCfi(chapterIndex, [4, 2], safeOffset) : undefined;
+    const isReflowBook = fmt === 'EPUB' || fmt === 'MOBI' || fmt === 'AZW3' || fmt === 'FB2';
+    const epubCfi = isReflowBook ? buildEpubCfi(chapterIndex, [4, 2], safeOffset) : undefined;
     this.logicalAnchorCharOffset = safeOffset;
     this.logicalAnchorText = anchorText;
     this.currentLocator = {
@@ -1424,7 +1425,8 @@ export class TxtReaderEngine implements ReaderEngine {
     }
     const progress = Math.max(0, Math.min(1, (chapterIndex + pageFraction) / total));
     const fmt = this.state.book?.format ?? 'TXT';
-    const epubCfi = fmt === 'EPUB' ? buildEpubCfi(chapterIndex, [4, 2], charOffset) : undefined;
+    const isReflowBook = fmt === 'EPUB' || fmt === 'MOBI' || fmt === 'AZW3' || fmt === 'FB2';
+    const epubCfi = isReflowBook ? buildEpubCfi(chapterIndex, [4, 2], charOffset) : undefined;
     return {
       format: fmt,
       progressRatio: progress,

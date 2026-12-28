@@ -1,5 +1,8 @@
 import {
+  AppStatePersistenceCoordinator,
+  Book,
   FeatureModuleConfig,
+  HighlightNoteRecord,
   ReaderSettings,
   createDefaultReaderSettings,
   sanitizeFeatureModuleConfig,
@@ -23,6 +26,7 @@ import {
 } from '../common/OmniDesignTokens';
 import {
   OmniGroupedCard,
+  OmniMetricCell,
   OmniPressable,
 } from '../common/OmniPrimitives';
 import { WeReadLineIcon } from '../common/WeReadIcons';
@@ -65,6 +69,7 @@ import {
 import { SupportAuthorView } from '../settings/SupportAuthorView';
 import { formatReadingDuration } from '../stats/ReadingStatsView';
 import { WebDavSyncView } from '../sync/WebDavSyncView';
+import { AllNotesModalHost } from './IndexModalOverlays';
 import { SettingsSubPage } from './IndexControllerTypes';
 
 @Component
@@ -93,7 +98,13 @@ export struct IndexSettingsRouter {
   @Prop replaceRuleCount: number = 0;
   @Prop webDavConfigured: boolean = false;
   @Prop cacheSizeLabel: string = '0 B';
-  @Prop appVersionLabel: string = 'v1.0.0';
+  @Prop appVersionLabel: string = 'v1.2.0';
+  @Prop books: Book[] = [];
+  @Prop notesInitialBookId: string = '';
+
+  persistenceCoordinator: AppStatePersistenceCoordinator | null = null;
+  onJumpToNote: (note: HighlightNoteRecord) => void = () => {};
+  onExportBookMarkdown: (bookTitle: string, markdown: string) => void = () => {};
 
   @State private containerWidthVp: number = 0;
   @State private localCategory: SettingsSplitCategory = 'READING_INTERACTION';
@@ -104,7 +115,6 @@ export struct IndexSettingsRouter {
   onBackToSettingsRoot: () => void = () => {};
   onSelectSettingsSubPage: (sub: SettingsSubPage) => void = () => {};
   onOpenReplaceRules: () => void = () => {};
-  onOpenOpdsCatalog: () => void = () => {};
   onExportLocalBackup: () => void = () => {};
   onImportLocalBackup: () => void = () => {};
   onWebDavConfigSaved: (cfg: WebDavConfig) => void = () => {};
@@ -113,6 +123,7 @@ export struct IndexSettingsRouter {
   onOpenReadingStats: () => void = () => {};
   onOpenWebDavSync: () => void = () => {};
   onOpenLanTransfer: () => void = () => {};
+  onImportLocalBook: () => void = () => {};
   onOpenLocalBackup: () => void = () => {};
   onOpenAllNotes: () => void = () => {};
   onExportAllNotes: () => void = () => {};
@@ -207,7 +218,9 @@ export struct IndexSettingsRouter {
     if (sub === 'READING_INTERACTION') { return 'READING_INTERACTION'; }
     if (sub === 'APPEARANCE_LAYOUT') { return 'APPEARANCE_LAYOUT'; }
     if (sub === 'FEATURE_MODULES') { return 'FEATURE_MODULES'; }
+    if (sub === 'TRANSFER_LIBRARY') { return 'TRANSFER_LIBRARY'; }
     if (sub === 'WEBDAV_SYNC') { return 'SYNC_BACKUP_NOTES'; }
+    if (sub === 'NOTES_MANAGER') { return 'NOTES_MANAGER'; }
     if (sub === 'STATS_STORAGE_ABOUT') { return 'STATS_STORAGE_ABOUT'; }
     if (sub === 'SUPPORT_AUTHOR') { return 'SUPPORT_AUTHOR'; }
     return null;
@@ -217,7 +230,9 @@ export struct IndexSettingsRouter {
     if (cat === 'READING_INTERACTION') { return 'READING_INTERACTION'; }
     if (cat === 'APPEARANCE_LAYOUT') { return 'APPEARANCE_LAYOUT'; }
     if (cat === 'FEATURE_MODULES') { return 'FEATURE_MODULES'; }
+    if (cat === 'TRANSFER_LIBRARY') { return 'TRANSFER_LIBRARY'; }
     if (cat === 'SYNC_BACKUP_NOTES') { return 'WEBDAV_SYNC'; }
+    if (cat === 'NOTES_MANAGER') { return 'NOTES_MANAGER'; }
     if (cat === 'STATS_STORAGE_ABOUT') { return 'STATS_STORAGE_ABOUT'; }
     return 'SUPPORT_AUTHOR';
   }
@@ -227,8 +242,10 @@ export struct IndexSettingsRouter {
     if (cat === 'APPEARANCE_LAYOUT') { return '外观与排版'; }
     if (cat === 'FEATURE_MODULES') { return '功能模块'; }
     if (cat === 'SOURCES_CONTENT') { return '扩展书库'; }
-    if (cat === 'SYNC_BACKUP_NOTES') { return this.featureModules().syncAndBackupEnabled ? '同步与备份' : '笔记与传书'; }
-    if (cat === 'STATS_STORAGE_ABOUT') { return '统计与关于'; }
+    if (cat === 'TRANSFER_LIBRARY') { return '传书与书库'; }
+    if (cat === 'SYNC_BACKUP_NOTES') { return '同步与备份'; }
+    if (cat === 'NOTES_MANAGER') { return '笔记'; }
+    if (cat === 'STATS_STORAGE_ABOUT') { return '存储与关于'; }
     return '支持作者';
   }
 
@@ -262,14 +279,9 @@ export struct IndexSettingsRouter {
   }
 
   private buildSourcesHeaderActions(): SplitHeaderActionItem[] {
-    const fm = this.featureModules();
-    const actions: SplitHeaderActionItem[] = [
+    return [
       { label: `替换净化 (${this.replaceRuleCount})`, onClick: () => this.onOpenReplaceRules() },
     ];
-    if (fm.transferAndOpdsEnabled) {
-      actions.push({ label: 'OPDS 书库', onClick: () => this.onOpenOpdsCatalog() });
-    }
-    return actions;
   }
 
   private buildSyncHeaderActions(): SplitHeaderActionItem[] {
@@ -277,10 +289,7 @@ export struct IndexSettingsRouter {
     const actions: SplitHeaderActionItem[] = [];
     if (fm.transferAndOpdsEnabled) {
       actions.push({ label: 'Wi-Fi 传书', onClick: () => this.onOpenLanTransfer() });
-      actions.push({ label: 'OPDS 书库', onClick: () => this.onOpenOpdsCatalog() });
     }
-    actions.push({ label: `全部划线笔记 (${this.settingsOverview.notesCount})`, onClick: () => this.onOpenAllNotes() });
-    actions.push({ label: '导出 Markdown', onClick: () => this.onExportAllNotes() });
     return actions;
   }
 
@@ -324,24 +333,14 @@ export struct IndexSettingsRouter {
 
   @Builder
   private OverviewMetricCell(label: string, value: string) {
-    Column({ space: OMNI_SPACING.space050 }) {
-      Text(label)
-        .fontSize(12)
-        .fontColor(this.surfacePal().inkSecondary)
-      Text(value)
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.surfacePal().inkPrimary)
+    Column() {
+      OmniMetricCell({
+        label: label,
+        value: value,
+        isDark: this.appIsDark,
+      })
     }
     .layoutWeight(1)
-    .alignItems(HorizontalAlign.Start)
-    .padding(OMNI_SPACING.insetCompact)
-    .backgroundColor(this.surfacePal().paperCanvas)
-    .borderRadius(OMNI_SHAPES.radiusControl)
-    .border({
-      width: OMNI_SHAPES.hairlineWidth,
-      color: this.surfacePal().inkHairline,
-    })
   }
 
   @Builder
@@ -606,7 +605,35 @@ export struct IndexSettingsRouter {
               .height('100%')
 
             Stack() {
-              if (this.activeSplitCategory() === 'SYNC_BACKUP_NOTES' && this.featureModules().syncAndBackupEnabled) {
+              if (this.activeSplitCategory() === 'NOTES_MANAGER') {
+                Column() {
+                  AllNotesModalHost({
+                    books: this.books,
+                    initialBookId: this.notesInitialBookId,
+                    showTopBackButton: false,
+                    applyTopSafeArea: true,
+                    persistenceCoordinator: this.persistenceCoordinator,
+                    onDismiss: () => {
+                      this.onBackToSettingsRoot();
+                    },
+                    onExportMarkdown: () => {
+                      this.onExportAllNotes();
+                    },
+                    onExportBookMarkdown: (title: string, md: string) => {
+                      this.onExportBookMarkdown(title, md);
+                    },
+                    onJumpToNote: (note: HighlightNoteRecord) => {
+                      this.onJumpToNote(note);
+                    },
+                    onShowToast: (msg: string) => {
+                      this.onShowToast(msg);
+                    },
+                  })
+                }
+                .width('100%')
+                .height('100%')
+                .transition(this.splitDetailTransition())
+              } else if (this.activeSplitCategory() === 'SYNC_BACKUP_NOTES' && this.featureModules().syncAndBackupEnabled) {
                 Column() {
                   SettingsSplitEmbeddedHeader({
                     title: '同步与备份',
@@ -620,9 +647,9 @@ export struct IndexSettingsRouter {
                       backupPreview: this.backupPreview,
                       backupBusy: this.backupBusy,
                       backupStatusMessage: this.backupStatusMessage,
-                      showTransferAndNotesSection: true,
-                      showLanTransferAction: this.featureModules().transferAndOpdsEnabled,
-                      showOpdsAction: this.featureModules().transferAndOpdsEnabled,
+                      showTransferAndNotesSection: false,
+                      showLanTransferAction: false,
+                      showOpdsAction: false,
                       notesCount: this.settingsOverview.notesCount,
                       onExportLocalBackup: () => {
                         this.onExportLocalBackup();
@@ -638,9 +665,6 @@ export struct IndexSettingsRouter {
                       },
                       onOpenLanTransfer: () => {
                         this.onOpenLanTransfer();
-                      },
-                      onOpenOpdsCatalog: () => {
-                        this.onOpenOpdsCatalog();
                       },
                       onOpenAllNotes: () => {
                         this.onOpenAllNotes();
@@ -662,8 +686,18 @@ export struct IndexSettingsRouter {
                   activeCategory: this.activeSplitCategory(),
                   overview: this.settingsOverview,
                   readerSettings: this.readerSettings,
+                  replaceRuleCount: this.replaceRuleCount,
                   cacheSizeLabel: this.cacheSizeLabel,
                   appVersionLabel: this.appVersionLabel,
+                  onImportLocalBook: (): void => {
+                    this.onImportLocalBook();
+                  },
+                  onOpenReplaceRules: (): void => {
+                    this.onOpenReplaceRules();
+                  },
+                  onOpenSyncBackup: (): void => {
+                    this.handleSelectCategory('SYNC_BACKUP_NOTES');
+                  },
                   onUpdateSettings: (next: ReaderSettings): void => {
                     this.onUpdateSettings(next);
                   },
@@ -678,9 +712,6 @@ export struct IndexSettingsRouter {
                   },
                   onOpenLanTransfer: (): void => {
                     this.onOpenLanTransfer();
-                  },
-                  onOpenOpdsCatalog: (): void => {
-                    this.onOpenOpdsCatalog();
                   },
                   onClearCache: (): void => {
                     this.onClearCache();
@@ -712,7 +743,30 @@ export struct IndexSettingsRouter {
                   true,
                 )
                 Column() {
-                  if (this.settingsSubPage === 'WEBDAV_SYNC' && this.featureModules().syncAndBackupEnabled) {
+                  if (this.settingsSubPage === 'NOTES_MANAGER') {
+                    AllNotesModalHost({
+                      books: this.books,
+                      initialBookId: this.notesInitialBookId,
+                      showTopBackButton: false,
+                      applyTopSafeArea: false,
+                      persistenceCoordinator: this.persistenceCoordinator,
+                      onDismiss: () => {
+                        this.onBackToSettingsRoot();
+                      },
+                      onExportMarkdown: () => {
+                        this.onExportAllNotes();
+                      },
+                      onExportBookMarkdown: (title: string, md: string) => {
+                        this.onExportBookMarkdown(title, md);
+                      },
+                      onJumpToNote: (note: HighlightNoteRecord) => {
+                        this.onJumpToNote(note);
+                      },
+                      onShowToast: (msg: string) => {
+                        this.onShowToast(msg);
+                      },
+                    })
+                  } else if (this.settingsSubPage === 'WEBDAV_SYNC' && this.featureModules().syncAndBackupEnabled) {
                     WebDavSyncView({
                       headerLeftInsetVp: 0,
                       showHeader: false,
@@ -720,9 +774,9 @@ export struct IndexSettingsRouter {
                       backupPreview: this.backupPreview,
                       backupBusy: this.backupBusy,
                       backupStatusMessage: this.backupStatusMessage,
-                      showTransferAndNotesSection: true,
-                      showLanTransferAction: this.featureModules().transferAndOpdsEnabled,
-                      showOpdsAction: this.featureModules().transferAndOpdsEnabled,
+                      showTransferAndNotesSection: false,
+                      showLanTransferAction: false,
+                      showOpdsAction: false,
                       notesCount: this.settingsOverview.notesCount,
                       onExportLocalBackup: () => {
                         this.onExportLocalBackup();
@@ -739,9 +793,6 @@ export struct IndexSettingsRouter {
                       onOpenLanTransfer: () => {
                         this.onOpenLanTransfer();
                       },
-                      onOpenOpdsCatalog: () => {
-                        this.onOpenOpdsCatalog();
-                      },
                       onOpenAllNotes: () => {
                         this.onOpenAllNotes();
                       },
@@ -755,8 +806,18 @@ export struct IndexSettingsRouter {
                       showHeader: false,
                       overview: this.settingsOverview,
                       readerSettings: this.readerSettings,
+                      replaceRuleCount: this.replaceRuleCount,
                       cacheSizeLabel: this.cacheSizeLabel,
                       appVersionLabel: this.appVersionLabel,
+                      onImportLocalBook: (): void => {
+                        this.onImportLocalBook();
+                      },
+                      onOpenReplaceRules: (): void => {
+                        this.onOpenReplaceRules();
+                      },
+                      onOpenSyncBackup: (): void => {
+                        this.handleSelectCategory('SYNC_BACKUP_NOTES');
+                      },
                       onUpdateSettings: (next: ReaderSettings): void => {
                         this.onUpdateSettings(next);
                       },
@@ -771,9 +832,6 @@ export struct IndexSettingsRouter {
                       },
                       onOpenLanTransfer: (): void => {
                         this.onOpenLanTransfer();
-                      },
-                      onOpenOpdsCatalog: (): void => {
-                        this.onOpenOpdsCatalog();
                       },
                       onClearCache: (): void => {
                         this.onClearCache();

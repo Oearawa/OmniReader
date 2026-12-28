@@ -125,29 +125,29 @@ function buildPaperGrainPixelMap(isDark: boolean): image.PixelMap | null {
         const idx = rowOff + x;
         if (isDark) {
           if (r < 0.24) {
-            const a = Math.min(16, 5 + Math.round(nextUnit() * 9) + (clump >> 2));
+            const a = Math.min(9, 2 + Math.round(nextUnit() * 5) + (clump >> 3));
             writePremul(idx, 0xD2, 0xCF, 0xC8, a);
           } else {
-            const a = Math.min(24, 4 + Math.round(nextUnit() * 15) + (clump >> 1));
+            const a = Math.min(12, 2 + Math.round(nextUnit() * 8) + (clump >> 2));
             writePremul(idx, 0, 0, 0, a);
           }
         } else {
           if (r < 0.22) {
-            const a = Math.min(14, 4 + Math.round(nextUnit() * 8) + (clump >> 2));
+            const a = Math.min(8, 2 + Math.round(nextUnit() * 4) + (clump >> 3));
             writePremul(idx, 0xFF, 0xFB, 0xF2, a);
           } else {
-            const a = Math.min(25, 5 + Math.round(nextUnit() * 15) + (clump >> 1));
+            const a = Math.min(13, 2 + Math.round(nextUnit() * 8) + (clump >> 2));
             writePremul(idx, 0x43, 0x38, 0x2B, a);
           }
         }
       }
     }
-    const fiberCount = isDark ? 78 : 110;
+    const fiberCount = isDark ? 52 : 72;
     for (let f = 0; f < fiberCount; f++) {
       const startX = nextUnit() * size;
       const startY = nextUnit() * size;
       const angle = nextUnit() * Math.PI * 2;
-      const length = 4 + Math.round(nextUnit() * 10);
+      const length = 4 + Math.round(nextUnit() * 9);
       const dirX = Math.cos(angle);
       const dirY = Math.sin(angle);
       const brightFiber = nextUnit() < (isDark ? 0.42 : 0.22);
@@ -155,8 +155,8 @@ function buildPaperGrainPixelMap(isDark: boolean): image.PixelMap | null {
       const fg = isDark ? (brightFiber ? 0xCB : 0x00) : (brightFiber ? 0xFD : 0x3E);
       const fb = isDark ? (brightFiber ? 0xC2 : 0x00) : (brightFiber ? 0xF6 : 0x30);
       const fAlpha = isDark
-        ? (brightFiber ? Math.min(10, 5 + Math.round(nextUnit() * 5)) : Math.min(17, 8 + Math.round(nextUnit() * 9)))
-        : (brightFiber ? Math.min(14, 7 + Math.round(nextUnit() * 7)) : Math.min(22, 10 + Math.round(nextUnit() * 12)));
+        ? (brightFiber ? Math.min(6, 3 + Math.round(nextUnit() * 3)) : Math.min(9, 4 + Math.round(nextUnit() * 5)))
+        : (brightFiber ? Math.min(8, 4 + Math.round(nextUnit() * 4)) : Math.min(12, 5 + Math.round(nextUnit() * 7)));
       for (let s = 0; s <= length; s++) {
         const px = ((Math.round(startX + dirX * s) % size) + size) % size;
         const py = ((Math.round(startY + dirY * s) % size) + size) % size;
@@ -259,7 +259,7 @@ export class DualColumnRenderNode extends RenderNode {
 
   private getPaperGrainShader(isDark: boolean, dprX: number): drawing.ShaderEffect | null {
     const slot = isDark ? this.darkPaperGrain : this.lightPaperGrain;
-    const targetScale = Math.max(1, dprX * 0.52);
+    const targetScale = Math.max(1, dprX * 0.42);
     if (slot.pm === null) {
       slot.pm = buildPaperGrainPixelMap(isDark);
       slot.shader = null;
@@ -547,8 +547,10 @@ export class DualColumnRenderNode extends RenderNode {
       this.curlTouchScratch[3] *= dprY;
     } else {
       const u = turningNext ? clampNum(progress, 0, 1) : (1 - clampNum(progress, 0, 1));
-      this.curlTouchScratch[0] = alignedW * (1 - 2.0 * u);
-      this.curlTouchScratch[1] = alignedH * (0.86 - 0.14 * Math.sin(Math.PI * u));
+      const arch = Math.sin(Math.PI * u);
+      const liftY = Math.min(alignedH * 0.24, alignedW * 0.45) * arch;
+      this.curlTouchScratch[0] = alignedW * (1 - 2.12 * u);
+      this.curlTouchScratch[1] = alignedH - liftY;
       this.curlTouchScratch[2] = alignedW;
       this.curlTouchScratch[3] = alignedH;
       this.curlTouchScratch[4] = 0;

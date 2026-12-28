@@ -87,7 +87,7 @@
             "endCharOffset": 10,
             "quoteText": "测试文本",
             "noteText": "",
-            "color": "purple",
+            "color": "orange",
             "createdAt": 1000,
             "updatedAt": 1000,
             "deleted": false

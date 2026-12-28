@@ -12,6 +12,9 @@ import com.omnireader.core.model.BookGroupRecord
 import com.omnireader.core.model.BookmarkDao
 import com.omnireader.core.model.HighlightNoteDao
 import com.omnireader.core.model.HighlightNoteRecord
+import com.omnireader.core.model.HighlightStyle
+import com.omnireader.core.model.normalizeHighlightTags
+import org.json.JSONArray
 import com.omnireader.core.model.PersistedAnnotationRecord
 import com.omnireader.core.model.PersistedBookRecord
 import com.omnireader.core.model.PersistedProgressRecord
@@ -245,6 +248,27 @@ internal class SqliteBookmarkDao(private val helper: OmniReaderSqliteHelper) : B
 }
 
 internal class SqliteHighlightNoteDao(private val helper: OmniReaderSqliteHelper) : HighlightNoteDao {
+    private fun encodeTagsJson(tags: List<String>): String {
+        val norm = normalizeHighlightTags(tags)
+        if (norm.isEmpty()) return "[]"
+        val arr = JSONArray()
+        for (t in norm) arr.put(t)
+        return arr.toString()
+    }
+
+    private fun decodeTagsJson(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val out = ArrayList<String>(arr.length())
+            for (i in 0 until arr.length()) {
+                val s = arr.optString(i, "").trim()
+                if (s.isNotEmpty()) out.add(s)
+            }
+            normalizeHighlightTags(out)
+        }.getOrElse { emptyList() }
+    }
+
     override suspend fun upsert(record: HighlightNoteRecord) = withContext(Dispatchers.IO) {
         val cv = ContentValues().apply {
             put("id", record.id)
@@ -258,6 +282,10 @@ internal class SqliteHighlightNoteDao(private val helper: OmniReaderSqliteHelper
             put("quote_text", record.quoteText)
             put("note_text", record.noteText)
             put("color", AnnotationColor.fromWireValue(record.color).wireValue)
+            put("style", HighlightStyle.fromWireValue(record.style).wireValue)
+            put("tags_json", encodeTagsJson(record.tags))
+            put("context_prefix", record.contextPrefix)
+            put("context_suffix", record.contextSuffix)
             put("created_at", record.createdAt)
             put("updated_at", record.updatedAt)
             put("deleted", if (record.deleted) 1 else 0)
@@ -274,16 +302,28 @@ internal class SqliteHighlightNoteDao(private val helper: OmniReaderSqliteHelper
         queryHighlights("book_id = ?", arrayOf(bookId))
     }
 
-    override suspend fun updateNoteAndColor(id: String, noteText: String, color: String, updatedAt: Long) =
-        withContext(Dispatchers.IO) {
-            val cv = ContentValues().apply {
-                put("note_text", noteText)
-                put("color", AnnotationColor.fromWireValue(color).wireValue)
-                put("updated_at", updatedAt)
+    override suspend fun updateNoteAndColor(
+        id: String,
+        noteText: String,
+        color: String,
+        updatedAt: Long,
+        style: String?,
+        tags: List<String>?,
+    ) = withContext(Dispatchers.IO) {
+        val cv = ContentValues().apply {
+            put("note_text", noteText)
+            put("color", AnnotationColor.fromWireValue(color).wireValue)
+            if (style != null) {
+                put("style", HighlightStyle.fromWireValue(style).wireValue)
             }
-            helper.writableDatabase.update("highlight_notes", cv, "id = ?", arrayOf(id))
-            Unit
+            if (tags != null) {
+                put("tags_json", encodeTagsJson(tags))
+            }
+            put("updated_at", updatedAt)
         }
+        helper.writableDatabase.update("highlight_notes", cv, "id = ?", arrayOf(id))
+        Unit
+    }
 
     override suspend fun softDelete(id: String, updatedAt: Long) = withContext(Dispatchers.IO) {
         val cv = ContentValues().apply {
@@ -310,6 +350,10 @@ internal class SqliteHighlightNoteDao(private val helper: OmniReaderSqliteHelper
             null,
             "chapter_index ASC, start_char_offset ASC, created_at ASC",
         ).use { c ->
+            val styleIdx = c.getColumnIndex("style")
+            val tagsIdx = c.getColumnIndex("tags_json")
+            val prefixIdx = c.getColumnIndex("context_prefix")
+            val suffixIdx = c.getColumnIndex("context_suffix")
             while (c.moveToNext()) {
                 list.add(
                     HighlightNoteRecord(
@@ -324,6 +368,10 @@ internal class SqliteHighlightNoteDao(private val helper: OmniReaderSqliteHelper
                         quoteText = c.getString(c.getColumnIndexOrThrow("quote_text")),
                         noteText = c.getString(c.getColumnIndexOrThrow("note_text")),
                         color = AnnotationColor.fromWireValue(c.getString(c.getColumnIndexOrThrow("color"))).wireValue,
+                        style = if (styleIdx >= 0 && !c.isNull(styleIdx)) HighlightStyle.fromWireValue(c.getString(styleIdx)).wireValue else HighlightStyle.MARKER.wireValue,
+                        tags = if (tagsIdx >= 0 && !c.isNull(tagsIdx)) decodeTagsJson(c.getString(tagsIdx)) else emptyList(),
+                        contextPrefix = if (prefixIdx >= 0 && !c.isNull(prefixIdx)) c.getString(prefixIdx) else "",
+                        contextSuffix = if (suffixIdx >= 0 && !c.isNull(suffixIdx)) c.getString(suffixIdx) else "",
                         createdAt = c.getLong(c.getColumnIndexOrThrow("created_at")),
                         updatedAt = c.getLong(c.getColumnIndexOrThrow("updated_at")),
                         deleted = c.getInt(c.getColumnIndexOrThrow("deleted")) != 0,

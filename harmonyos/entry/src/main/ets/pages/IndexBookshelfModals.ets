@@ -38,11 +38,16 @@ import {
   ReadingStatsUiData,
   TrialHistoryModal,
 } from './IndexModalOverlays';
+import {
+  NotesStatsSnapshot,
+  computeNotesStatsSnapshot,
+  createEmptyNotesStatsSnapshot,
+} from 'core_model';
 
 @Component
 export struct IndexBookshelfModals {
   @StorageProp(OMNI_REDUCE_MOTION_STORAGE_KEY) reduceMotion: boolean = false;
-  @Prop activeOverlay: IndexActiveOverlay = 'NONE';
+  @Prop @Watch('onActiveOverlayChanged') activeOverlay: IndexActiveOverlay = 'NONE';
   @Prop appIsDark: boolean = false;
   @Prop bottomSafeAreaVp: number = 0;
   @Prop syncAndBackupEnabled: boolean = true;
@@ -55,6 +60,7 @@ export struct IndexBookshelfModals {
   };
   @Prop @Watch('onActionSheetBookChanged') actionSheetBook: Book | null = null;
   @State private showBookActionSheet: boolean = false;
+  @State private sheetNotesStats: NotesStatsSnapshot = createEmptyNotesStatsSnapshot();
   @Prop detailsModalBook: Book | null = null;
   @Prop bookGroups: BookGroupRecord[] = [];
   @Prop bookshelfFilterState: BookshelfFilterState = createDefaultBookshelfFilterState();
@@ -80,6 +86,8 @@ export struct IndexBookshelfModals {
   onImportSourceJson: (payload: string) => void = () => {};
   onOpenBook: (book: Book, overrideLocator?: Locator) => void = () => {};
   onExportAllNotes: () => void = () => {};
+  onOpenNotesManager: () => void = () => {};
+  onOpenNotesForBook: (bookId: string) => void = () => {};
   onOpenDetails: (book: Book) => void = () => {};
   onTogglePin: (book: Book) => void = () => {};
   onSyncBook: (book: Book) => void = () => {};
@@ -239,6 +247,14 @@ export struct IndexBookshelfModals {
     }
   }
 
+  private onActiveOverlayChanged(): void {
+    if (this.activeOverlay === 'READING_STATS' && this.persistenceCoordinator !== null) {
+      this.persistenceCoordinator.loadAllActiveHighlights(this.books).then((loaded: HighlightNoteRecord[]) => {
+        this.sheetNotesStats = computeNotesStatsSnapshot(loaded, this.books, epochMsToLocalDateKey(Date.now()));
+      }).catch(() => {});
+    }
+  }
+
   private scrimFadeTransition(): TransitionEffect {
     if (this.reduceMotion) {
       return TransitionEffect.IDENTITY;
@@ -289,6 +305,7 @@ export struct IndexBookshelfModals {
           ReadingStatsSheet({
           snapshot: this.statsData.snapshot,
           sessions: this.statsData.sessions,
+          notesStats: this.sheetNotesStats,
           bookProgressJson: this.bookProgressJson,
           onOpenBook: (targetBookId: string) => {
             for (let i = 0; i < this.books.length; i++) {
@@ -299,9 +316,11 @@ export struct IndexBookshelfModals {
               }
             }
           },
-          onExportAllNotes: () => {
-            this.onDismissOverlay();
-            this.onExportAllNotes();
+          onOpenNotesManager: () => {
+            this.onOpenNotesManager();
+          },
+          onOpenNotesForBook: (bookId: string) => {
+            this.onOpenNotesForBook(bookId);
           },
           onDismiss: () => {
             this.onDismissOverlay();
@@ -355,6 +374,13 @@ export struct IndexBookshelfModals {
           },
           onExportMarkdown: () => {
             this.onExportAllNotes();
+          },
+          onExportBookMarkdown: (_title: string, md: string) => {
+            // Route through the same markdown export preview/file flow when opened as overlay.
+            this.onShowToast('请点击「复制」或「导出全部」保存 Markdown');
+          },
+          onShowToast: (msg: string) => {
+            this.onShowToast(msg);
           },
           onJumpToNote: (note: HighlightNoteRecord) => {
             let targetBook: Book | null = null;

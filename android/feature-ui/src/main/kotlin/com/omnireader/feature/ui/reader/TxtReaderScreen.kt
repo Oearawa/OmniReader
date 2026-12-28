@@ -481,7 +481,10 @@ fun TxtReaderScreen(
         }
     }
     val latestBodyPaint by rememberUpdatedState(bodyPaint)
-    val latestHighlights by rememberUpdatedState(periphery.highlightNotes)
+    val reanchoredHighlights = remember(periphery.highlightNotes, state.currentChapterIndex, state.currentChapterText) {
+        reanchorChapterHighlights(state.currentChapterText, periphery.highlightNotes, state.currentChapterIndex)
+    }
+    val latestHighlights by rememberUpdatedState(reanchoredHighlights)
     val measurer = remember(measurePaint) { AndroidTextMeasurer(measurePaint) }
 
     // Re-paginate only when unified layoutSignature, viewport, or measurer changes
@@ -582,10 +585,32 @@ fun TxtReaderScreen(
                                 showHud = false
                             }
                         }
+                        onTapPoint = { xPx, yPx ->
+                            val curState = engine.state.value
+                            val hlHit = hitTestHighlightOnSpread(
+                                snapshot = curState.frameSlots.current,
+                                highlights = latestHighlights,
+                                typography = curState.typography,
+                                viewportWidthPx = width.toFloat(),
+                                tapXPx = xPx,
+                                tapYPx = yPx,
+                            )
+                            if (hlHit != null) {
+                                showHud = false
+                                activeSheet = ReaderHudSheet.NONE
+                                periphery.editingHighlightTarget = hlHit
+                                true
+                            } else {
+                                false
+                            }
+                        }
                         onTapAction = { action ->
                             when (action) {
                                 ReaderTapAction.DISMISS_OVERLAY -> {
-                                    if (activeSheet != ReaderHudSheet.NONE) {
+                                    if (periphery.longPressedParagraph != null) {
+                                        periphery.longPressedParagraph = null
+                                        periphery.isDraggingSelection = false
+                                    } else if (activeSheet != ReaderHudSheet.NONE) {
                                         activeSheet = ReaderHudSheet.NONE
                                     } else {
                                         showHud = false
@@ -627,8 +652,74 @@ fun TxtReaderScreen(
                             if (target != null) {
                                 showHud = false
                                 activeSheet = ReaderHudSheet.NONE
+                                val anchorIdx = hitTestCharOffsetOnSpread(
+                                    snapshot = curState.frameSlots.current,
+                                    chapterText = curState.currentChapterText,
+                                    typography = curState.typography,
+                                    viewportWidthPx = width.toFloat(),
+                                    tapXPx = xPx,
+                                    tapYPx = yPx,
+                                )
+                                periphery.selectionAnchorOffset = if (anchorIdx >= 0) anchorIdx else target.startCharOffset
+                                periphery.isDraggingSelection = true
                                 periphery.longPressedParagraph = target
                             }
+                        }
+                        var lastAutoNextPageMs = 0L
+                        onLongPressMovePoint = { xPx, yPx ->
+                            val curState = engine.state.value
+                            val anchorIdx = periphery.selectionAnchorOffset
+                            if (anchorIdx >= 0) {
+                                val hitIdx = hitTestCharOffsetOnSpread(
+                                    snapshot = curState.frameSlots.current,
+                                    chapterText = curState.currentChapterText,
+                                    typography = curState.typography,
+                                    viewportWidthPx = width.toFloat(),
+                                    tapXPx = xPx,
+                                    tapYPx = yPx,
+                                )
+                                if (hitIdx >= 0) {
+                                    val updated = buildSelectionTargetFromOffsets(
+                                        snapshot = curState.frameSlots.current,
+                                        chapterText = curState.currentChapterText,
+                                        anchorOffset = anchorIdx,
+                                        currentOffset = hitIdx,
+                                        anchorXPx = xPx,
+                                        anchorYPx = yPx,
+                                    )
+                                    if (updated != null) {
+                                        val nowMs = System.currentTimeMillis()
+                                        val edgeZonePx = 44f * resources.displayMetrics.density
+                                        if (hitIdx >= anchorIdx &&
+                                            nowMs - lastAutoNextPageMs >= 750L &&
+                                            shouldAutoTurnNextPageForSelection(
+                                                snapshot = curState.frameSlots.current,
+                                                chapterText = curState.currentChapterText,
+                                                typography = curState.typography,
+                                                viewportWidthPx = width.toFloat(),
+                                                viewportHeightPx = height.toFloat(),
+                                                pointerXPx = xPx,
+                                                pointerYPx = yPx,
+                                                edgeZonePx = edgeZonePx,
+                                            )
+                                        ) {
+                                            lastAutoNextPageMs = nowMs
+                                            periphery.longPressedParagraph = extendSelectionToNextPage(
+                                                updated,
+                                                curState.currentChapterText,
+                                                curState.frameSlots.current,
+                                            )
+                                            scope.launch { engine.nextPage() }
+                                        } else {
+                                            periphery.longPressedParagraph = updated
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        onLongPressEnd = {
+                            lastAutoNextPageMs = 0L
+                            periphery.isDraggingSelection = false
                         }
                         onCommitTurnSync = { forward ->
                             val step = engine.stepPageSync(forward)
@@ -674,7 +765,7 @@ fun TxtReaderScreen(
                     pageTurnViewRef = view
                     view.leftTapNextPage = currentSettings.leftTapNextPage
                     offscreenCache.setAnnotationRenderState(
-                        highlights = periphery.highlightNotes,
+                        highlights = reanchoredHighlights,
                         searchPulseChapter = periphery.searchPulseChapter,
                         searchPulseStart = periphery.searchPulseRange?.first ?: -1,
                         searchPulseEnd = periphery.searchPulseRange?.last ?: -1,

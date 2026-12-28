@@ -141,6 +141,8 @@ class NativePageTurnView(context: Context) : View(context) {
     var onTapAction: ((ReaderTapAction) -> Unit)? = null
     var leftTapNextPage: Boolean = false
     var onLongPressPoint: ((Float, Float) -> Unit)? = null
+    var onLongPressMovePoint: ((Float, Float) -> Unit)? = null
+    var onLongPressEnd: (() -> Unit)? = null
     var onDismissOverlayOnDrag: (() -> Unit)? = null
     var onBoundaryHit: ((isFirstPage: Boolean) -> Unit)? = null
     var onCommitTurnSync: ((forward: Boolean) -> PageTurnFrameSnapshot?)? = null
@@ -524,7 +526,13 @@ class NativePageTurnView(context: Context) : View(context) {
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (longPressTriggered) return true
+                if (longPressTriggered) {
+                    val lpIdx = event.findPointerIndex(activePointerId)
+                    val curX = if (lpIdx >= 0) event.getX(lpIdx) else event.x
+                    val curY = if (lpIdx >= 0) event.getY(lpIdx) else event.y
+                    onLongPressMovePoint?.invoke(curX, curY)
+                    return true
+                }
                 if (!tracking) return false
                 velocityTracker?.addMovement(event)
                 val pIdx = event.findPointerIndex(activePointerId)
@@ -666,8 +674,10 @@ class NativePageTurnView(context: Context) : View(context) {
                 if (longPressTriggered) {
                     longPressTriggered = false
                     tracking = false
+                    activePointerId = MotionEvent.INVALID_POINTER_ID
                     velocityTracker?.recycle()
                     velocityTracker = null
+                    onLongPressEnd?.invoke()
                     return true
                 }
                 if (!tracking) return false
@@ -1397,6 +1407,12 @@ class NativePageTurnView(context: Context) : View(context) {
     override fun onDetachedFromWindow() {
         cancelAuditDragPath()
         mainHandler.removeCallbacks(longPressRunnable)
+        if (longPressTriggered) {
+            longPressTriggered = false
+            onLongPressEnd?.invoke()
+        }
+        tracking = false
+        activePointerId = MotionEvent.INVALID_POINTER_ID
         mainHandler.removeCallbacks(prefillNeighborRunnable)
         offscreenCache?.cancelPendingBackgroundRaster()
         removeCallbacks(pageAnimFrameRunnable)

@@ -73,6 +73,14 @@ object WebDavLayout {
     }
 }
 
+data class WebDavProbeResult(
+    val connected: Boolean,
+    val needsSubpath: Boolean = false,
+    val writable: Boolean = false,
+    val folders: List<String> = emptyList(),
+    val message: String = "",
+)
+
 /**
  * Standard WebDAV transport contract (PROPFIND/GET/PUT/MKCOL).
  */
@@ -87,4 +95,9 @@ interface WebDavClient {
     suspend fun mkcol(remotePath: String): Boolean
     suspend fun ensureDirectories(segments: List<String> = WebDavLayout.DIRECTORY_SEGMENTS): Boolean
     suspend fun testConnection(): Boolean
+    suspend fun probeConnection(): WebDavProbeResult = WebDavProbeResult(
+        connected = testConnection(),
+        writable = false,
+    )
+    fun lastErrorMessage(): String? = null
 }

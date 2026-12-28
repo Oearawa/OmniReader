@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { Book, LanTransferRecord } from 'core_model';
 import {
+  APP_THEME_STORAGE_KEY,
   OMNI_SHAPES,
   OMNI_SPACING,
   OmniSurfacePalette,
@@ -36,9 +37,10 @@ export struct LanTransferView {
   @StorageProp(TOP_SAFE_AREA_VP_KEY) topSafeAreaVp: number = 0;
   @StorageProp(BOTTOM_SAFE_AREA_VP_KEY) bottomSafeAreaVp: number = 0;
   @StorageProp(APP_IS_DARK_STORAGE_KEY) appIsDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
 
   private surfacePal(): OmniSurfacePalette {
-    return resolveOmniSurfacePalette(this.appIsDark);
+    return resolveOmniSurfacePalette(this.appIsDark, this.appThemeId);
   }
 
   private pal(): WeReadPalette {

@@ -105,6 +105,12 @@ function resolveHighlightRgba(rawColor: string, isDark: boolean): [string, strin
       'rgba(236, 72, 153, 0.78)',
     ];
   }
+  if (norm === 'purple') {
+    return [
+      isDark ? 'rgba(167, 139, 250, 0.25)' : 'rgba(221, 214, 254, 0.36)',
+      'rgba(139, 92, 246, 0.78)',
+    ];
+  }
   return [
     isDark ? 'rgba(234, 179, 8, 0.26)' : 'rgba(254, 240, 138, 0.36)',
     'rgba(234, 179, 8, 0.78)',

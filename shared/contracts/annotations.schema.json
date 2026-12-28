@@ -87,8 +87,18 @@
           "noteText": { "type": "string" },
           "color": {
             "type": "string",
-            "enum": ["yellow", "blue", "green", "pink"]
+            "enum": ["yellow", "blue", "green", "pink", "purple"]
           },
+          "style": {
+            "type": "string",
+            "enum": ["marker", "underline", "wave"]
+          },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "contextPrefix": { "type": "string" },
+          "contextSuffix": { "type": "string" },
           "createdAt": { "type": "integer", "minimum": 0 },
           "updatedAt": { "type": "integer", "minimum": 0 },
           "deleted": { "type": "boolean" }

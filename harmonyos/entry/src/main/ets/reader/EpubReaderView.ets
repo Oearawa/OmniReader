@@ -92,8 +92,13 @@ import { AUDIT_JUMP_SEQ_KEY } from './OmniAuditBridge';
 import {
   LongPressedParagraphTarget,
   SelectionRectVp,
+  buildSelectionTargetFromOffsets,
   computeSelectionRectsOnSpread,
+  hitTestCharOffsetOnSpread,
   hitTestWordOrPhraseOnSpread,
+  reanchorChapterHighlights,
+  shouldAutoTurnNextPageForSelection,
+  updateSelectionEndpointFromPoint,
 } from './ReaderAnnotationSupport';
 import {
   HarmonyReaderRenderRoute,
@@ -200,6 +205,8 @@ export struct EpubReaderView {
   @State highlightNotes: HighlightNoteRecord[] = [];
   @State @Watch('syncVolumeKeyBinding') longPressedParagraph: LongPressedParagraphTarget | null = null;
   @State selectionRects: SelectionRectVp[] = [];
+  @State private isDraggingSelection: boolean = false;
+  private selectionAnchorOffset: number = -1;
   @State activeFootnoteForSelection: EpubFootnoteEntry | null = null;
   @State @Watch('syncVolumeKeyBinding') activeFootnotePopup: EpubFootnoteEntry | null = null;
   @State jumpBackStack: ReadingJumpPoint[] = [];
@@ -252,6 +259,7 @@ export struct EpubReaderView {
   private hasUserNavigated: boolean = false;
   private settledInitialCfi: string = '';
   private readerAreaWidthVp: number = 0;
+  private lastAutoSelectionPageTurnMs: number = 0;
   private openedSpineIndexSnapshot: number = -1;
 
   private featureModules(): FeatureModuleConfig { return sanitizeFeatureModuleConfig(this.initialReaderSettings.featureModules); }
@@ -296,7 +304,7 @@ export struct EpubReaderView {
       setWindowBrightness: (v: number): void => { this.windowBrightness = v; },
       getLayoutSpec: (): ReaderLayoutSpec => this.layoutSpec, getTopSafeAreaVp: (): number => this.topSafeAreaVp,
       getBottomSafeAreaVp: (): number => this.bottomSafeAreaVp, getLeftSafeAreaVp: (): number => this.leftSafeAreaVp,
-      getRightSafeAreaVp: (): number => this.rightSafeAreaVp, getReaderAreaWidthVp: (): number => this.readerAreaWidthVp,
+      getRightSafeAreaVp: (): number => this.rightSafeAreaVp, getReaderAreaWidthVp: (): number => this.resolveSelectionCanvasWidthVp(),
       getWindowWidthVp: (): number => this.windowWidthVp, getTocItems: (): EpubTocItem[] => this.tocItems,
       getCurrentSpineIndex: (): number => this.currentSpineIndex, getChapterTitle: (): string => this.chapterTitle,
       getBookFraction: (): number => this.bookFraction, getCurrentCfi: (): string => this.currentCfi,
@@ -714,8 +722,69 @@ export struct EpubReaderView {
     hilog.info(EPUB_HILOG_DOMAIN, EPUB_HILOG_TAG, 'onRelocate(spine=%{public}d, page=%{public}d/%{public}d, frac=%{public}s, title=%{public}s)',
       this.currentSpineIndex, this.pageInChapter, this.totalPagesInChapter, this.bookFraction.toFixed(4), this.chapterTitle);
     if (persistProgress) { this.scheduleDebouncedPurifiedProgressPersist(); }
+    this.refreshSelectionRectsForCurrentSpread();
     this.schedulePurifiedIllustrationsDecode();
     this.periphery?.publishAuditMeta();
+  }
+
+  private resolveSelectionCanvasWidthVp(): number {
+    if (this.layoutSpec.viewportWidthVp > 0) {
+      return this.layoutSpec.viewportWidthVp;
+    }
+    if (this.readerAreaWidthVp > 0) {
+      return this.readerAreaWidthVp;
+    }
+    return this.windowWidthVp;
+  }
+
+  private refreshSelectionRectsForCurrentSpread(): void {
+    const curSel = this.longPressedParagraph;
+    if (curSel === null) {
+      return;
+    }
+    const s = this.purifiedEngine.getState();
+    const widthVp: number = this.resolveSelectionCanvasWidthVp();
+    const nextRects: SelectionRectVp[] = computeSelectionRectsOnSpread(
+      s.frameSlots.current, s.typography, widthVp, curSel.startCharOffset, curSel.endCharOffset,
+    );
+    if (nextRects.length > 0) {
+      this.selectionRects = nextRects;
+    } else {
+      this.longPressedParagraph = null;
+      this.activeFootnoteForSelection = null;
+      this.selectionRects = [];
+      this.isDraggingSelection = false;
+      this.selectionAnchorOffset = -1;
+    }
+  }
+
+  private resolveSelectionCanvasHeightVp(): number {
+    if (this.layoutSpec.viewportHeightVp > 0) {
+      return this.layoutSpec.viewportHeightVp;
+    }
+    if (this.containerHeightVp > 0) {
+      return this.containerHeightVp;
+    }
+    return this.windowHeightVp;
+  }
+
+  private maybeAutoTurnNextPageForSelection(xVp: number, yVp: number, isForward: boolean): void {
+    if (!isForward) {
+      return;
+    }
+    const nowMs: number = Date.now();
+    if (nowMs - this.lastAutoSelectionPageTurnMs < 750) {
+      return;
+    }
+    const s = this.purifiedEngine.getState();
+    const widthVp: number = this.resolveSelectionCanvasWidthVp();
+    const heightVp: number = this.resolveSelectionCanvasHeightVp();
+    if (shouldAutoTurnNextPageForSelection(
+      s.frameSlots.current, s.currentChapterText, s.typography, widthVp, heightVp, xVp, yVp,
+    )) {
+      this.lastAutoSelectionPageTurnMs = nowMs;
+      this.periphery?.extendSelectionNextPage();
+    }
   }
 
   private async schedulePurifiedIllustrationsDecode(): Promise<void> {
@@ -848,7 +917,7 @@ export struct EpubReaderView {
           typographySignature: `${this.fontSizePx}_${this.lineHeight}_${this.marginPx}_${this.paragraphSpacingEm}_${this.firstLineIndent}_${this.fontFamily}_${this.layoutSpec.effectiveColumnCount}`,
           layoutSignature: this.layoutSpec.layoutSignature,
           leftTapNextPage: this.initialReaderSettings.leftTapNextPage ?? false,
-          highlightNotes: this.highlightNotes,
+          highlightNotes: reanchorChapterHighlights(this.purifiedEngine.getState().currentChapterText, this.highlightNotes, this.purifiedEngine.getState().currentChapterIndex),
           searchPulseChapter: -1, searchPulseStart: -1, searchPulseEnd: -1,
           ttsHighlightChapter: -1, ttsHighlightStart: -1, ttsHighlightEnd: -1,
           hasOverlayOpen: (): boolean => this.hasAnyReaderOverlayOpen(),
@@ -856,7 +925,13 @@ export struct EpubReaderView {
             if (action === 'DISMISS_OVERLAY') { this.showHud = false; this.activeSheet = 'NONE'; this.longPressedParagraph = null; }
             else if (action === 'TOGGLE_HUD') { this.syncPurifiedStateFromEngine(false, false); this.showHud = true; }
           },
-          onAreaMeasured: (w: number, _h: number) => { this.readerAreaWidthVp = w; },
+          onAreaMeasured: (w: number, _h: number) => {
+            const changed: boolean = Math.abs(w - this.readerAreaWidthVp) >= 0.5;
+            this.readerAreaWidthVp = w;
+            if (changed && this.longPressedParagraph !== null) {
+              this.refreshSelectionRectsForCurrentSpread();
+            }
+          },
           onDidStepPage: (_forward: boolean) => { this.onDualColumnPageStepped(); },
           onBoundaryHit: (isFirst: boolean) => {
             const curState = this.purifiedEngine.getState();
@@ -879,24 +954,60 @@ export struct EpubReaderView {
             }
           },
           onOpenLightbox: (relPath: string, altText: string) => { this.lightboxImageRelPath = relPath; this.lightboxImageAltText = altText; },
-        })
-        .parallelGesture(
-          LongPressGesture({ repeat: false, duration: 450 })
-            .onAction((event: GestureEvent) => {
-              if (this.hasAnyReaderOverlayOpen() || !event.fingerList || event.fingerList.length === 0) { return; }
-              const s = this.purifiedEngine.getState();
-              const widthVp = this.readerAreaWidthVp > 0 ? this.readerAreaWidthVp : this.windowWidthVp;
-              const target = hitTestWordOrPhraseOnSpread(
-                s.frameSlots.current, s.currentChapterText, s.typography, widthVp,
-                event.fingerList[0].localX, event.fingerList[0].localY,
+          onTapHighlight: (hlHit: HighlightNoteRecord) => {
+            this.showHud = false;
+            this.activeSheet = 'NONE';
+            this.editingHighlightTarget = hlHit;
+          },
+          onLongPressPoint: (xVp: number, yVp: number) => {
+            if (this.hasAnyReaderOverlayOpen()) { return; }
+            const s = this.purifiedEngine.getState();
+            const widthVp = this.resolveSelectionCanvasWidthVp();
+            const target = hitTestWordOrPhraseOnSpread(
+              s.frameSlots.current, s.currentChapterText, s.typography, widthVp, xVp, yVp,
+            );
+            if (target !== null) {
+              this.showHud = false;
+              this.activeSheet = 'NONE';
+              const anchorIdx = hitTestCharOffsetOnSpread(
+                s.frameSlots.current, s.currentChapterText, s.typography, widthVp, xVp, yVp,
               );
-              if (target !== null) {
-                this.showHud = false; this.activeSheet = 'NONE'; this.longPressedParagraph = target;
-                this.activeFootnoteForSelection = this.periphery !== null ? this.periphery.resolveFootnoteForSelection(target.quoteText) : null;
-                this.selectionRects = computeSelectionRectsOnSpread(s.frameSlots.current, s.typography, widthVp, target.startCharOffset, target.endCharOffset);
+              this.selectionAnchorOffset = anchorIdx >= 0 ? anchorIdx : target.startCharOffset;
+              this.isDraggingSelection = true;
+              this.longPressedParagraph = target;
+              this.activeFootnoteForSelection = this.periphery !== null ? this.periphery.resolveFootnoteForSelection(target.quoteText) : null;
+              this.selectionRects = computeSelectionRectsOnSpread(
+                s.frameSlots.current, s.typography, widthVp, target.startCharOffset, target.endCharOffset,
+              );
+            }
+          },
+          onLongPressMovePoint: (xVp: number, yVp: number) => {
+            if (this.selectionAnchorOffset < 0) { return; }
+            const s = this.purifiedEngine.getState();
+            const widthVp = this.resolveSelectionCanvasWidthVp();
+            const hitIdx = hitTestCharOffsetOnSpread(
+              s.frameSlots.current, s.currentChapterText, s.typography, widthVp, xVp, yVp,
+            );
+            if (hitIdx >= 0) {
+              const updated = buildSelectionTargetFromOffsets(
+                s.frameSlots.current, s.currentChapterText, this.selectionAnchorOffset, hitIdx, xVp, yVp,
+              );
+              if (updated !== null) {
+                this.longPressedParagraph = updated;
+                this.activeFootnoteForSelection = this.periphery !== null ? this.periphery.resolveFootnoteForSelection(updated.quoteText) : null;
+                this.selectionRects = computeSelectionRectsOnSpread(
+                  s.frameSlots.current, s.typography, widthVp, updated.startCharOffset, updated.endCharOffset,
+                );
+                this.maybeAutoTurnNextPageForSelection(xVp, yVp, hitIdx >= this.selectionAnchorOffset);
               }
-            }),
-        )
+            }
+          },
+          onLongPressEnd: () => {
+            this.isDraggingSelection = false;
+            this.selectionAnchorOffset = -1;
+            this.lastAutoSelectionPageTurnMs = 0;
+          },
+        })
       } else if (this.purifiedReady) {
         HarmonyScrollListReader({
           engine: this.purifiedEngine,
@@ -994,6 +1105,7 @@ export struct EpubReaderView {
         jumpBackStack: this.jumpBackStack, autoTurnIntervalSec: this.autoTurnIntervalSec,
         autoTurnPaused: this.autoTurnPaused, extractedDir: this.extractedDir,
         longPressedParagraph: this.longPressedParagraph, selectionRects: this.selectionRects,
+        isDraggingSelection: this.isDraggingSelection,
         activeFootnoteForSelection: this.activeFootnoteForSelection, activeFootnotePopup: this.activeFootnotePopup,
         creatingNoteTarget: this.creatingNoteTarget, editingHighlightTarget: this.editingHighlightTarget,
         lookupResult: this.lookupResult, lightboxImageRelPath: this.lightboxImageRelPath,
@@ -1022,6 +1134,21 @@ export struct EpubReaderView {
         onDismissLightbox: () => { this.lightboxImageRelPath = ''; this.lightboxImageAltText = ''; },
         onDismissMarkdown: () => { this.markdownPreview = ''; },
         onShowBoundaryHint: (msg: string) => { this.showBoundaryHint(msg); },
+        onDragSelectionHandle: (isStartHandle: boolean, xVp: number, yVp: number) => {
+          const curSel = this.longPressedParagraph;
+          if (curSel === null) { return; }
+          const s = this.purifiedEngine.getState();
+          const widthVp = this.resolveSelectionCanvasWidthVp();
+          const updated = updateSelectionEndpointFromPoint(
+            curSel, isStartHandle, s.frameSlots.current, s.currentChapterText, s.typography, widthVp, xVp, yVp,
+          );
+          this.longPressedParagraph = updated;
+          this.activeFootnoteForSelection = this.periphery !== null ? this.periphery.resolveFootnoteForSelection(updated.quoteText) : null;
+          this.selectionRects = computeSelectionRectsOnSpread(
+            s.frameSlots.current, s.typography, widthVp, updated.startCharOffset, updated.endCharOffset,
+          );
+          this.maybeAutoTurnNextPageForSelection(xVp, yVp, !isStartHandle || updated.endCharOffset > curSel.endCharOffset);
+        },
       })
     }
     .width('100%')

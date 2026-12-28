@@ -602,21 +602,23 @@ export class SimulationCurlGestureState {
 
     if (this.cornerMode === SimulationCurlGestureState.MODE_TRAJECTORY) {
       const u = turningNext ? p : (1 - p);
+      const ax = safeW * (1 - 2.12 * u);
       const arch = Math.sin(Math.PI * u);
+      const liftY = Math.min(safeH * 0.24, safeW * 0.45) * arch;
       if (this.grabRegion === 'TOP') {
-        out5[0] = safeW * (1 - 2.0 * u);
-        out5[1] = safeH * (0.14 + 0.14 * arch);
+        out5[0] = ax;
+        out5[1] = liftY;
         out5[2] = fx;
         out5[3] = 0;
         out5[4] = 0;
       } else if (this.grabRegion === 'BOTTOM') {
-        out5[0] = safeW * (1 - 2.0 * u);
-        out5[1] = safeH * (0.86 - 0.14 * arch);
+        out5[0] = ax;
+        out5[1] = safeH - liftY;
         out5[2] = fx;
         out5[3] = safeH;
         out5[4] = 0;
       } else {
-        out5[0] = safeW * (1 - 2.0 * u);
+        out5[0] = ax;
         out5[1] = safeH * 0.5;
         out5[2] = fx;
         out5[3] = safeH * 0.5;

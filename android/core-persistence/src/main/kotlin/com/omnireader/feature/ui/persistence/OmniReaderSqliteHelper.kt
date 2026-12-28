@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 private const val DB_NAME = "omnireader_local.db"
-private const val DB_SCHEMA_VERSION = 11
+private const val DB_SCHEMA_VERSION = 12
 
 private const val CREATE_CUSTOM_THEMES_TABLE_SQL = """
     CREATE TABLE IF NOT EXISTS custom_themes (
@@ -123,6 +123,10 @@ private const val CREATE_HIGHLIGHT_NOTES_TABLE_SQL = """
         quote_text TEXT NOT NULL DEFAULT '',
         note_text TEXT NOT NULL DEFAULT '',
         color TEXT NOT NULL DEFAULT 'yellow',
+        style TEXT NOT NULL DEFAULT 'marker',
+        tags_json TEXT NOT NULL DEFAULT '[]',
+        context_prefix TEXT NOT NULL DEFAULT '',
+        context_suffix TEXT NOT NULL DEFAULT '',
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL,
         deleted INTEGER NOT NULL DEFAULT 0
@@ -257,6 +261,12 @@ internal class OmniReaderSqliteHelper(context: Context) : SQLiteOpenHelper(conte
             runCatching {
                 db.execSQL("ALTER TABLE books ADD COLUMN chapter_regex_override TEXT")
             }
+        }
+        if (oldVersion < 12) {
+            runCatching { db.execSQL("ALTER TABLE highlight_notes ADD COLUMN style TEXT NOT NULL DEFAULT 'marker'") }
+            runCatching { db.execSQL("ALTER TABLE highlight_notes ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'") }
+            runCatching { db.execSQL("ALTER TABLE highlight_notes ADD COLUMN context_prefix TEXT NOT NULL DEFAULT ''") }
+            runCatching { db.execSQL("ALTER TABLE highlight_notes ADD COLUMN context_suffix TEXT NOT NULL DEFAULT ''") }
         }
     }
 }

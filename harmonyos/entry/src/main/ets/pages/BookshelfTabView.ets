@@ -98,7 +98,6 @@ export function buildBookshelfOverflowMenuItems(
   return [
     { id: 'group_manage', label: '分组管理', checked: false },
     { id: 'batch_manage', label: '批量管理', checked: false },
-    { id: 'all_notes', label: '全部笔记', checked: false },
   ];
 }
 
@@ -303,7 +302,6 @@ export struct BookshelfTabView {
   onChangeSortMode: (mode: 'RECENT' | 'TITLE') => void = () => {};
   onOpenBackupDialog: () => void = () => {};
   onOpenLanTransfer: () => void = () => {};
-  onOpenOpdsCatalog: () => void = () => {};
   onOpenReplaceRules: () => void = () => {};
   onCheckOnlineUpdates: () => void = () => {};
   onOpenTrialHistory: () => void = () => {};
@@ -532,19 +530,6 @@ export struct BookshelfTabView {
             this.onOpenLanTransfer();
           },
         )
-        Divider()
-          .strokeWidth(OMNI_SHAPES.hairlineWidth)
-          .color(this.surfPal().inkHairline)
-          .margin({ left: 64 })
-        this.SheetActionRow(
-          'opdsCatalog',
-          'OPDS 书库',
-          '连接 Calibre 或自建在线书库下载',
-          () => {
-            this.showAddBookMenu = false;
-            this.onOpenOpdsCatalog();
-          },
-        )
       }
       .width('100%')
       .backgroundColor(omniGlassCardFillHex(this.appIsDark))
@@ -571,15 +556,11 @@ export struct BookshelfTabView {
           (item: BookshelfOverflowMenuItemSpec, idx: number) => {
             Column() {
               this.SheetActionRow(
-                item.id === 'group_manage'
-                  ? 'folder'
-                  : (item.id === 'batch_manage' ? 'checkBox' : 'highlightNote'),
+                item.id === 'group_manage' ? 'folder' : 'checkBox',
                 item.label,
                 item.id === 'group_manage'
                   ? '新建、重命名或整理书架自定义分组'
-                  : (item.id === 'batch_manage'
-                    ? '多选书籍以批量移入分组或移出书架'
-                    : '汇总查看与导出全书架的划线与想法'),
+                  : '多选书籍以批量移入分组或移出书架',
                 () => {
                   this.showBookshelfMoreMenu = false;
                   if (item.id === 'group_manage') {
@@ -587,8 +568,6 @@ export struct BookshelfTabView {
                   } else if (item.id === 'batch_manage') {
                     this.selectionMode = true;
                     this.selectedBookIds = [];
-                  } else if (item.id === 'all_notes') {
-                    this.onOpenAllNotes();
                   }
                 },
               )

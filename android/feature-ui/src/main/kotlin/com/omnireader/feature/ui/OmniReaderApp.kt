@@ -87,7 +87,7 @@ fun OmniReaderApp(
     sqliteStoreOverride: AndroidSqlitePersistenceStore? = null,
     engineRouter: ReaderEngineRouter = remember { ReaderEngineRouter() },
     isDebugBuild: Boolean = false,
-    appVersionName: String = "1.0.0",
+    appVersionName: String = "1.2.0",
 ) {
     val context = LocalContext.current
     val uiPrefs = remember(context) {
@@ -327,7 +327,7 @@ fun OmniReaderApp(
                         }
                         }
                     } else {
-                        val visibleDestinations = remember {
+                        val visibleDestinations = remember(appState.readerSettings.featureModules.statsAndCustomStylingEnabled) {
                             appState.visibleDestinations()
                         }
                         WeReadMainShell(
@@ -433,8 +433,47 @@ fun OmniReaderApp(
                                             },
                                             onOpenTrialHistory = { appState.showTrialHistoryDialog = true },
                                             onOpenLanTransfer = { appState.showLanTransfer = true },
-                                            onOpenOpdsCatalog = { appState.showOpdsCatalog = true },
                                             onClearActiveBook = { appState.activeBook = null },
+                                        )
+                                    }
+
+                                    TopLevelDestination.STATS -> {
+                                        LaunchedEffect(allBooks.size) {
+                                            appState.refreshReadingStats()
+                                            appState.refreshAllNotesSnapshot(allBooks)
+                                        }
+                                        val bookProgressByKey = remember(allBooks) {
+                                            buildMap {
+                                                for (b in allBooks) {
+                                                    put(b.bookId, b.progressRatio)
+                                                    if (!b.partialHash.isNullOrBlank()) {
+                                                        put(b.partialHash!!, b.progressRatio)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        val notesStats = remember(appState.allNotesSnapshot, allBooks) {
+                                            com.omnireader.core.model.computeNotesStatsSnapshot(
+                                                notes = appState.allNotesSnapshot,
+                                                books = allBooks,
+                                            )
+                                        }
+                                        com.omnireader.feature.ui.stats.ReadingStatsTabScreen(
+                                            snapshot = appState.readingStatsSnapshot,
+                                            bookProgressByKey = bookProgressByKey,
+                                            sessions = appState.readingSessions,
+                                            notesStats = notesStats,
+                                            onOpenBook = { targetId ->
+                                                allBooks.firstOrNull { it.bookId == targetId }?.let {
+                                                    appState.openBookWithRestoredProgress(it)
+                                                }
+                                            },
+                                            onOpenNotesManager = {
+                                                appState.openNotesManagerForBook(null)
+                                            },
+                                            onOpenNotesForBook = { targetBookId ->
+                                                appState.openNotesManagerForBook(targetBookId)
+                                            },
                                         )
                                     }
 
@@ -471,13 +510,22 @@ fun OmniReaderApp(
                                             onRefreshReadingStats = { appState.refreshReadingStats() },
                                             onShowReadingStatsSheet = { appState.showReadingStatsSheet = true },
                                             onShowReplaceRulesSheet = { appState.showReplaceRulesSheet = true },
-                                            onShowOpdsCatalog = { appState.showOpdsCatalog = true },
                                             onShowLanTransfer = { appState.showLanTransfer = true },
+                                            onImportLocalBooks = { onImportTxtClick?.invoke() },
                                             onShowBackupDialog = { appState.showBackupDialog = true },
                                             onExportAllNotes = { appState.launchAllBooksNotesExport(allBooks) },
                                             onOpenAllNotesLoaded = { loaded ->
                                                 appState.allNotesSnapshot = loaded
                                                 appState.showAllNotesPage = true
+                                            },
+                                            notesSnapshot = appState.allNotesSnapshot,
+                                            notesInitialBookId = appState.notesInitialBookId,
+                                            onNotesUpdated = { appState.allNotesSnapshot = it },
+                                            onExportBookMarkdown = { _, md ->
+                                                appState.exportAllNotesMarkdown = md
+                                            },
+                                            onOpenBookAtLocator = { targetBook, jumpLocator ->
+                                                appState.openBookWithRestoredProgress(targetBook, overrideLocator = jumpLocator)
                                             },
                                             onLaunchImportSourcesFile = launchers.launchImportSourcesFile,
                                             onExportBackup = launchers.launchExportBackup,

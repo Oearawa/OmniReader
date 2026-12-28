@@ -1,3 +1,4 @@
+import { HighlightNoteRecord, normalizeHighlightTags } from 'core_model';
 import { PdfPageLayoutMode } from 'engine_reader';
 import { WeReadIconName, WeReadLineIcon } from '../common/WeReadIcons';
 import {
@@ -11,8 +12,9 @@ import {
   weReadAccentSoftBg,
   weReadSubtleBorder,
 } from '../common/WeReadTheme';
+import { resolveAnnotationColorOption } from './ReaderAnnotationSupport';
 
-export type PdfHudPanel = 'NONE' | 'PROGRESS' | 'LAYOUT' | 'DISPLAY';
+export type PdfHudPanel = 'NONE' | 'PROGRESS' | 'LAYOUT' | 'DISPLAY' | 'NOTES';
 export type PdfDisplayFilter = 'normal' | 'eye_care' | 'night';
 
 @Component
@@ -78,6 +80,8 @@ export struct PdfReaderHudOverlay {
   @Prop currentMatchDisplayIndex: number = 0;
   @Prop topSafeAreaVp: number = 0;
   @Prop bottomSafeAreaVp: number = 0;
+  @Prop pdfNotes: HighlightNoteRecord[] = [];
+  @State private notesCurrentPageOnly: boolean = false;
 
   onBack: () => void = () => {};
   onToggleSearchBar: () => void = () => {};
@@ -98,6 +102,32 @@ export struct PdfReaderHudOverlay {
   onBrightnessChange: (val: number) => void = () => {};
   onSelectDisplayFilter: (filter: PdfDisplayFilter) => void = () => {};
   onTogglePanel: (panel: PdfHudPanel) => void = () => {};
+  onAddNoteForCurrentPage: () => void = () => {};
+  onJumpToNotePage: (pageIndex: number) => void = () => {};
+  onEditPdfNote: (note: HighlightNoteRecord) => void = () => {};
+  onDeletePdfNote: (note: HighlightNoteRecord) => void = () => {};
+
+  private activePdfNotes(): HighlightNoteRecord[] {
+    const list: HighlightNoteRecord[] = [];
+    for (let i = 0; i < this.pdfNotes.length; i++) {
+      if (!this.pdfNotes[i].deleted) { list.push(this.pdfNotes[i]); }
+    }
+    list.sort((a: HighlightNoteRecord, b: HighlightNoteRecord): number => a.chapterIndex - b.chapterIndex);
+    return list;
+  }
+
+  private currentPagePdfNotes(): HighlightNoteRecord[] {
+    const all = this.activePdfNotes();
+    const out: HighlightNoteRecord[] = [];
+    for (let i = 0; i < all.length; i++) {
+      if (all[i].chapterIndex === this.currentPageIndex) { out.push(all[i]); }
+    }
+    return out;
+  }
+
+  private visiblePdfNotes(): HighlightNoteRecord[] {
+    return this.notesCurrentPageOnly ? this.currentPagePdfNotes() : this.activePdfNotes();
+  }
 
   private pal(): WeReadPalette {
     return this.displayFilter === 'night' ? WEREAD_DARK_PALETTE : WEREAD_LIGHT_PALETTE;
@@ -477,6 +507,113 @@ export struct PdfReaderHudOverlay {
           .backgroundColor(this.pal().surface)
           .borderRadius({ topLeft: WEREAD_TOKENS.radiusSheet, topRight: WEREAD_TOKENS.radiusSheet })
           .onClick(() => {})
+        } else if (this.activePanel === 'NOTES') {
+          Column({ space: 10 }) {
+            Row()
+              .width('100%')
+              .height(WEREAD_TOKENS.hairlineBorderWidth)
+              .backgroundColor(weReadSubtleBorder(this.pal()))
+            WeReadSheetDragHandle({ isDark: this.pal().isDark })
+            Row({ space: 8 }) {
+              Text(`PDF 批注 (${this.activePdfNotes().length})`)
+                .fontSize(14)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.pal().primaryText)
+              Blank()
+              Text(`+ 批注第 ${this.currentPageIndex + 1} 页`)
+                .fontSize(12)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(Color.White)
+                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+                .borderRadius(WEREAD_TOKENS.radiusPill)
+                .backgroundColor(this.pal().accent)
+                .onClick(() => { this.onAddNoteForCurrentPage(); })
+            }
+            .width('100%')
+
+            Row({ space: 8 }) {
+              PdfCapsuleOptionPill({
+                label: `全部 (${this.activePdfNotes().length})`,
+                selected: !this.notesCurrentPageOnly,
+                isDark: this.pal().isDark,
+                onTap: () => { this.notesCurrentPageOnly = false; },
+              })
+              PdfCapsuleOptionPill({
+                label: `当前页 (${this.currentPagePdfNotes().length})`,
+                selected: this.notesCurrentPageOnly,
+                isDark: this.pal().isDark,
+                onTap: () => { this.notesCurrentPageOnly = true; },
+              })
+            }
+            .width('100%')
+
+            if (this.visiblePdfNotes().length === 0) {
+              Text(this.notesCurrentPageOnly ? '当前页暂无批注，点击右上角添加' : '暂无 PDF 批注，点击右上角记录本页想法')
+                .fontSize(12)
+                .fontColor(this.pal().secondaryText)
+                .padding({ top: 18, bottom: 18 })
+            } else {
+              List({ space: 8 }) {
+                ForEach(this.visiblePdfNotes(), (note: HighlightNoteRecord) => {
+                  ListItem() {
+                    Column({ space: 4 }) {
+                      Row({ space: 6 }) {
+                        Column()
+                          .width(8)
+                          .height(8)
+                          .borderRadius(4)
+                          .backgroundColor(resolveAnnotationColorOption(note.color).swatchHex)
+                        Text(`第 ${note.chapterIndex + 1} 页`)
+                          .fontSize(11)
+                          .fontWeight(FontWeight.Bold)
+                          .fontColor(this.pal().accent)
+                        if (normalizeHighlightTags(note.tags).length > 0) {
+                          Text(normalizeHighlightTags(note.tags).map((t: string) => `#${t}`).join(' '))
+                            .fontSize(10)
+                            .fontColor(this.pal().secondaryText)
+                            .maxLines(1)
+                            .textOverflow({ overflow: TextOverflow.Ellipsis })
+                            .layoutWeight(1)
+                        } else {
+                          Blank()
+                        }
+                        Text('编辑')
+                          .fontSize(11)
+                          .fontColor(this.pal().secondaryText)
+                          .padding({ left: 4, right: 4 })
+                          .onClick(() => { this.onEditPdfNote(note); })
+                        Text('删除')
+                          .fontSize(11)
+                          .fontColor('#D9534F')
+                          .padding({ left: 4, right: 4 })
+                          .onClick(() => { this.onDeletePdfNote(note); })
+                      }
+                      .width('100%')
+                      Text(note.noteText.trim().length > 0 ? note.noteText : note.quoteText)
+                        .fontSize(13)
+                        .fontColor(this.pal().primaryText)
+                        .maxLines(3)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .width('100%')
+                    }
+                    .width('100%')
+                    .padding(10)
+                    .borderRadius(10)
+                    .backgroundColor(this.pal().controlBg)
+                    .border({ width: 0.5, color: weReadSubtleBorder(this.pal()) })
+                    .onClick(() => { this.onJumpToNotePage(note.chapterIndex); })
+                  }
+                }, (note: HighlightNoteRecord) => `${note.id}_${note.updatedAt}`)
+              }
+              .width('100%')
+              .constraintSize({ maxHeight: 240 })
+            }
+          }
+          .width('100%')
+          .padding({ left: 18, right: 18, top: 4, bottom: 14 })
+          .backgroundColor(this.pal().surface)
+          .borderRadius({ topLeft: WEREAD_TOKENS.radiusSheet, topRight: WEREAD_TOKENS.radiusSheet })
+          .onClick(() => {})
         }
 
         // Bottom HUD bar
@@ -500,6 +637,9 @@ export struct PdfReaderHudOverlay {
                 this.onTogglePanel('DISPLAY');
               }
             )
+            this.buildHudActionItem('highlightNote', '批注', this.activePanel === 'NOTES', () => {
+              this.onTogglePanel('NOTES');
+            })
           }
           .width('100%')
           .height(58)

@@ -155,8 +155,10 @@ export class HarmonySyncAndBackupService {
       } else if (outcome.type === 'APPLIED_REMOTE_SILENT' && outcome.remoteRecord && outcome.remoteRecord.locator) {
         this.host.persistProgressForBook(book, outcome.remoteRecord.locator, outcome.remoteRecord.updatedAt, false);
         this.host.showToastBanner(`《${book.title}》已更新为云端最新进度`);
-      } else if (outcome.type === 'PROMPT_REMOTE_JUMP') {
-        this.host.showToastBanner(`云端有较新进度，打开《${book.title}》可跳转`);
+      } else if (outcome.type === 'PROMPT_REMOTE_JUMP' && outcome.remoteRecord && outcome.remoteRecord.locator) {
+        this.host.persistProgressForBook(book, outcome.remoteRecord.locator, outcome.remoteRecord.updatedAt, false);
+        const dev = outcome.deviceName && outcome.deviceName.length > 0 ? outcome.deviceName : '其他设备';
+        this.host.showToastBanner(`《${book.title}》已同步最新进度（来自 ${dev}）`);
       } else if (outcome.type === 'ERROR') {
         this.host.showToastBanner(`同步失败：${outcome.errorMessage ?? '网络错误'}`);
       } else {
@@ -242,7 +244,11 @@ export class HarmonySyncAndBackupService {
         if (outcome.type === 'PUSHED_LOCAL') {
           await persistence.markProgressSynced(book.bookId);
           summary.progressSyncedCount += 1;
-        } else if (outcome.type === 'APPLIED_REMOTE_SILENT' && outcome.remoteRecord && outcome.remoteRecord.locator) {
+        } else if (
+          (outcome.type === 'APPLIED_REMOTE_SILENT' || outcome.type === 'PROMPT_REMOTE_JUMP') &&
+          outcome.remoteRecord &&
+          outcome.remoteRecord.locator
+        ) {
           this.host.persistProgressForBook(book, outcome.remoteRecord.locator, outcome.remoteRecord.updatedAt, false);
           summary.progressSyncedCount += 1;
         } else if (outcome.type === 'ERROR') {
@@ -459,6 +465,10 @@ export class HarmonySyncAndBackupService {
       return;
     }
     this.host.onExportAllNotesMarkdownReady(md);
+  }
+
+  onExportMarkdownDirect(markdown: string): void {
+    this.host.onExportAllNotesMarkdownReady(markdown);
   }
 
   async exportNotesMarkdownToFile(markdown: string): Promise<void> {

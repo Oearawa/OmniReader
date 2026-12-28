@@ -19,17 +19,24 @@ export const NAV_TABS: NavTabItem[] = [
   { index: 2, label: '设置', iconName: 'settings' },
 ];
 
+export const STATS_NAV_TAB: NavTabItem = { index: 3, label: '统计', iconName: 'stats' };
+
 export const NAV_RAIL_WIDTH_VP: number = 76;
 
 function resolveNavAccentSoftBg(isDark: boolean): string {
   return isDark ? '#2E2F80ED' : '#1A2F80ED';
 }
 
-export function resolveVisibleNavTabs(showExploreTab: boolean): NavTabItem[] {
-  if (showExploreTab) {
-    return NAV_TABS;
+export function resolveVisibleNavTabs(showExploreTab: boolean, showStatsTab: boolean = true): NavTabItem[] {
+  const tabs: NavTabItem[] = [NAV_TABS[0]];
+  if (showStatsTab) {
+    tabs.push(STATS_NAV_TAB);
   }
-  return NAV_TABS.filter((item: NavTabItem): boolean => item.index !== 1);
+  if (showExploreTab) {
+    tabs.push(NAV_TABS[1]);
+  }
+  tabs.push(NAV_TABS[2]);
+  return tabs;
 }
 
 @Component
@@ -38,6 +45,7 @@ export struct WeReadBottomNavBar {
   @Prop appIsDark: boolean = false;
   @Prop bottomSafeAreaVp: number = 0;
   @Prop showExploreTab: boolean = true;
+  @Prop showStatsTab: boolean = true;
   onSelectTab: (index: number) => void = () => {};
 
   private surfPal(): OmniSurfacePalette {
@@ -53,7 +61,7 @@ export struct WeReadBottomNavBar {
     }) {
       Row() {
         Row() {
-          ForEach(resolveVisibleNavTabs(this.showExploreTab), (item: NavTabItem) => {
+          ForEach(resolveVisibleNavTabs(this.showExploreTab, this.showStatsTab), (item: NavTabItem) => {
             Column() {
               OmniPressable({
                 onTap: () => {
@@ -117,6 +125,7 @@ export struct WeReadNavigationRail {
   @Prop topSafeAreaVp: number = 0;
   @Prop bottomSafeAreaVp: number = 0;
   @Prop showExploreTab: boolean = true;
+  @Prop showStatsTab: boolean = true;
   onSelectTab: (index: number) => void = () => {};
 
   private surfPal(): OmniSurfacePalette {
@@ -125,7 +134,7 @@ export struct WeReadNavigationRail {
 
   build() {
     Column({ space: 12 }) {
-      ForEach(resolveVisibleNavTabs(this.showExploreTab), (item: NavTabItem) => {
+      ForEach(resolveVisibleNavTabs(this.showExploreTab, this.showStatsTab), (item: NavTabItem) => {
         OmniPressable({
           onTap: () => {
             this.onSelectTab(item.index);

@@ -49,10 +49,10 @@ class M1FeatureModulesAndLazyLoadTest {
     }
 
     @Test
-    fun visibleDestinationsContainOnlyBookshelfAndSettingsWithoutBackLoop() {
+    fun visibleDestinationsContainBookshelfStatsAndSettingsWithoutBackLoop() {
         val config = FeatureModuleConfig()
         val visible = resolveVisibleTopLevelDestinations(config)
-        assertEquals(listOf(TopLevelDestination.BOOKSHELF, TopLevelDestination.SETTINGS), visible)
+        assertEquals(listOf(TopLevelDestination.BOOKSHELF, TopLevelDestination.STATS, TopLevelDestination.SETTINGS), visible)
         assertFalse(visible.contains(TopLevelDestination.EXPLORE))
 
         // Active EXPLORE tab immediately reconciles back to BOOKSHELF

@@ -359,8 +359,6 @@ fun EpubReaderScreen(
     var searchPulseChapter by searchPulseChapterState
     val searchPulseRangeState = holder.searchPulseRangeState
     var searchPulseRange by searchPulseRangeState
-    var longPressedParagraph by remember(book.bookId) { mutableStateOf<LongPressedParagraphTarget?>(null) }
-    var lookupTarget by remember(book.bookId) { mutableStateOf<Pair<LongPressedParagraphTarget, LookupResult>?>(null) }
     var activeFootnotePopup by remember(book.bookId) { mutableStateOf<com.omnireader.core.model.EpubFootnoteEntry?>(null) }
     var currentChapterRawHtml by remember(book.bookId) { mutableStateOf("") }
     var isAppResumed by remember(lifecycleOwner) {
@@ -368,7 +366,6 @@ fun EpubReaderScreen(
     }
     val editingHighlightTargetState = holder.editingHighlightTargetState
     var editingHighlightTarget by editingHighlightTargetState
-    var creatingNoteTarget by remember(book.bookId) { mutableStateOf<Pair<LongPressedParagraphTarget, String>?>(null) }
     val searchQueryState = holder.searchQueryState
     var searchQuery by searchQueryState
     val searchResultsState = holder.searchResultsState
@@ -551,7 +548,8 @@ fun EpubReaderScreen(
             when (val outcome = syncCoordinator.syncBook(localRec, book.bookId)) {
                 is SyncOutcome.PromptRemoteJump -> conflictPrompt = outcome
                 is SyncOutcome.AppliedRemoteSilent -> {
-                    settledInitialCfi = outcome.remoteRecord.locator.epubCfi
+                    settledInitialCfi =
+                        "${outcome.remoteRecord.locator.chapterIndex ?: 0}:${outcome.remoteRecord.locator.charOffset ?: 0}"
                     engine.goTo(outcome.remoteRecord.locator)
                     if (spineTitles.isNotEmpty()) {
                         purifiedOffscreenCache.invalidateAll()
@@ -737,8 +735,8 @@ fun EpubReaderScreen(
                     activeFootnotePopup = null
                     true
                 }
-                lookupTarget != null -> {
-                    lookupTarget = null
+                holder.lookupTarget != null -> {
+                    holder.lookupTarget = null
                     true
                 }
                 markdownPreview != null -> {
@@ -749,12 +747,13 @@ fun EpubReaderScreen(
                     editingHighlightTarget = null
                     true
                 }
-                creatingNoteTarget != null -> {
-                    creatingNoteTarget = null
+                holder.creatingNoteTarget != null -> {
+                    holder.creatingNoteTarget = null
                     true
                 }
-                longPressedParagraph != null -> {
-                    longPressedParagraph = null
+                holder.longPressedParagraph != null -> {
+                    holder.longPressedParagraph = null
+                    holder.isDraggingSelection = false
                     true
                 }
                 activeSheet != ReaderHudSheet.NONE -> {
@@ -858,9 +857,9 @@ fun EpubReaderScreen(
         isAppResumed = isAppResumed,
         hasBlockingOverlay = showHud ||
             activeSheet != ReaderHudSheet.NONE ||
-            longPressedParagraph != null ||
-            lookupTarget != null ||
-            creatingNoteTarget != null ||
+            holder.longPressedParagraph != null ||
+            holder.lookupTarget != null ||
+            holder.creatingNoteTarget != null ||
             editingHighlightTarget != null ||
             markdownPreview != null ||
             lightboxImage != null ||
@@ -902,6 +901,9 @@ fun EpubReaderScreen(
             state.errorMessage == null &&
             loadErrorMessage == null
         if (!isExtracting && purifiedState.chapters.isNotEmpty()) {
+            val reanchoredHighlights = remember(highlightNotes, purifiedState.currentChapterIndex, purifiedState.currentChapterText) {
+                reanchorChapterHighlights(purifiedState.currentChapterText, highlightNotes, purifiedState.currentChapterIndex)
+            }
             EpubPurifiedReaderPane(
                 purifiedEngine = purifiedEngine,
                 purifiedState = purifiedState,
@@ -912,7 +914,7 @@ fun EpubReaderScreen(
                 purifiedPageTurnMode = purifiedPageTurnMode,
                 purifiedBodyPaint = purifiedBodyPaint,
                 purifiedMetaPaint = purifiedMetaPaint,
-                highlightNotes = highlightNotes,
+                highlightNotes = reanchoredHighlights,
                 searchPulseChapter = searchPulseChapter,
                 searchPulseRange = searchPulseRange,
                 annotationRevision = annotationRevision,
@@ -921,10 +923,10 @@ fun EpubReaderScreen(
                     activeSheet != ReaderHudSheet.NONE ||
                     lightboxImage != null ||
                     activeFootnotePopup != null ||
-                    lookupTarget != null ||
-                    longPressedParagraph != null ||
+                    holder.lookupTarget != null ||
+                    holder.longPressedParagraph != null ||
                     editingHighlightTarget != null ||
-                    creatingNoteTarget != null ||
+                    holder.creatingNoteTarget != null ||
                     markdownPreview != null,
                 viewportSize = purifiedViewportSize,
                 onViewportSizeChanged = { purifiedViewportSize = it },
@@ -938,8 +940,16 @@ fun EpubReaderScreen(
                     activeSheet = ReaderHudSheet.NONE
                     lightboxImage = hit
                 },
+                onTapHighlight = { hlHit ->
+                    showHud = false
+                    activeSheet = ReaderHudSheet.NONE
+                    editingHighlightTarget = hlHit
+                },
                 onDismissOverlayTap = {
-                    if (activeSheet != ReaderHudSheet.NONE) {
+                    if (holder.longPressedParagraph != null) {
+                        holder.longPressedParagraph = null
+                        holder.isDraggingSelection = false
+                    } else if (activeSheet != ReaderHudSheet.NONE) {
                         activeSheet = ReaderHudSheet.NONE
                     } else {
                         showHud = false
@@ -966,7 +976,10 @@ fun EpubReaderScreen(
                 onLongPressParagraph = { target ->
                     showHud = false
                     activeSheet = ReaderHudSheet.NONE
-                    longPressedParagraph = target
+                    holder.longPressedParagraph = target
+                },
+                onLongPressDragStateChange = { dragging ->
+                    holder.isDraggingSelection = dragging
                 },
                 onUserNavigated = { hasUserNavigated = true },
             )

@@ -329,24 +329,26 @@ class SimulationCurlGestureState {
 
         if (cornerMode == MODE_TRAJECTORY) {
             val u = if (turningNext) p else (1f - p)
+            val ax = safeW * (1f - 2.12f * u)
             val arch = kotlin.math.sin(kotlin.math.PI * u.toDouble()).toFloat()
+            val liftY = min(safeH * 0.24f, safeW * 0.45f) * arch
             when (grabRegion) {
                 SimulationGrabRegion.TOP -> {
-                    out5[0] = safeW * (1f - 2.0f * u)
-                    out5[1] = safeH * (0.14f + 0.14f * arch)
+                    out5[0] = ax
+                    out5[1] = liftY
                     out5[2] = fx
                     out5[3] = 0f
                     out5[4] = 0f
                 }
                 SimulationGrabRegion.BOTTOM -> {
-                    out5[0] = safeW * (1f - 2.0f * u)
-                    out5[1] = safeH * (0.86f - 0.14f * arch)
+                    out5[0] = ax
+                    out5[1] = safeH - liftY
                     out5[2] = fx
                     out5[3] = safeH
                     out5[4] = 0f
                 }
                 SimulationGrabRegion.MIDDLE -> {
-                    out5[0] = safeW * (1f - 2.0f * u)
+                    out5[0] = ax
                     out5[1] = safeH * 0.5f
                     out5[2] = fx
                     out5[3] = safeH * 0.5f

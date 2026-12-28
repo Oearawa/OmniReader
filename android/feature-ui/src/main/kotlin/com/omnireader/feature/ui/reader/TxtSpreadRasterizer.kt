@@ -134,6 +134,131 @@ internal fun fitTextEllipsis(text: String, maxWidthPx: Float, paint: Paint): Str
     return text.substring(0, end) + ellipsis
 }
 
+internal fun measureLineCharRangePx(
+    line: RenderedLine,
+    localStart: Int,
+    localEnd: Int,
+    originX: Float,
+    colWidthPx: Float,
+    baseLetterSpacingPx: Float,
+    bodyPaint: Paint,
+): Pair<Float, Float> {
+    val text = line.text
+    if (text.isEmpty()) {
+        val fallbackW = max(bodyPaint.textSize * 0.8f, line.contentWidthPx).coerceAtMost(colWidthPx)
+        return (originX + line.x) to (originX + line.x + fallbackW)
+    }
+    val safeStart = localStart.coerceIn(0, text.length)
+    val safeEnd = localEnd.coerceIn(safeStart, text.length)
+    val totalSpacing = baseLetterSpacingPx + line.extraLetterSpacingPx
+    val startOffsetPx = if (safeStart <= 0) {
+        0f
+    } else if (totalSpacing <= 0.05f) {
+        bodyPaint.measureText(text, 0, safeStart)
+    } else {
+        var acc = 0f
+        for (i in 0 until safeStart) {
+            acc += bodyPaint.measureText(text, i, i + 1) + totalSpacing
+        }
+        acc
+    }
+    val spanWidthPx = if (safeEnd <= safeStart) {
+        bodyPaint.textSize * 0.5f
+    } else if (totalSpacing <= 0.05f) {
+        bodyPaint.measureText(text, safeStart, safeEnd)
+    } else {
+        var acc = 0f
+        for (i in safeStart until safeEnd) {
+            acc += bodyPaint.measureText(text, i, i + 1) + if (i < safeEnd - 1) totalSpacing else 0f
+        }
+        acc
+    }
+    val left = (originX + line.x + startOffsetPx).coerceAtMost(originX + colWidthPx)
+    val right = (left + max(6f, spanWidthPx)).coerceAtMost(originX + colWidthPx)
+    return left to right
+}
+
+internal fun drawLineHighlightSpan(
+    canvas: Canvas,
+    line: RenderedLine,
+    hl: HighlightNoteRecord,
+    originX: Float,
+    baselineY: Float,
+    topY: Float,
+    bottomY: Float,
+    colWidthPx: Float,
+    baseLetterSpacingPx: Float,
+    bodyPaint: Paint,
+    fillPaint: Paint,
+    strokePaint: Paint,
+    wavePath: AndroidPath,
+    isDark: Boolean,
+) {
+    val textLen = line.text.length
+    val localStart = (hl.startCharOffset - line.startCharOffset).coerceIn(0, textLen)
+    val localEnd = (hl.endCharOffset - line.startCharOffset).coerceIn(localStart, textLen)
+    if (textLen > 0 && localEnd <= localStart) return
+
+    val (leftX, rightX) = measureLineCharRangePx(
+        line = line,
+        localStart = localStart,
+        localEnd = localEnd,
+        originX = originX,
+        colWidthPx = colWidthPx,
+        baseLetterSpacingPx = baseLetterSpacingPx,
+        bodyPaint = bodyPaint,
+    )
+    val opt = resolveAnnotationColorOption(hl.color)
+    val style = com.omnireader.core.model.HighlightStyle.fromWireValue(hl.style)
+
+    when (style) {
+        com.omnireader.core.model.HighlightStyle.MARKER -> {
+            fillPaint.style = Paint.Style.FILL
+            fillPaint.color = if (isDark) opt.fillDarkInt else opt.fillLightInt
+            canvas.drawRoundRect(leftX - 1.5f, topY, rightX + 1.5f, bottomY, 6f, 6f, fillPaint)
+        }
+        com.omnireader.core.model.HighlightStyle.UNDERLINE -> {
+            val lineY = baselineY + bodyPaint.textSize * 0.21f
+            strokePaint.color = opt.underlineInt
+            strokePaint.strokeWidth = max(2.2f, bodyPaint.textSize * 0.085f)
+            canvas.drawLine(leftX, lineY, rightX, lineY, strokePaint)
+        }
+        com.omnireader.core.model.HighlightStyle.WAVE -> {
+            val waveY = baselineY + bodyPaint.textSize * 0.22f
+            val halfWave = max(6f, bodyPaint.textSize * 0.26f)
+            val amp = max(1.8f, bodyPaint.textSize * 0.088f)
+            strokePaint.color = opt.underlineInt
+            strokePaint.strokeWidth = max(1.8f, bodyPaint.textSize * 0.075f)
+            wavePath.reset()
+            wavePath.moveTo(leftX, waveY)
+            var x = leftX
+            var up = true
+            while (x < rightX) {
+                val nextX = min(rightX, x + halfWave)
+                val midX = (x + nextX) * 0.5f
+                val ctrlY = if (up) waveY - amp else waveY + amp
+                wavePath.quadTo(midX, ctrlY, nextX, waveY)
+                x = nextX
+                up = !up
+            }
+            canvas.drawPath(wavePath, strokePaint)
+        }
+    }
+
+    // Subtle WeRead-style thought badge at the end of the highlight's last line
+    val isLastLineOfHighlight = hl.endCharOffset <= line.endCharOffset
+    if (isLastLineOfHighlight && hl.noteText.isNotBlank()) {
+        val badgeR = max(5.5f, bodyPaint.textSize * 0.17f)
+        val cx = min(originX + colWidthPx - badgeR, rightX + badgeR + 2.5f)
+        val cy = baselineY - bodyPaint.textSize * 0.58f
+        fillPaint.style = Paint.Style.FILL
+        fillPaint.color = opt.underlineInt
+        canvas.drawCircle(cx, cy, badgeR, fillPaint)
+        fillPaint.color = AndroidColor.WHITE
+        canvas.drawCircle(cx, cy, badgeR * 0.36f, fillPaint)
+    }
+}
+
 internal fun drawSpreadToOffscreenCanvas(
     canvas: Canvas,
     widthPx: Float,
@@ -167,7 +292,17 @@ internal fun drawSpreadToOffscreenCanvas(
     val hasSearchPulse = searchPulseChapter == snapshot.chapterIndex && searchPulseStart >= 0 && searchPulseEnd > searchPulseStart
     val hasTtsHighlight = ttsHighlightChapter == snapshot.chapterIndex && ttsHighlightStart >= 0 && ttsHighlightEnd > ttsHighlightStart
     val isDark = resolvedColors.isDark
-    val highlightFillPaint = if (chapterHighlights.isNotEmpty() || hasSearchPulse || hasTtsHighlight) Paint() else null
+    val highlightFillPaint = if (chapterHighlights.isNotEmpty() || hasSearchPulse || hasTtsHighlight) Paint(Paint.ANTI_ALIAS_FLAG) else null
+    val highlightStrokePaint = if (chapterHighlights.isNotEmpty()) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+    } else {
+        null
+    }
+    val wavePath = if (chapterHighlights.isNotEmpty()) AndroidPath() else null
     val colWidth = metrics.columnWidth
     val maxCols = metrics.columnCount
     snapshot.pages.take(maxCols).forEachIndexed { colIdx, page ->
@@ -178,37 +313,48 @@ internal fun drawSpreadToOffscreenCanvas(
         }
         val originY = safeTop + typography.paddingVerticalPx
         for (line in page.lines) {
-            val matchedHl = if (chapterHighlights.isNotEmpty()) {
-                chapterHighlights.firstOrNull { hl ->
-                    hl.startCharOffset < line.endCharOffset && hl.endCharOffset > line.startCharOffset
-                }
-            } else {
-                null
-            }
             val lineHitPulse = hasSearchPulse &&
                 searchPulseStart < line.endCharOffset &&
                 searchPulseEnd > line.startCharOffset
             val lineHitTts = hasTtsHighlight &&
                 ttsHighlightStart < line.endCharOffset &&
                 ttsHighlightEnd > line.startCharOffset
-            if (highlightFillPaint != null && (matchedHl != null || lineHitPulse || lineHitTts)) {
-                val topY = originY + line.y - bodyPaint.textSize * 0.92f
-                val bottomY = originY + line.y + bodyPaint.textSize * 0.24f
+            if (highlightFillPaint != null && (chapterHighlights.isNotEmpty() || lineHitPulse || lineHitTts)) {
+                val baselineY = originY + line.y
+                val topY = baselineY - bodyPaint.textSize * 0.90f
+                val bottomY = baselineY + bodyPaint.textSize * 0.22f
                 val lineW = max(bodyPaint.textSize * 0.8f, line.contentWidthPx).coerceAtMost(colWidth)
-                if (matchedHl != null) {
-                    val opt = resolveAnnotationColorOption(matchedHl.color)
-                    highlightFillPaint.color = if (isDark) opt.fillDarkInt else opt.fillLightInt
-                    canvas.drawRect(originX + line.x - 2f, topY, originX + line.x + lineW + 2f, bottomY, highlightFillPaint)
-                    highlightFillPaint.color = opt.underlineInt
-                    canvas.drawRect(originX + line.x - 2f, bottomY - 2.5f, originX + line.x + lineW + 2f, bottomY, highlightFillPaint)
+                if (chapterHighlights.isNotEmpty() && highlightStrokePaint != null && wavePath != null) {
+                    for (hl in chapterHighlights) {
+                        if (hl.startCharOffset < line.endCharOffset && hl.endCharOffset > line.startCharOffset) {
+                            drawLineHighlightSpan(
+                                canvas = canvas,
+                                line = line,
+                                hl = hl,
+                                originX = originX,
+                                baselineY = baselineY,
+                                topY = topY,
+                                bottomY = bottomY,
+                                colWidthPx = colWidth,
+                                baseLetterSpacingPx = typography.letterSpacingPx,
+                                bodyPaint = bodyPaint,
+                                fillPaint = highlightFillPaint,
+                                strokePaint = highlightStrokePaint,
+                                wavePath = wavePath,
+                                isDark = isDark,
+                            )
+                        }
+                    }
                 }
                 if (lineHitTts) {
+                    highlightFillPaint.style = Paint.Style.FILL
                     highlightFillPaint.color = if (isDark) AndroidColor.parseColor("#2A3B9EFF") else AndroidColor.parseColor("#1A1B88EE")
-                    canvas.drawRect(originX + line.x - 2f, topY, originX + line.x + lineW + 2f, bottomY, highlightFillPaint)
+                    canvas.drawRoundRect(originX + line.x - 2f, topY, originX + line.x + lineW + 2f, bottomY, 4f, 4f, highlightFillPaint)
                 }
                 if (lineHitPulse) {
+                    highlightFillPaint.style = Paint.Style.FILL
                     highlightFillPaint.color = AndroidColor.argb(66, 27, 136, 238)
-                    canvas.drawRect(originX + line.x - 3f, topY, originX + line.x + lineW + 3f, bottomY, highlightFillPaint)
+                    canvas.drawRoundRect(originX + line.x - 3f, topY, originX + line.x + lineW + 3f, bottomY, 4f, 4f, highlightFillPaint)
                 }
             }
             drawJustifiedLine(

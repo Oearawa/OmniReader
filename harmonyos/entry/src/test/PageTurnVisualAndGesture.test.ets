@@ -2167,6 +2167,19 @@ export default function pageTurnVisualAndGestureTest(): void {
       midWobble.resolvePageCurlTouchAndCorner(1264, 1848, 0.05, true, out5);
       const mwSpan = Math.abs(1848 * ((out5[3] - out5[1]) / (out5[2] - out5[0])));
       expect(mwSpan < 1264 * 0.08).assertTrue();
+
+      // 7. Tap/trajectory PREV & NEXT curls converge smoothly to exact flat endpoints (never rotate into a horizontal bar)
+      const tapBotPrev = new SimulationCurlGestureState();
+      tapBotPrev.beginGesture(1800, 2200);
+      tapBotPrev.resolvePageCurlTouchAndCorner(1080, 2200, 0, false, out5);
+      expect(out5[0] <= -1080 * 1.10).assertTrue();
+      expect(Math.abs(out5[1] - out5[3]) < 0.5).assertTrue();
+      tapBotPrev.resolvePageCurlTouchAndCorner(1080, 2200, 0.96, false, out5);
+      const lateSlope = Math.abs((out5[3] - out5[1]) / (out5[2] - out5[0]));
+      expect(lateSlope < 1.0).assertTrue();
+      tapBotPrev.resolvePageCurlTouchAndCorner(1080, 2200, 1, false, out5);
+      expect(Math.abs(out5[0] - 1080) < 0.5).assertTrue();
+      expect(Math.abs(out5[1] - out5[3]) < 0.5).assertTrue();
     });
   });
 }

@@ -4,7 +4,7 @@ import { CustomThemeRecord } from './CustomThemeAndHeatmapModels';
 import { Book, Locator, decodeLocator, encodeLocator } from './BookModels';
 import { ReadingSessionRecord, ReadingStatsSnapshot, computeReadingStatsSnapshot, epochMsToLocalDateKey, mergeBookmarks, mergeHighlightNotes, mergeReadingSessions } from './ReadingStatsAndSyncMerge';
 import { LocalPersistenceStore } from './LocalPersistenceStore';
-import { AnnotationColor, BookBookmarkRecord, BookFileCleanupHandler, HighlightNoteRecord, NoOpBookFileCleanupHandler, PersistedAnnotationRecord, PersistedBookRecord, PersistedProgressRecord, RawReaderSettingsInput, ReaderSettings, clampReaderSettings, formatAnnotationsMarkdown, sanitizeReaderSettings } from './PersistenceModels';
+import { AnnotationColor, BookBookmarkRecord, BookFileCleanupHandler, HighlightNoteRecord, HighlightStyle, NoOpBookFileCleanupHandler, PersistedAnnotationRecord, PersistedBookRecord, PersistedProgressRecord, RawReaderSettingsInput, ReaderSettings, clampReaderSettings, formatAnnotationsMarkdown, sanitizeReaderSettings } from './PersistenceModels';
 
 export interface HydratedAppState {
   books: Book[];
@@ -337,8 +337,10 @@ export class AppStatePersistenceCoordinator {
     noteText: string,
     color: AnnotationColor,
     updatedAt: number = Date.now(),
+    style?: HighlightStyle,
+    tags?: string[],
   ): Promise<void> {
-    await this.store.highlightNotes.updateNoteAndColor(id, noteText, color, updatedAt);
+    await this.store.highlightNotes.updateNoteAndColor(id, noteText, color, updatedAt, style, tags);
   }
 
   async deleteHighlight(id: string, updatedAt: number = Date.now()): Promise<void> {

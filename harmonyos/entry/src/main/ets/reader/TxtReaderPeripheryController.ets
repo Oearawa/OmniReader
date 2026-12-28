@@ -8,6 +8,7 @@ import {
   CustomThemeRecord,
   FeatureModuleConfig,
   HighlightNoteRecord,
+  HighlightStyle,
   Locator,
   ReaderDualColumnMode,
   ReaderPageTurnMode,
@@ -62,6 +63,8 @@ import {
   copyTextToPasteboard,
   expandSelectionToParagraph,
   expandSelectionToSentence,
+  extendSelectionToNextPage,
+  extractHighlightContext,
 } from './ReaderAnnotationSupport';
 import { LookupResult, ReaderLookupService } from './ReaderLookupService';
 import { isPaletteDark, resolveTxtThemePalette } from './TxtPageTurnRenderer';
@@ -461,7 +464,13 @@ export class TxtReaderPeripheryController {
     this.host.showBoundaryHint(hint);
   }
 
-  async updateExistingHighlightRecord(targetId: string, noteText: string, color: AnnotationColor): Promise<void> {
+  async updateExistingHighlightRecord(
+    targetId: string,
+    noteText: string,
+    color: AnnotationColor,
+    style?: HighlightStyle,
+    tags?: string[],
+  ): Promise<void> {
     this.host.setHighlightNotes(await updateReaderHighlight(
       this.host.getPersistenceCoordinator(),
       this.host.getHighlightNotes(),
@@ -470,6 +479,8 @@ export class TxtReaderPeripheryController {
       noteText,
       color,
       Date.now(),
+      style,
+      tags,
     ));
     this.host.bumpAnnotationRevision();
     this.host.showBoundaryHint('已更新笔记');
@@ -503,6 +514,28 @@ export class TxtReaderPeripheryController {
     this.applyUpdatedSelection(expandSelectionToParagraph(cur, s.currentChapterText));
   }
 
+  canExtendSelectionNextPage(): boolean {
+    const cur = this.host.getLongPressedParagraph();
+    if (cur === null) { return false; }
+    const s = this.host.getEngine().getState();
+    const pages = s.frameSlots.current?.pages ?? [];
+    const spreadEnd = pages.length > 0 ? pages[pages.length - 1].endCharOffset : s.currentChapterText.length;
+    return spreadEnd < s.currentChapterText.length;
+  }
+
+  extendSelectionNextPage(): void {
+    const cur = this.host.getLongPressedParagraph();
+    if (cur === null) { return; }
+    const engine = this.host.getEngine();
+    const s = engine.getState();
+    const updated = extendSelectionToNextPage(cur, s.currentChapterText, s.frameSlots.current);
+    this.applyUpdatedSelection(updated);
+    void engine.nextPage().then(() => {
+      this.host.syncStateFromEngine(false);
+      this.applyUpdatedSelection(updated);
+    });
+  }
+
   private applyUpdatedSelection(updated: LongPressedParagraphTarget): void {
     this.host.setLongPressedParagraph(updated);
     const s = this.host.getEngine().getState();
@@ -518,16 +551,52 @@ export class TxtReaderPeripheryController {
     ));
   }
 
-  async pickHighlightColor(target: LongPressedParagraphTarget, color: AnnotationColor): Promise<void> {
+  async pickHighlightColor(
+    target: LongPressedParagraphTarget,
+    color: AnnotationColor,
+    style: HighlightStyle = 'marker',
+  ): Promise<void> {
     this.host.setLongPressedParagraph(null);
     this.host.setSelectionRects([]);
-    const rec = buildTxtHighlightRecord(this.host.getBook().bookId, this.getBookFingerprint(), target, '', color, Date.now());
+    const chapterText = this.host.getEngine().getState().currentChapterText;
+    const ctx = extractHighlightContext(chapterText, target.startCharOffset, target.endCharOffset);
+    const rec = buildTxtHighlightRecord(
+      this.host.getBook().bookId,
+      this.getBookFingerprint(),
+      target,
+      '',
+      color,
+      Date.now(),
+      style,
+      [],
+      ctx.prefix,
+      ctx.suffix,
+    );
     await this.saveNewHighlightRecord(rec, '已添加划线');
   }
 
-  async confirmCreatingNote(target: LongPressedParagraphTarget, noteText: string, color: AnnotationColor): Promise<void> {
+  async confirmCreatingNote(
+    target: LongPressedParagraphTarget,
+    noteText: string,
+    color: AnnotationColor,
+    style: HighlightStyle = 'marker',
+    tags: string[] = [],
+  ): Promise<void> {
     this.host.setCreatingNoteTarget(null);
-    const rec = buildTxtHighlightRecord(this.host.getBook().bookId, this.getBookFingerprint(), target, noteText, color, Date.now());
+    const chapterText = this.host.getEngine().getState().currentChapterText;
+    const ctx = extractHighlightContext(chapterText, target.startCharOffset, target.endCharOffset);
+    const rec = buildTxtHighlightRecord(
+      this.host.getBook().bookId,
+      this.getBookFingerprint(),
+      target,
+      noteText,
+      color,
+      Date.now(),
+      style,
+      tags,
+      ctx.prefix,
+      ctx.suffix,
+    );
     await this.saveNewHighlightRecord(rec, '已保存想法');
   }
 

@@ -130,7 +130,15 @@ class AppSyncAndBackupCoordinator(
                         )
                         progressSyncedCount++
                     }
-                    is SyncOutcome.PromptRemoteJump -> Unit
+                    is SyncOutcome.PromptRemoteJump -> {
+                        onSaveRemoteBookProgress(
+                            book,
+                            outcome.remoteRecord.locator,
+                            outcome.remoteRecord.updatedAt,
+                            false,
+                        )
+                        progressSyncedCount++
+                    }
                     is SyncOutcome.Error -> errorMsgs.add(outcome.message)
                     else -> Unit
                 }
@@ -240,7 +248,10 @@ class AppSyncAndBackupCoordinator(
                 onSaveRemoteBookProgress(targetBook, out.remoteRecord.locator, out.remoteRecord.updatedAt, false)
                 "已同步《${targetBook.title}》最新进度"
             }
-            is SyncOutcome.PromptRemoteJump -> "云端较新，打开《${targetBook.title}》可一键跳转"
+            is SyncOutcome.PromptRemoteJump -> {
+                onSaveRemoteBookProgress(targetBook, out.remoteRecord.locator, out.remoteRecord.updatedAt, false)
+                "已同步《${targetBook.title}》最新进度（来自 ${out.deviceName}）"
+            }
             is SyncOutcome.Error -> "同步失败：${out.message}"
             else -> "《${targetBook.title}》已是最新"
         }

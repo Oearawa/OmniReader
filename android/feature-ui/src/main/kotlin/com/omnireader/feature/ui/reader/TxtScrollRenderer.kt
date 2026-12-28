@@ -163,24 +163,47 @@ private fun drawStreamChapterBody(
     } else {
         emptyList()
     }
-    val hlPaint = if (chapterHighlights.isNotEmpty()) Paint() else null
-    val hlColor = if (resolvedColors.isDark) 0x557A5C18 else 0x55F7D774
+    val hlPaint = if (chapterHighlights.isNotEmpty()) Paint(Paint.ANTI_ALIAS_FLAG) else null
+    val hlStrokePaint = if (chapterHighlights.isNotEmpty()) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+    } else {
+        null
+    }
+    val wavePath = if (chapterHighlights.isNotEmpty()) android.graphics.Path() else null
     val baseLetterSpacingPx = typography.letterSpacingPx
 
     if (!visibleRange.isEmpty()) {
         for (i in visibleRange) {
             val item = stream.lines[i]
             val line = item.line
-            if (hlPaint != null) {
-                val matched = chapterHighlights.firstOrNull { hl ->
-                    hl.startCharOffset < line.endCharOffset && hl.endCharOffset > line.startCharOffset
-                }
-                if (matched != null) {
-                    val lineRight = if (line.targetWidthPx > 0f) line.x + line.targetWidthPx else line.x + line.contentWidthPx
-                    val topY = streamOriginY + item.yPx + bodyPaint.ascent() * 0.96f
-                    val botY = streamOriginY + item.yPx + bodyPaint.descent() * 1.15f
-                    hlPaint.color = hlColor
-                    canvas.drawRect(originX + line.x, topY, originX + lineRight, botY, hlPaint)
+            val colW = line.targetWidthPx.takeIf { it > 0f } ?: (canvas.width - originX * 2f)
+            if (hlPaint != null && hlStrokePaint != null && wavePath != null) {
+                val baselineY = streamOriginY + item.yPx
+                val topY = baselineY + bodyPaint.ascent() * 0.96f
+                val botY = baselineY + bodyPaint.descent() * 1.15f
+                for (hl in chapterHighlights) {
+                    if (hl.startCharOffset < line.endCharOffset && hl.endCharOffset > line.startCharOffset) {
+                        drawLineHighlightSpan(
+                            canvas = canvas,
+                            line = line,
+                            hl = hl,
+                            originX = originX,
+                            baselineY = baselineY,
+                            topY = topY,
+                            bottomY = botY,
+                            colWidthPx = colW,
+                            baseLetterSpacingPx = baseLetterSpacingPx,
+                            bodyPaint = bodyPaint,
+                            fillPaint = hlPaint,
+                            strokePaint = hlStrokePaint,
+                            wavePath = wavePath,
+                            isDark = resolvedColors.isDark,
+                        )
+                    }
                 }
             }
             drawJustifiedLine(
@@ -190,7 +213,7 @@ private fun drawStreamChapterBody(
                 originY = streamOriginY + item.yPx - line.y,
                 baseLetterSpacingPx = baseLetterSpacingPx,
                 bodyPaint = bodyPaint,
-                colWidthPx = line.targetWidthPx.takeIf { it > 0f } ?: (canvas.width - originX * 2f),
+                colWidthPx = colW,
                 metaColorInt = resolvedColors.metaInt,
             )
         }

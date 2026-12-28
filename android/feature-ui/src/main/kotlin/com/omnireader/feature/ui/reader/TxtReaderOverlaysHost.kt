@@ -222,6 +222,8 @@ internal fun BoxScope.TxtReaderOverlaysHost(
         }
     }
 
+    val lastAutoNextPageMs = remember { longArrayOf(0L) }
+
     TxtReaderAnnotationOverlays(
         context = context,
         scope = scope,
@@ -244,7 +246,50 @@ internal fun BoxScope.TxtReaderOverlaysHost(
         lookupTarget = periphery.lookupTarget,
         onLookupTargetChange = { periphery.lookupTarget = it },
         selectionRects = activeSelectionRects,
+        isDraggingSelection = periphery.isDraggingSelection,
+        onDragSelectionHandle = { isStartHandle: Boolean, xPx: Float, yPx: Float ->
+            val curSel = periphery.longPressedParagraph
+            if (curSel != null && viewportSize.width > 0) {
+                val updated = updateSelectionEndpointFromPoint(
+                    target = curSel,
+                    isStartHandle = isStartHandle,
+                    snapshot = state.frameSlots.current,
+                    chapterText = state.currentChapterText,
+                    typography = state.typography,
+                    viewportWidthPx = viewportSize.width.toFloat(),
+                    tapXPx = xPx,
+                    tapYPx = yPx,
+                )
+                val nowMs = System.currentTimeMillis()
+                val edgeZonePx = 44f * context.resources.displayMetrics.density
+                if ((!isStartHandle || updated.endCharOffset > curSel.endCharOffset) &&
+                    nowMs - lastAutoNextPageMs[0] >= 750L &&
+                    shouldAutoTurnNextPageForSelection(
+                        snapshot = state.frameSlots.current,
+                        chapterText = state.currentChapterText,
+                        typography = state.typography,
+                        viewportWidthPx = viewportSize.width.toFloat(),
+                        viewportHeightPx = viewportSize.height.toFloat(),
+                        pointerXPx = xPx,
+                        pointerYPx = yPx,
+                        edgeZonePx = edgeZonePx,
+                    )
+                ) {
+                    lastAutoNextPageMs[0] = nowMs
+                    periphery.longPressedParagraph = extendSelectionToNextPage(
+                        updated,
+                        state.currentChapterText,
+                        state.frameSlots.current,
+                    )
+                    scope.launch { engine.nextPage() }
+                } else {
+                    periphery.longPressedParagraph = updated
+                }
+            }
+        },
         chapterTextForSelection = state.currentChapterText,
+        currentSpreadSnapshot = state.frameSlots.current,
+        onStepNextPageForSelection = { scope.launch { engine.nextPage() } },
     )
 
 }

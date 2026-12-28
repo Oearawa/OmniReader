@@ -308,6 +308,7 @@ internal fun ReaderSessionHost(
                 onUpdateReaderSettings = onUpdateReaderSettings,
                 syncCoordinator = effectiveSyncCoordinator,
                 webDavConfig = if (featureModules.syncAndBackupEnabled) webDavConfig else null,
+                persistenceCoordinator = persistenceCoordinator,
                 onSaveProgress = { loc -> onSaveProgress(openingBook, loc) },
                 onFlushProgress = { loc -> onSaveProgress(openingBook, loc) },
                 onRegisterOverlayDismiss = onRegisterOverlayDismiss,

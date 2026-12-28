@@ -49,7 +49,9 @@ import com.omnireader.feature.ui.settings.AppCacheManager
 import com.omnireader.feature.ui.settings.SettingsOverviewStats
 import com.omnireader.feature.ui.settings.SettingsSubPage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -125,10 +127,10 @@ internal class OmniReaderAppState(
     var backupStatusMessage by mutableStateOf<String?>(null)
     var showBackupDialog by mutableStateOf(false)
     var showLanTransfer by mutableStateOf(false)
-    var showOpdsCatalog by mutableStateOf(false)
     var exportAllNotesMarkdown by mutableStateOf<String?>(null)
     var showAllNotesPage by mutableStateOf(false)
     var allNotesSnapshot by mutableStateOf<List<HighlightNoteRecord>>(emptyList())
+    var notesInitialBookId by mutableStateOf<String?>(null)
 
     // Idempotent lazy-load flags
     private var replaceRulesLoaded = false
@@ -160,7 +162,7 @@ internal class OmniReaderAppState(
             monthDurationSec = monthDurationSec,
             readingBooksCount = readingCount,
             finishedBooksCount = finishedCount,
-            notesCount = backupPreview.highlights,
+            notesCount = if (allNotesSnapshot.isNotEmpty()) allNotesSnapshot.size else backupPreview.highlights,
         )
     }
 
@@ -185,6 +187,18 @@ internal class OmniReaderAppState(
         val allSess = persistenceFacade.listAllReadingSessions()
         readingStatsSnapshot = snap
         readingSessions = allSess
+    }
+
+    suspend fun refreshAllNotesSnapshot(books: List<Book>) {
+        allNotesSnapshot = withContext(Dispatchers.IO) {
+            persistenceFacade.coordinator.loadAllActiveHighlights(books)
+        }
+    }
+
+    fun openNotesManagerForBook(bookId: String? = null) {
+        notesInitialBookId = bookId
+        selectedDestination = TopLevelDestination.SETTINGS
+        settingsSubPage = SettingsSubPage.NOTES_MANAGER
     }
 
     suspend fun refreshBookshelfGroupsOnly() {
@@ -258,6 +272,9 @@ internal class OmniReaderAppState(
                 }
             }
         }
+        if (dest == TopLevelDestination.SETTINGS && settingsSubPage == SettingsSubPage.NONE) {
+            notesInitialBookId = null
+        }
     }
 
     fun handleBackPress(readingTimerTracker: ReadingTimerTracker) {
@@ -318,12 +335,8 @@ internal class OmniReaderAppState(
         )
         when (decision.action) {
             GlobalBackAction.CLOSE_READER, GlobalBackAction.EXIT_FOCUS_MODE -> {
-                val cur = activeBook
-                if (cur != null) {
-                    bookshelfStateHolder.getLatestLocator(cur.bookId)?.let {
-                        saveBookProgress(cur, it, readingTimerTracker = readingTimerTracker)
-                    }
-                }
+                // Active readers flush progress in onDispose only when hasUserNavigated is true;
+                // do not stamp lastReadAt = now here when a book was merely opened and closed.
                 activeBook = null
             }
             GlobalBackAction.SWITCH_TO_BOOKSHELF -> {

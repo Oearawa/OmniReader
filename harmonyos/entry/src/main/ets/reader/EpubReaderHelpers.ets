@@ -1,6 +1,9 @@
 import {
   AnnotationColor,
   HighlightNoteRecord,
+  HighlightStyle,
+  normalizeHighlightStyle,
+  normalizeHighlightTags,
 } from 'core_model';
 import {
   EpubTocItem,
@@ -55,6 +58,10 @@ export function buildEpubHighlightRecord(
   noteText: string,
   color: AnnotationColor,
   now: number,
+  style: HighlightStyle = 'marker',
+  tags: string[] = [],
+  contextPrefix: string = '',
+  contextSuffix: string = '',
 ): HighlightNoteRecord {
   return {
     id: `hl-${target.chapterIndex}-${target.startCharOffset}-${now}`,
@@ -68,6 +75,10 @@ export function buildEpubHighlightRecord(
     quoteText: target.quoteText,
     noteText,
     color,
+    style: normalizeHighlightStyle(style),
+    tags: normalizeHighlightTags(tags),
+    contextPrefix,
+    contextSuffix,
     createdAt: now,
     updatedAt: now,
     deleted: false,

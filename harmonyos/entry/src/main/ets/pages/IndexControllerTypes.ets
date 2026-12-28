@@ -30,7 +30,9 @@ export type SettingsSubPage =
   | 'READING_INTERACTION'
   | 'APPEARANCE_LAYOUT'
   | 'FEATURE_MODULES'
+  | 'TRANSFER_LIBRARY'
   | 'WEBDAV_SYNC'
+  | 'NOTES_MANAGER'
   | 'STATS_STORAGE_ABOUT'
   | 'SUPPORT_AUTHOR';
 export type BookshelfSortMode = 'RECENT' | 'TITLE';

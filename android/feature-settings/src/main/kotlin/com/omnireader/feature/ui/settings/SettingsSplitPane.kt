@@ -28,7 +28,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,12 +58,15 @@ import com.omnireader.feature.ui.theme.LocalWeReadPalette
 import com.omnireader.feature.ui.theme.OMNI_APP_THEMES
 import com.omnireader.feature.ui.theme.OMNI_READABLE_MAX_WIDTH_DP
 import com.omnireader.feature.ui.theme.OmniGroupedCard
+import com.omnireader.feature.ui.theme.OmniMetricCell
 import com.omnireader.feature.ui.theme.OmniMotion
 import com.omnireader.feature.ui.theme.OmniShapeTokens
 import com.omnireader.feature.ui.theme.OmniSpacingTokens
 import com.omnireader.feature.ui.theme.SettingsSubPageTransitionMode
 import com.omnireader.feature.ui.theme.WeReadIconName
 import com.omnireader.feature.ui.theme.WeReadLineIcon
+import com.omnireader.feature.ui.theme.WeReadPrimaryPillButton
+import com.omnireader.feature.ui.theme.WeReadTonalPillButton
 import com.omnireader.feature.ui.theme.omniSurfacePalette
 import com.omnireader.feature.ui.theme.weReadAccentSoftBg
 
@@ -70,7 +75,9 @@ enum class SettingsSplitCategory {
     APPEARANCE_LAYOUT,
     FEATURE_MODULES,
     SOURCES_CONTENT,
+    TRANSFER_LIBRARY,
     SYNC_BACKUP_NOTES,
+    NOTES_MANAGER,
     STATS_STORAGE_ABOUT,
     SUPPORT_AUTHOR,
 }
@@ -80,7 +87,9 @@ fun SettingsSplitCategory.toSettingsSubPage(): SettingsSubPage = when (this) {
     SettingsSplitCategory.APPEARANCE_LAYOUT -> SettingsSubPage.APPEARANCE_LAYOUT
     SettingsSplitCategory.FEATURE_MODULES -> SettingsSubPage.FEATURE_MODULES
     SettingsSplitCategory.SOURCES_CONTENT -> SettingsSubPage.NONE
+    SettingsSplitCategory.TRANSFER_LIBRARY -> SettingsSubPage.TRANSFER_LIBRARY
     SettingsSplitCategory.SYNC_BACKUP_NOTES -> SettingsSubPage.WEBDAV_SYNC
+    SettingsSplitCategory.NOTES_MANAGER -> SettingsSubPage.NOTES_MANAGER
     SettingsSplitCategory.STATS_STORAGE_ABOUT -> SettingsSubPage.STATS_STORAGE_ABOUT
     SettingsSplitCategory.SUPPORT_AUTHOR -> SettingsSubPage.SUPPORT_AUTHOR
 }
@@ -90,7 +99,9 @@ fun SettingsSubPage.toSplitCategoryOrNull(): SettingsSplitCategory? = when (this
     SettingsSubPage.READING_INTERACTION -> SettingsSplitCategory.READING_INTERACTION
     SettingsSubPage.APPEARANCE_LAYOUT -> SettingsSplitCategory.APPEARANCE_LAYOUT
     SettingsSubPage.FEATURE_MODULES -> SettingsSplitCategory.FEATURE_MODULES
+    SettingsSubPage.TRANSFER_LIBRARY -> SettingsSplitCategory.TRANSFER_LIBRARY
     SettingsSubPage.WEBDAV_SYNC -> SettingsSplitCategory.SYNC_BACKUP_NOTES
+    SettingsSubPage.NOTES_MANAGER -> SettingsSplitCategory.NOTES_MANAGER
     SettingsSubPage.STATS_STORAGE_ABOUT -> SettingsSplitCategory.STATS_STORAGE_ABOUT
     SettingsSubPage.SUPPORT_AUTHOR -> SettingsSplitCategory.SUPPORT_AUTHOR
 }
@@ -100,8 +111,10 @@ fun SettingsSplitCategory.displayTitle(syncAndBackupEnabled: Boolean = true): St
     SettingsSplitCategory.APPEARANCE_LAYOUT -> "外观与排版"
     SettingsSplitCategory.FEATURE_MODULES -> "功能模块"
     SettingsSplitCategory.SOURCES_CONTENT -> "扩展书库"
-    SettingsSplitCategory.SYNC_BACKUP_NOTES -> if (syncAndBackupEnabled) "同步与备份" else "笔记与传书"
-    SettingsSplitCategory.STATS_STORAGE_ABOUT -> "统计与关于"
+    SettingsSplitCategory.TRANSFER_LIBRARY -> "传书与书库"
+    SettingsSplitCategory.SYNC_BACKUP_NOTES -> "同步与备份"
+    SettingsSplitCategory.NOTES_MANAGER -> "笔记"
+    SettingsSplitCategory.STATS_STORAGE_ABOUT -> "存储与关于"
     SettingsSplitCategory.SUPPORT_AUTHOR -> "支持作者"
 }
 
@@ -162,14 +175,26 @@ fun SettingsCategoryNavRail(
             onClick = { onSelectCategory(SettingsSplitCategory.FEATURE_MODULES) },
         )
         SettingsCategoryNavItem(
+            icon = WeReadIconName.WIFI_TRANSFER,
+            title = "传书与书库",
+            selected = activeCategory == SettingsSplitCategory.TRANSFER_LIBRARY,
+            onClick = { onSelectCategory(SettingsSplitCategory.TRANSFER_LIBRARY) },
+        )
+        SettingsCategoryNavItem(
             icon = WeReadIconName.SYNC,
-            title = if (fm.syncAndBackupEnabled) "同步与备份" else "笔记与传书",
+            title = "同步与备份",
             selected = activeCategory == SettingsSplitCategory.SYNC_BACKUP_NOTES,
             onClick = { onSelectCategory(SettingsSplitCategory.SYNC_BACKUP_NOTES) },
         )
         SettingsCategoryNavItem(
+            icon = WeReadIconName.HIGHLIGHT_NOTE,
+            title = "笔记",
+            selected = activeCategory == SettingsSplitCategory.NOTES_MANAGER,
+            onClick = { onSelectCategory(SettingsSplitCategory.NOTES_MANAGER) },
+        )
+        SettingsCategoryNavItem(
             icon = WeReadIconName.INFO,
-            title = "统计与关于",
+            title = "存储与关于",
             selected = activeCategory == SettingsSplitCategory.STATS_STORAGE_ABOUT,
             onClick = { onSelectCategory(SettingsSplitCategory.STATS_STORAGE_ABOUT) },
         )
@@ -307,14 +332,16 @@ fun SettingsSplitDetailPane(
     onUpdateSettings: (ReaderSettings) -> Unit,
     onOpenReadingStats: () -> Unit,
     onOpenReplaceRules: () -> Unit,
-    onOpenOpdsCatalog: () -> Unit,
     onOpenLanTransfer: () -> Unit,
+    onImportLocalBooks: () -> Unit = {},
+    onOpenSyncBackup: () -> Unit = {},
     onOpenAllNotes: () -> Unit,
     onExportAllNotes: () -> Unit,
     onClearCache: () -> Unit,
     onOpenSupportAuthorBrowser: () -> Unit = {},
     onCopySupportAuthorLink: () -> Unit = {},
     renderWebDavBody: @Composable ((@Composable () -> Unit)?) -> Unit,
+    renderNotesBody: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
     showHeader: Boolean = true,
 ) {
@@ -561,18 +588,103 @@ fun SettingsSplitDetailPane(
             }
 
             SettingsSplitCategory.SOURCES_CONTENT -> {
+                SplitDetailScrollColumn(title = if (showHeader) "扩展书库" else "") {}
+            }
+
+            SettingsSplitCategory.TRANSFER_LIBRARY -> {
                 val fm = readerSettings.featureModules
-                SplitDetailScrollColumn(title = if (showHeader) "扩展书库" else "") {
-                    if (fm.transferAndOpdsEnabled) {
-                        SettingsCard {
-                            SettingsNavRow(
-                                icon = WeReadIconName.OPDS_CATALOG,
-                                title = "OPDS 在线书库",
-                                valueText = "",
-                                onClick = onOpenOpdsCatalog,
-                            )
+                SplitDetailScrollColumn(title = if (showHeader) "传书与书库" else "") {
+                    TransferLibraryHeroCard(
+                        readingBooksCount = overview.readingBooksCount,
+                        finishedBooksCount = overview.finishedBooksCount,
+                        transferModuleEnabled = fm.transferAndOpdsEnabled,
+                    )
+
+                    SettingsGroupHeader("导入与传书")
+                    SettingsCard {
+                        TransferLibraryActionRow(
+                            icon = WeReadIconName.PLUS,
+                            title = "本地文件导入",
+                            subtitle = "从设备存储选择 TXT、EPUB、PDF、MOBI 等书籍",
+                            badgeText = "支持 6 种格式",
+                            enabled = true,
+                            onClick = onImportLocalBooks,
+                        )
+                        SettingsRowDivider()
+                        TransferLibraryActionRow(
+                            icon = WeReadIconName.WIFI_TRANSFER,
+                            title = "Wi-Fi 局域网传书",
+                            subtitle = "同一局域网内通过电脑或手机浏览器极速传书",
+                            badgeText = if (fm.transferAndOpdsEnabled) "" else "未开启",
+                            enabled = fm.transferAndOpdsEnabled,
+                            onClick = onOpenLanTransfer,
+                        )
+                    }
+
+                    if (!fm.transferAndOpdsEnabled) {
+                        OmniGroupedCard(
+                            surfacePalette = surfacePal,
+                            contentPadding = PaddingValues(OmniSpacingTokens.INSET_DEFAULT),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_RELAXED),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = "Wi-Fi 传书模块已关闭",
+                                        color = surfacePal.inkPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "开启后即可在同一局域网内通过浏览器极速传书",
+                                        color = surfacePal.inkSecondary,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                WeReadTonalPillButton(
+                                    text = "立即开启",
+                                    palette = pal,
+                                    onClick = {
+                                        onUpdateSettings(
+                                            readerSettings.copy(
+                                                featureModules = fm.copy(transferAndOpdsEnabled = true),
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
+
+                    SettingsGroupHeader("书库整理与迁移")
+                    SettingsCard {
+                        TransferLibraryActionRow(
+                            icon = WeReadIconName.FILTER_PURIFY,
+                            title = "正文替换净化",
+                            subtitle = "管理错字修正、水印清理与自定义正则过滤规则",
+                            badgeText = if (replaceRuleCount > 0) "${replaceRuleCount} 条" else "",
+                            enabled = true,
+                            onClick = onOpenReplaceRules,
+                        )
+                        SettingsRowDivider()
+                        TransferLibraryActionRow(
+                            icon = WeReadIconName.BACKUP,
+                            title = "同步与全量备份",
+                            subtitle = "前往配置 WebDAV 云同步或导出书库本地备份包",
+                            badgeText = if (fm.syncAndBackupEnabled) "" else "已关闭",
+                            enabled = true,
+                            onClick = onOpenSyncBackup,
+                        )
+                    }
+
+                    SettingsGroupHeader("使用说明")
+                    TransferLibraryGuideCard()
                 }
             }
 
@@ -581,93 +693,78 @@ fun SettingsSplitDetailPane(
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (showHeader) {
                         SplitEmbeddedHeaderStrip(
-                            title = if (fm.syncAndBackupEnabled) "同步与备份" else "笔记与传书",
+                            title = "同步与备份",
                             actions = emptyList(),
                         )
                     }
                     if (fm.syncAndBackupEnabled) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            renderWebDavBody {
-                                SettingsCard {
-                                    if (fm.transferAndOpdsEnabled) {
-                                        SettingsNavRow(
-                                            icon = WeReadIconName.WIFI_TRANSFER,
-                                            title = "Wi-Fi 传书",
-                                            valueText = "",
-                                            onClick = onOpenLanTransfer,
-                                        )
-                                        SettingsRowDivider()
-                                        SettingsNavRow(
-                                            icon = WeReadIconName.OPDS_CATALOG,
-                                            title = "OPDS 书库",
-                                            valueText = "",
-                                            onClick = onOpenOpdsCatalog,
-                                        )
-                                        SettingsRowDivider()
-                                    }
-                                    SettingsNavRow(
-                                        icon = WeReadIconName.HIGHLIGHT_NOTE,
-                                        title = "全部划线笔记",
-                                        valueText = "${overview.notesCount} 条",
-                                        onClick = onOpenAllNotes,
-                                    )
-                                    SettingsRowDivider()
-                                    SettingsNavRow(
-                                        icon = WeReadIconName.EXPORT_MD,
-                                        title = "导出全部笔记",
-                                        valueText = "Markdown",
-                                        onClick = onExportAllNotes,
-                                    )
-                                }
-                            }
+                            renderWebDavBody(null)
                         }
                     } else {
-                        SplitDetailScrollColumn(title = "笔记与数据") {
-                            SettingsCard {
-                                if (fm.transferAndOpdsEnabled) {
-                                    SettingsNavRow(
-                                        icon = WeReadIconName.WIFI_TRANSFER,
-                                        title = "Wi-Fi 传书",
-                                        valueText = "",
-                                        onClick = onOpenLanTransfer,
+                        SplitDetailScrollColumn(title = "") {
+                            OmniGroupedCard(
+                                surfacePalette = surfacePal,
+                                contentPadding = PaddingValues(OmniSpacingTokens.INSET_SPACIOUS),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(OmniSpacingTokens.STACK_DEFAULT),
+                                    horizontalAlignment = Alignment.Start,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(weReadAccentSoftBg(pal)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        WeReadLineIcon(
+                                            name = WeReadIconName.SYNC,
+                                            tint = surfacePal.accent,
+                                            size = 22.dp,
+                                        )
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = "云同步与备份模块已关闭",
+                                            color = surfacePal.inkPrimary,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = "开启后可通过 WebDAV 跨设备同步阅读进度、书签、笔记与排版设置，并支持导出或恢复本地备份包。",
+                                            color = surfacePal.inkSecondary,
+                                            fontSize = 13.sp,
+                                            lineHeight = 19.sp,
+                                        )
+                                    }
+                                    WeReadPrimaryPillButton(
+                                        text = "开启云同步与备份",
+                                        palette = pal,
+                                        onClick = {
+                                            onUpdateSettings(
+                                                readerSettings.copy(
+                                                    featureModules = fm.copy(syncAndBackupEnabled = true),
+                                                ),
+                                            )
+                                        },
                                     )
-                                    SettingsRowDivider()
-                                    SettingsNavRow(
-                                        icon = WeReadIconName.OPDS_CATALOG,
-                                        title = "OPDS 书库",
-                                        valueText = "",
-                                        onClick = onOpenOpdsCatalog,
-                                    )
-                                    SettingsRowDivider()
                                 }
-                                SettingsNavRow(
-                                    icon = WeReadIconName.HIGHLIGHT_NOTE,
-                                    title = "全部笔记",
-                                    valueText = "${overview.notesCount} 条",
-                                    onClick = onOpenAllNotes,
-                                )
-                                SettingsRowDivider()
-                                SettingsNavRow(
-                                    icon = WeReadIconName.EXPORT_MD,
-                                    title = "导出全部笔记",
-                                    valueText = "Markdown",
-                                    onClick = onExportAllNotes,
-                                )
                             }
                         }
                     }
                 }
             }
 
+            SettingsSplitCategory.NOTES_MANAGER -> {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    renderNotesBody()
+                }
+            }
+
             SettingsSplitCategory.STATS_STORAGE_ABOUT -> {
-                val fm = readerSettings.featureModules
-                SplitDetailScrollColumn(title = if (showHeader) "统计与关于" else "") {
-                    SettingsOverviewSection(
-                        overview = overview,
-                        statsEnabled = fm.statsAndCustomStylingEnabled,
-                        onOpenReadingStats = onOpenReadingStats,
-                        onExportAllNotes = onOpenAllNotes,
-                    )
+                SplitDetailScrollColumn(title = if (showHeader) "存储与关于" else "") {
                     SettingsGroupHeader("应用与存储")
                     SettingsCard {
                         SettingsNavRow(
@@ -905,6 +1002,219 @@ private fun GlobalAppThemePickerBlock(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TransferLibraryHeroCard(
+    readingBooksCount: Int,
+    finishedBooksCount: Int,
+    transferModuleEnabled: Boolean,
+) {
+    val pal = LocalWeReadPalette.current
+    val surfacePal = omniSurfacePalette(pal.isDark)
+    val chipShape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL)
+    val formats = listOf("TXT", "EPUB", "MOBI", "AZW3", "FB2", "PDF")
+
+    OmniGroupedCard(
+        surfacePalette = surfacePal,
+        contentPadding = PaddingValues(OmniSpacingTokens.INSET_SPACIOUS),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(OmniSpacingTokens.STACK_DEFAULT)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_RELAXED),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(weReadAccentSoftBg(pal)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WeReadLineIcon(
+                        name = WeReadIconName.BOOKSHELF,
+                        tint = surfacePal.accent,
+                        size = 22.dp,
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "本地与无线书库",
+                        color = surfacePal.inkPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "统一管理本地书籍导入与局域网 Wi-Fi 传书",
+                        color = surfacePal.inkSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_DEFAULT),
+            ) {
+                OmniMetricCell(
+                    label = "在读书籍",
+                    value = "${readingBooksCount} 本",
+                    surfacePalette = surfacePal,
+                    modifier = Modifier.weight(1f),
+                )
+                OmniMetricCell(
+                    label = "已读完",
+                    value = "${finishedBooksCount} 本",
+                    surfacePalette = surfacePal,
+                    modifier = Modifier.weight(1f),
+                )
+                OmniMetricCell(
+                    label = "传书模块",
+                    value = if (transferModuleEnabled) "已开启" else "已关闭",
+                    surfacePalette = surfacePal,
+                    highlight = transferModuleEnabled,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                formats.forEach { fmt ->
+                    Box(
+                        modifier = Modifier
+                            .clip(chipShape)
+                            .background(surfacePal.paperCanvas)
+                            .border(OmniShapeTokens.HAIRLINE_WIDTH, surfacePal.inkHairline, chipShape)
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = fmt,
+                            color = surfacePal.inkSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransferLibraryActionRow(
+    icon: WeReadIconName,
+    title: String,
+    subtitle: String,
+    badgeText: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val pal = LocalWeReadPalette.current
+    val surfacePal = omniSurfacePalette(pal.isDark)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(
+                horizontal = OmniSpacingTokens.INSET_DEFAULT,
+                vertical = 13.dp,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_RELAXED),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (enabled) weReadAccentSoftBg(pal) else surfacePal.paperCanvas),
+            contentAlignment = Alignment.Center,
+        ) {
+            WeReadLineIcon(
+                name = icon,
+                tint = if (enabled) surfacePal.accent else surfacePal.inkMuted,
+                size = 18.dp,
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                color = if (enabled) surfacePal.inkPrimary else surfacePal.inkMuted,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                color = surfacePal.inkSecondary,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (badgeText.isNotBlank()) {
+            Text(
+                text = badgeText,
+                color = surfacePal.inkSecondary,
+                fontSize = 12.sp,
+                maxLines = 1,
+            )
+        }
+        WeReadLineIcon(
+            name = WeReadIconName.CHEVRON_RIGHT,
+            tint = if (enabled) surfacePal.inkSecondary else surfacePal.inkMuted,
+            size = 16.dp,
+        )
+    }
+}
+
+@Composable
+private fun TransferLibraryGuideCard() {
+    val pal = LocalWeReadPalette.current
+    val surfacePal = omniSurfacePalette(pal.isDark)
+    val tips = listOf(
+        "局域网 Wi-Fi 传书需保证手机与电脑处于同一网络，支持在浏览器中批量拖拽上传。",
+        "同一本书通过本地导入或 Wi-Fi 传书添加时，系统会按内容指纹自动匹配云端进度与笔记。",
+    )
+    OmniGroupedCard(
+        surfacePalette = surfacePal,
+        contentPadding = PaddingValues(OmniSpacingTokens.INSET_DEFAULT),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            tips.forEach { tip ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        text = "•",
+                        color = surfacePal.accent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = tip,
+                        color = surfacePal.inkSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }

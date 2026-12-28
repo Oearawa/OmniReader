@@ -1151,7 +1151,12 @@ class TxtReaderEngine(
         }
         val progress = ((chapterIndex + chapterFraction) / total.toDouble()).coerceIn(0.0, 1.0)
         val fmt = _state.value.book?.format ?: BookFormat.TXT
-        val cfi = if (fmt == BookFormat.EPUB) {
+        val cfi = if (
+            fmt == BookFormat.EPUB ||
+            fmt == BookFormat.MOBI ||
+            fmt == BookFormat.AZW3 ||
+            fmt == BookFormat.FB2
+        ) {
             EpubCfi.build(spineIndex = chapterIndex, charOffset = charOffset)
         } else {
             null

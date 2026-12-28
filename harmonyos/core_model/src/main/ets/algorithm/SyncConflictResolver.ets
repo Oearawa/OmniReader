@@ -36,8 +36,14 @@ export function areLocatorsEquivalent(
     case 'EPUB':
     case 'MOBI':
     case 'AZW3':
-    case 'FB2':
-      return a.epubCfi === b.epubCfi;
+    case 'FB2': {
+      const cfiA = (a.epubCfi ?? '').trim();
+      const cfiB = (b.epubCfi ?? '').trim();
+      if (cfiA.length > 0 && cfiB.length > 0) {
+        return cfiA === cfiB;
+      }
+      return a.chapterIndex === b.chapterIndex && a.charOffset === b.charOffset;
+    }
     case 'PDF': {
       const scrollA = a.scrollYRatio ?? 0;
       const scrollB = b.scrollYRatio ?? 0;

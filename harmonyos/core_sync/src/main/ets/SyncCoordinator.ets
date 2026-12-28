@@ -268,7 +268,8 @@ export class SyncCoordinator {
           return { type: 'NO_OP' };
       }
     } catch (err) {
-      return { type: 'ERROR', errorMessage: 'WebDAV 同步失败' };
+      const msg = err instanceof Error && err.message.length > 0 ? err.message : 'WebDAV 同步失败';
+      return { type: 'ERROR', errorMessage: msg };
     }
   }
 
@@ -281,8 +282,14 @@ export class SyncCoordinator {
       await this.pushRecord(this.client, remotePath, localRecord);
       return { type: 'PUSHED_LOCAL', localRecord: localRecord };
     } catch (err) {
-      return { type: 'ERROR', errorMessage: '上传阅读进度失败' };
+      const msg = err instanceof Error && err.message.length > 0 ? err.message : '上传阅读进度失败';
+      return { type: 'ERROR', errorMessage: msg };
     }
+  }
+
+  private appendClientError(base: string, activeClient: WebDavClient): string {
+    const detail = activeClient.lastErrorMessage !== undefined ? activeClient.lastErrorMessage() : null;
+    return detail !== null && detail.length > 0 ? `${base} [${detail}]` : base;
   }
 
   private async pushRecord(
@@ -292,12 +299,12 @@ export class SyncCoordinator {
   ): Promise<void> {
     const dirOk = await activeClient.ensureDirectories(WEBDAV_DIRECTORY_SEGMENTS);
     if (!dirOk) {
-      throw new Error('Failed to create WebDAV directory hierarchy');
+      throw new Error(this.appendClientError('无法创建远端 WebDAV 目录：omni-reader/v1/progress', activeClient));
     }
     const payload = utf8Encode(encodeSyncRecord(record));
     const putOk = await activeClient.put(remotePath, payload);
     if (!putOk) {
-      throw new Error(`PUT failed for ${remotePath}`);
+      throw new Error(this.appendClientError(`PUT 上传失败：${remotePath}`, activeClient));
     }
   }
 
@@ -351,7 +358,7 @@ export class SyncCoordinator {
       if (shouldPush) {
         const dirOk = await this.client.ensureDirectories(WEBDAV_ANNOTATIONS_DIRECTORY_SEGMENTS);
         if (!dirOk) {
-          throw new Error('无法创建标注同步目录');
+          throw new Error(this.appendClientError('无法创建标注同步目录', this.client));
         }
         const outPayload: BookAnnotationsSyncPayload = {
           bookId,
@@ -362,7 +369,7 @@ export class SyncCoordinator {
         };
         const putOk = await this.client.put(remotePath, utf8Encode(JSON.stringify(outPayload)));
         if (!putOk) {
-          throw new Error(`标注上传失败: ${remotePath}`);
+          throw new Error(this.appendClientError(`标注上传失败: ${remotePath}`, this.client));
         }
       }
       return {
@@ -401,11 +408,11 @@ export class SyncCoordinator {
       if (remoteSettings === null) {
         const dirOk = await this.client.ensureDirectories(WEBDAV_SETTINGS_DIRECTORY_SEGMENTS);
         if (!dirOk) {
-          throw new Error('无法创建偏好设置同步目录');
+          throw new Error(this.appendClientError('无法创建偏好设置同步目录', this.client));
         }
         const putOk = await this.client.put(WEBDAV_SETTINGS_RELATIVE_PATH, utf8Encode(JSON.stringify(localSafe)));
         if (!putOk) {
-          throw new Error('偏好设置上传失败');
+          throw new Error(this.appendClientError('偏好设置上传失败', this.client));
         }
         return {
           mergedSettings: localSafe,
@@ -421,11 +428,11 @@ export class SyncCoordinator {
       if (pushedToRemote) {
         const dirOk = await this.client.ensureDirectories(WEBDAV_SETTINGS_DIRECTORY_SEGMENTS);
         if (!dirOk) {
-          throw new Error('无法创建偏好设置同步目录');
+          throw new Error(this.appendClientError('无法创建偏好设置同步目录', this.client));
         }
         const putOk = await this.client.put(WEBDAV_SETTINGS_RELATIVE_PATH, utf8Encode(JSON.stringify(localSafe)));
         if (!putOk) {
-          throw new Error('偏好设置上传失败');
+          throw new Error(this.appendClientError('偏好设置上传失败', this.client));
         }
       }
       return {
@@ -433,12 +440,13 @@ export class SyncCoordinator {
         updatedLocal,
         pushedToRemote,
       };
-    } catch {
+    } catch (err) {
+      const detail = err instanceof Error && err.message.length > 0 ? err.message : '';
       return {
         mergedSettings: localSafe,
         updatedLocal: false,
         pushedToRemote: false,
-        error: '偏好设置同步失败',
+        error: detail.length > 0 ? `偏好设置同步失败: ${detail}` : '偏好设置同步失败',
       };
     }
   }
@@ -484,7 +492,7 @@ export class SyncCoordinator {
       if (shouldPush) {
         const dirOk = await this.client.ensureDirectories(WEBDAV_STATS_DIRECTORY_SEGMENTS);
         if (!dirOk) {
-          throw new Error('无法创建阅读时长同步目录');
+          throw new Error(this.appendClientError('无法创建阅读时长同步目录', this.client));
         }
         const outPayload: ReadingStatsSyncPayload = {
           schemaVersion: 1,
@@ -493,7 +501,7 @@ export class SyncCoordinator {
         };
         const putOk = await this.client.put(WEBDAV_STATS_RELATIVE_PATH, utf8Encode(JSON.stringify(outPayload)));
         if (!putOk) {
-          throw new Error('阅读时长上传失败');
+          throw new Error(this.appendClientError('阅读时长上传失败', this.client));
         }
       }
       return {
@@ -501,12 +509,13 @@ export class SyncCoordinator {
         addedDurationSec,
         pushedToRemote: shouldPush,
       };
-    } catch {
+    } catch (err) {
+      const detail = err instanceof Error && err.message.length > 0 ? err.message : '';
       return {
         mergedSessions: localSessions,
         addedDurationSec: 0,
         pushedToRemote: false,
-        error: '阅读时长同步失败',
+        error: detail.length > 0 ? `阅读时长同步失败: ${detail}` : '阅读时长同步失败',
       };
     }
   }

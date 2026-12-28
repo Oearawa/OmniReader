@@ -3,10 +3,13 @@ import {
   BookBookmarkRecord,
   HighlightNoteRecord,
   HighlightRecord,
+  HighlightStyle,
   TocDisplayEntry,
   filterAndSortTocEntries,
   findCurrentTocDisplayIndex,
   normalizeAnnotationColor,
+  normalizeHighlightStyle,
+  normalizeHighlightTags,
 } from 'core_model';
 import { BasicDataSource } from '../common/BasicDataSource';
 import {
@@ -16,7 +19,7 @@ import {
   resolveReaderGlassStyle,
 } from '../common/OmniDesignTokens';
 import { OmniGlassSurface, OmniMorphingPillTabs } from '../common/OmniPrimitives';
-import { WeReadLineIcon } from '../common/WeReadIcons';
+import { WeReadIconName, WeReadLineIcon } from '../common/WeReadIcons';
 import {
   APP_IS_DARK_STORAGE_KEY,
   SegmentedPillOption,
@@ -27,14 +30,18 @@ import {
   WeReadSheetDragHandle,
   WeReadTonalPillButton,
   getWeReadPalette,
+  weReadAccentSoftBg,
   weReadSubtleBorder,
 } from '../common/WeReadTheme';
 import { BOTTOM_SAFE_AREA_VP_KEY, TOP_SAFE_AREA_VP_KEY } from '../common/WindowSystemBarHelper';
 import {
   ANNOTATION_COLOR_OPTIONS,
   AnnotationColorOption,
+  HIGHLIGHT_STYLE_OPTIONS,
+  HighlightStyleOption,
   formatAnnotationTime,
   resolveAnnotationColorOption,
+  resolveHighlightStyleOption,
 } from './ReaderAnnotationSupport';
 
 export interface ReaderHudTocItem {
@@ -70,6 +77,9 @@ export struct HudTocAndNotesSheet {
   @State private tocFilterQuery: string = '';
   @State private tocDescending: boolean = false;
   @State private tocDisplayCount: number = 0;
+  @State private noteTypeFilter: number = 0; // 0=全部 1=想法 2=仅划线
+  @State private noteColorFilter: string = ''; // ''=全部色
+  @State private filteredNotesCount: number = 0;
 
   private readonly tocScroller: Scroller = new Scroller();
   private readonly tocDataSource: BasicDataSource<TocDisplayEntry> = new BasicDataSource<TocDisplayEntry>();
@@ -79,7 +89,7 @@ export struct HudTocAndNotesSheet {
 
   aboutToAppear(): void {
     this.bookmarksDataSource.reload(this.bookmarks);
-    this.highlightNotesDataSource.reload(this.highlightNotes);
+    this.rebuildFilteredHighlightNotes();
     this.rebuildTocDataSource(true);
   }
 
@@ -118,7 +128,26 @@ export struct HudTocAndNotesSheet {
   }
 
   private onHighlightNotesChanged(): void {
-    this.highlightNotesDataSource.reload(this.highlightNotes);
+    this.rebuildFilteredHighlightNotes();
+  }
+
+  private rebuildFilteredHighlightNotes(): void {
+    const filtered: HighlightNoteRecord[] = [];
+    for (let i = 0; i < this.highlightNotes.length; i++) {
+      const item = this.highlightNotes[i];
+      const hasNote = item.noteText.trim().length > 0;
+      if (this.noteTypeFilter === 1 && !hasNote) { continue; }
+      if (this.noteTypeFilter === 2 && hasNote) { continue; }
+      if (this.noteColorFilter.length > 0 && item.color !== this.noteColorFilter) { continue; }
+      filtered.push(item);
+    }
+    filtered.sort((a: HighlightNoteRecord, b: HighlightNoteRecord) => {
+      if (a.chapterIndex !== b.chapterIndex) { return a.chapterIndex - b.chapterIndex; }
+      if (a.startCharOffset !== b.startCharOffset) { return a.startCharOffset - b.startCharOffset; }
+      return b.updatedAt - a.updatedAt;
+    });
+    this.filteredNotesCount = filtered.length;
+    this.highlightNotesDataSource.reload(filtered);
   }
 
   private rebuildTocDataSource(autoScroll: boolean): void {
@@ -414,84 +443,148 @@ export struct HudTocAndNotesSheet {
           .justifyContent(FlexAlign.Center)
           .alignItems(HorizontalAlign.Center)
         } else if (this.highlightNotes.length > 0) {
-          List() {
-            LazyForEach(this.highlightNotesDataSource, (hl: HighlightNoteRecord) => {
-              ListItem() {
-                Column() {
-                  Row({ space: 10 }) {
-                    Row()
-                      .width(3)
-                      .height(44)
-                      .borderRadius(1.5)
-                      .backgroundColor(resolveAnnotationColorOption(hl.color).swatchHex)
+          // 书内笔记筛选条：类型（全部 / 想法 / 仅划线）+ 5 色圆点
+          Row({ space: 6 }) {
+            ForEach(['全部', '想法', '仅划线'], (label: string, idx: number) => {
+              Text(label)
+                .fontSize(11)
+                .fontWeight(this.noteTypeFilter === idx ? FontWeight.Medium : FontWeight.Normal)
+                .fontColor(this.noteTypeFilter === idx ? this.pal().accent : this.resolvedGlassStyle().inkSecondaryHex)
+                .backgroundColor(this.noteTypeFilter === idx ? weReadAccentSoftBg(this.pal()) : this.pal().controlBg)
+                .borderRadius(10)
+                .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                .onClick(() => {
+                  this.noteTypeFilter = idx;
+                  this.rebuildFilteredHighlightNotes();
+                })
+            }, (label: string, idx: number) => `nt-${idx}`)
+            Blank()
+            ForEach(ANNOTATION_COLOR_OPTIONS, (opt: AnnotationColorOption) => {
+              Row()
+                .width(16)
+                .height(16)
+                .borderRadius(8)
+                .backgroundColor(opt.swatchHex)
+                .border({
+                  width: this.noteColorFilter === opt.wireValue ? 2 : 0.5,
+                  color: this.noteColorFilter === opt.wireValue ? this.resolvedGlassStyle().inkPrimaryHex : this.resolvedGlassStyle().strokeOuterHex,
+                })
+                .onClick(() => {
+                  this.noteColorFilter = this.noteColorFilter === opt.wireValue ? '' : opt.wireValue;
+                  this.rebuildFilteredHighlightNotes();
+                })
+            }, (opt: AnnotationColorOption) => opt.wireValue)
+          }
+          .width('100%')
+          .padding({ left: 18, right: 18, top: 4, bottom: 6 })
 
-                    Column({ space: 5 }) {
-                      Text(hl.quoteText)
-                        .fontSize(14)
-                        .fontColor(this.resolvedGlassStyle().inkPrimaryHex)
-                        .maxLines(3)
+          if (this.filteredNotesCount === 0) {
+            Column({ space: 4 }) {
+              Text('当前筛选条件下暂无笔记')
+                .fontSize(13)
+                .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+            }
+            .width('100%')
+            .layoutWeight(1)
+            .justifyContent(FlexAlign.Center)
+          } else {
+            List() {
+              LazyForEach(this.highlightNotesDataSource, (hl: HighlightNoteRecord, idx: number) => {
+                ListItem() {
+                  Column() {
+                    if (idx === 0 || this.highlightNotesDataSource.getData(idx - 1).chapterIndex !== hl.chapterIndex) {
+                      Text(hl.chapterTitle.length > 0 ? hl.chapterTitle : `第 ${hl.chapterIndex + 1} 章`)
+                        .fontSize(11)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+                        .maxLines(1)
                         .textOverflow({ overflow: TextOverflow.Ellipsis })
                         .width('100%')
-                      if (hl.noteText.trim().length > 0) {
-                        Text(`想法：${hl.noteText}`)
-                          .fontSize(13)
-                          .fontColor(this.pal().accent)
+                        .padding({ left: 18, right: 18, top: 8, bottom: 2 })
+                    }
+                    Row({ space: 10 }) {
+                      Row()
+                        .width(3)
+                        .height(44)
+                        .borderRadius(1.5)
+                        .backgroundColor(resolveAnnotationColorOption(hl.color).swatchHex)
+
+                      Column({ space: 5 }) {
+                        Text(hl.quoteText)
+                          .fontSize(14)
+                          .fontColor(this.resolvedGlassStyle().inkPrimaryHex)
                           .maxLines(3)
                           .textOverflow({ overflow: TextOverflow.Ellipsis })
                           .width('100%')
-                      }
-                      Row({ space: OMNI_SPACING.inlineRelaxed }) {
-                        Text(
-                          hl.chapterTitle.length > 0
-                            ? `${hl.chapterTitle} · ${formatAnnotationTime(hl.updatedAt)}`
-                            : formatAnnotationTime(hl.updatedAt)
-                        )
-                          .fontSize(11)
-                          .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
-                          .maxLines(1)
-                          .textOverflow({ overflow: TextOverflow.Ellipsis })
-                          .layoutWeight(1)
+                        if (hl.noteText.trim().length > 0) {
+                          Text(`想法：${hl.noteText}`)
+                            .fontSize(13)
+                            .fontColor(this.pal().accent)
+                            .maxLines(3)
+                            .textOverflow({ overflow: TextOverflow.Ellipsis })
+                            .width('100%')
+                        }
+                        if (hl.tags !== undefined && hl.tags.length > 0) {
+                          Row({ space: 6 }) {
+                            ForEach(hl.tags, (tag: string) => {
+                              Text(`#${tag}`)
+                                .fontSize(10)
+                                .fontColor(this.pal().accent)
+                                .backgroundColor(weReadAccentSoftBg(this.pal()))
+                                .borderRadius(6)
+                                .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                            }, (tag: string) => tag)
+                          }
+                        }
+                        Row({ space: OMNI_SPACING.inlineRelaxed }) {
+                          Text(`${resolveHighlightStyleOption(hl.style).label} · ${formatAnnotationTime(hl.updatedAt)}`)
+                            .fontSize(11)
+                            .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+                            .maxLines(1)
+                            .textOverflow({ overflow: TextOverflow.Ellipsis })
+                            .layoutWeight(1)
 
-                        Text(hl.noteText.trim().length === 0 ? '写想法' : '编辑')
-                          .fontSize(12)
-                          .fontWeight(FontWeight.Medium)
-                          .fontColor(this.pal().accent)
-                          .padding({ left: 4, right: 4, top: 2, bottom: 2 })
-                          .onClick(() => {
-                            this.onEditHighlightNote(hl);
-                          })
+                          Text(hl.noteText.trim().length === 0 ? '写想法' : '编辑')
+                            .fontSize(12)
+                            .fontWeight(FontWeight.Medium)
+                            .fontColor(this.pal().accent)
+                            .padding({ left: 4, right: 4, top: 2, bottom: 2 })
+                            .onClick(() => {
+                              this.onEditHighlightNote(hl);
+                            })
 
-                        Text('删除')
-                          .fontSize(12)
-                          .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
-                          .padding({ left: 4, right: 4, top: 2, bottom: 2 })
-                          .onClick(() => {
-                            this.onDeleteHighlightNote(hl);
-                          })
+                          Text('删除')
+                            .fontSize(12)
+                            .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+                            .padding({ left: 4, right: 4, top: 2, bottom: 2 })
+                            .onClick(() => {
+                              this.onDeleteHighlightNote(hl);
+                            })
+                        }
+                        .width('100%')
                       }
-                      .width('100%')
+                      .layoutWeight(1)
+                      .alignItems(HorizontalAlign.Start)
                     }
-                    .layoutWeight(1)
-                    .alignItems(HorizontalAlign.Start)
-                  }
-                  .width('100%')
-                  .alignItems(VerticalAlign.Top)
-                  .padding({ left: 18, right: 14, top: OMNI_SPACING.space150, bottom: OMNI_SPACING.space150 })
+                    .width('100%')
+                    .alignItems(VerticalAlign.Top)
+                    .padding({ left: 18, right: 14, top: OMNI_SPACING.space100, bottom: OMNI_SPACING.space150 })
 
-                  Divider()
-                    .strokeWidth(OMNI_SHAPES.hairlineWidth)
-                    .color(this.resolvedGlassStyle().strokeOuterHex)
-                    .margin({ left: 18, right: 18 })
+                    Divider()
+                      .strokeWidth(OMNI_SHAPES.hairlineWidth)
+                      .color(this.resolvedGlassStyle().strokeOuterHex)
+                      .margin({ left: 18, right: 18 })
+                  }
+                  .onClick(() => {
+                    this.onSelectHighlightNote(hl);
+                  })
                 }
-                .onClick(() => {
-                  this.onSelectHighlightNote(hl);
-                })
-              }
-            }, (hl: HighlightNoteRecord) => `${hl.id}_${hl.updatedAt}_${hl.color}_${hl.noteText.length}`)
+              }, (hl: HighlightNoteRecord) => `${hl.id}_${hl.updatedAt}_${hl.color}_${hl.style ?? 'marker'}_${hl.noteText.length}`)
+            }
+            .cachedCount(6)
+            .width('100%')
+            .layoutWeight(1)
           }
-          .cachedCount(6)
-          .width('100%')
-          .layoutWeight(1)
         } else {
           List() {
             ForEach(this.highlights, (hl: HighlightRecord, idx: number) => {
@@ -536,17 +629,25 @@ export struct HudTocAndNotesSheet {
 @Component
 export struct WeReadSelectionActionBar {
   @Prop isDark: boolean = false;
+  @Prop glassStyle: OmniGlassStyle | null = null;
   @Prop selectedColorWire: AnnotationColor = 'yellow';
+  @Prop selectedStyleWire: HighlightStyle = 'marker';
+  @Prop showStyleSelector: boolean = true;
   @Prop showCopy: boolean = true;
   @Prop showLookup: boolean = true;
   @Prop showFootnote: boolean = false;
+  @Prop showDelete: boolean = false;
+  @Prop existingNotePreview: string = '';
   @Prop showRangeControls: boolean = false;
+  @Prop showExtendNextPage: boolean = false;
   @Prop selectedCharCount: number = 0;
   onPickColor: (color: AnnotationColor) => void = () => {};
+  onPickStyle: (style: HighlightStyle) => void = () => {};
   onWriteNote: () => void = () => {};
   onLookup: () => void = () => {};
   onOpenFootnote: () => void = () => {};
   onCopyQuote: () => void = () => {};
+  onDeleteExisting: () => void = () => {};
   onDismiss: () => void = () => {};
   onExpandStart: () => void = () => {};
   onShrinkStart: () => void = () => {};
@@ -554,150 +655,274 @@ export struct WeReadSelectionActionBar {
   onExpandEnd: () => void = () => {};
   onSelectSentence: () => void = () => {};
   onSelectParagraph: () => void = () => {};
+  onExtendNextPage: () => void = () => {};
+
+  @State private rangeExpanded: boolean = false;
+
+  private menuBg(): string {
+    return this.isDark ? '#F226272B' : '#F7FFFFFF';
+  }
+
+  private menuBorder(): string {
+    return this.isDark ? '#24FFFFFF' : '#141A1918';
+  }
+
+  private inkPrimary(): string {
+    return this.isDark ? '#ECEEF2' : '#1F1E1C';
+  }
+
+  private inkSecondary(): string {
+    return this.isDark ? '#A9ADB7' : '#6B6862';
+  }
+
+  private chipFill(): string {
+    return this.isDark ? '#1FFFFFFF' : '#F1F0EC';
+  }
+
+  private menuShadow(): ShadowOptions {
+    return {
+      radius: 14,
+      color: this.isDark ? '#59000000' : '#1F000000',
+      offsetX: 0,
+      offsetY: 4,
+    };
+  }
+
+  @Builder
+  private actionItem(iconName: WeReadIconName, label: string, tintHex: string, onTap: () => void) {
+    Column({ space: 4 }) {
+      WeReadLineIcon({
+        iconName: iconName,
+        iconSize: 19,
+        iconColor: tintHex,
+        strokeWidthPx: 1.65,
+      })
+      Text(label)
+        .fontSize(11)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(tintHex)
+        .maxLines(1)
+    }
+    .constraintSize({ minWidth: 50 })
+    .padding({ left: 6, right: 6, top: 7, bottom: 7 })
+    .borderRadius(10)
+    .onClick(() => {
+      onTap();
+    })
+  }
+
+  @Builder
+  private styleGlyphButton(st: HighlightStyleOption) {
+    Column() {
+      if (st.wireValue === 'marker') {
+        Stack({ alignContent: Alignment.Center }) {
+          Text('A')
+            .fontSize(14)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(normalizeHighlightStyle(this.selectedStyleWire) === 'marker' ? '#1A1918' : this.inkPrimary())
+        }
+        .width(18)
+        .height(18)
+        .borderRadius(3)
+        .backgroundColor(normalizeHighlightStyle(this.selectedStyleWire) === 'marker'
+          ? Color.Transparent
+          : (this.isDark ? '#33E7B85D' : '#4DE7B85D'))
+      } else {
+        Text('A')
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.inkPrimary())
+        if (st.wireValue === 'underline') {
+          Row()
+            .width(14)
+            .height(1.8)
+            .borderRadius(1)
+            .backgroundColor(this.inkPrimary())
+            .margin({ top: 1 })
+        } else {
+          Shape() {
+            Path({ commands: 'M0 2 C2.5 0 4.5 4 7 2 C9.5 0 11.5 4 14 2' })
+              .stroke(this.inkPrimary())
+              .strokeWidth(1.4)
+              .strokeLineCap(LineCapStyle.Round)
+              .fill(Color.Transparent)
+          }
+          .width(14)
+          .height(4)
+          .margin({ top: 1 })
+        }
+      }
+    }
+    .width(38)
+    .height(38)
+    .borderRadius(19)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+    .backgroundColor(
+      normalizeHighlightStyle(this.selectedStyleWire) === st.wireValue
+        ? (st.wireValue === 'marker' ? '#E7B85D' : (this.isDark ? '#3A3C42' : '#EAECEF'))
+        : this.menuBg()
+    )
+    .backdropBlur(20)
+    .border({
+      width: normalizeHighlightStyle(this.selectedStyleWire) === st.wireValue ? 1 : 0.5,
+      color: normalizeHighlightStyle(this.selectedStyleWire) === st.wireValue
+        ? (st.wireValue === 'marker' ? '#E7B85D' : getWeReadPalette(this.isDark).accent)
+        : this.menuBorder(),
+    })
+    .shadow(this.menuShadow())
+    .onClick(() => {
+      this.onPickStyle(st.wireValue);
+    })
+  }
+
+  @Builder
+  private rangeChip(label: string, textColor: string, bgColor: string, onTap: () => void) {
+    Text(label)
+      .fontSize(11)
+      .fontWeight(FontWeight.Medium)
+      .fontColor(textColor)
+      .maxLines(1)
+      .backgroundColor(bgColor)
+      .borderRadius(8)
+      .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+      .onClick(() => {
+        onTap();
+      })
+  }
 
   build() {
-    Column() {
-      Row({ space: this.showFootnote ? 9 : 12 }) {
-        ForEach(ANNOTATION_COLOR_OPTIONS, (opt: AnnotationColorOption) => {
-          Row()
+    Column({ space: 10 }) {
+      // Tier 1: Primary iconic action bar
+      Column() {
+        if (this.existingNotePreview.trim().length > 0) {
+          Row() {
+            Text(`想法：${this.existingNotePreview.trim()}`)
+              .fontSize(12)
+              .fontColor(getWeReadPalette(this.isDark).accent)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1)
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+          .onClick(() => {
+            this.onWriteNote();
+          })
+          Divider()
+            .color(this.menuBorder())
+            .strokeWidth(0.5)
+        }
+
+        Row({ space: 2 }) {
+          if (this.showCopy) {
+            this.actionItem('copy', '复制', this.inkPrimary(), () => { this.onCopyQuote(); })
+          }
+          this.actionItem(
+            'highlightNote',
+            this.existingNotePreview.trim().length > 0 ? '编辑' : '写想法',
+            this.inkPrimary(),
+            () => { this.onWriteNote(); },
+          )
+          if (this.showLookup) {
+            this.actionItem('search', '查词', this.inkPrimary(), () => { this.onLookup(); })
+          }
+          if (this.showFootnote) {
+            this.actionItem('info', '脚注', this.inkPrimary(), () => { this.onOpenFootnote(); })
+          }
+          if (this.showDelete) {
+            this.actionItem('delete', '删除', '#E5484D', () => { this.onDeleteExisting(); })
+          }
+          if (this.showRangeControls) {
+            this.actionItem(
+              'sliders',
+              '范围',
+              this.rangeExpanded ? getWeReadPalette(this.isDark).accent : this.inkPrimary(),
+              () => { this.rangeExpanded = !this.rangeExpanded; },
+            )
+          }
+        }
+        .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+      }
+      .alignItems(HorizontalAlign.Center)
+      .borderRadius(18)
+      .backgroundColor(this.menuBg())
+      .backdropBlur(20)
+      .border({ width: 0.5, color: this.menuBorder() })
+      .shadow(this.menuShadow())
+
+      // Tier 2: Detached style glyph circles + color swatch capsule
+      Row({ space: 10 }) {
+        if (this.showStyleSelector) {
+          Row({ space: 8 }) {
+            ForEach(HIGHLIGHT_STYLE_OPTIONS, (st: HighlightStyleOption) => {
+              this.styleGlyphButton(st)
+            }, (st: HighlightStyleOption) => st.wireValue)
+          }
+        }
+
+        Row({ space: 10 }) {
+          ForEach(ANNOTATION_COLOR_OPTIONS, (opt: AnnotationColorOption) => {
+            Stack({ alignContent: Alignment.Center }) {
+              if (this.selectedColorWire === opt.wireValue) {
+                WeReadLineIcon({
+                  iconName: 'check',
+                  iconSize: 13,
+                  iconColor: opt.wireValue === 'yellow' ? '#1A1918' : '#FFFFFF',
+                  strokeWidthPx: 2.2,
+                })
+              }
+            }
             .width(22)
             .height(22)
             .borderRadius(11)
             .backgroundColor(opt.swatchHex)
-            .border({
-              width: this.selectedColorWire === opt.wireValue ? 2 : 0.5,
-              color: this.selectedColorWire === opt.wireValue
-                ? getWeReadPalette(this.isDark).primaryText
-                : getWeReadPalette(this.isDark).hairline,
-            })
             .onClick(() => {
               this.onPickColor(opt.wireValue);
             })
-        }, (opt: AnnotationColorOption) => opt.wireValue)
-
-        Row()
-          .width(1)
-          .height(16)
-          .backgroundColor(getWeReadPalette(this.isDark).hairline)
-
-        Text('写想法')
-          .fontSize(13)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(getWeReadPalette(this.isDark).accent)
-          .onClick(() => {
-            this.onWriteNote();
-          })
-
-        if (this.showLookup) {
-          Text('查词')
-            .fontSize(13)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(getWeReadPalette(this.isDark).primaryText)
-            .onClick(() => {
-              this.onLookup();
-            })
+          }, (opt: AnnotationColorOption) => opt.wireValue)
         }
-
-        if (this.showFootnote) {
-          Text('脚注')
-            .fontSize(13)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(getWeReadPalette(this.isDark).accent)
-            .onClick(() => {
-              this.onOpenFootnote();
-            })
-        }
-
-        if (this.showCopy) {
-          Text('复制')
-            .fontSize(13)
-            .fontColor(getWeReadPalette(this.isDark).primaryText)
-            .onClick(() => {
-              this.onCopyQuote();
-            })
-        }
-
-        Button({ type: ButtonType.Normal }) {
-          WeReadLineIcon({
-            iconName: 'close',
-            iconSize: 15,
-            iconColor: getWeReadPalette(this.isDark).secondaryText,
-            strokeWidthPx: 1.6,
-          })
-        }
-        .accessibilityText('关闭操作栏')
-        .backgroundColor(Color.Transparent)
-        .width(24)
-        .height(24)
-        .padding(0)
-        .onClick(() => {
-          this.onDismiss();
-        })
+        .height(38)
+        .padding({ left: 12, right: 12 })
+        .borderRadius(19)
+        .backgroundColor(this.menuBg())
+        .backdropBlur(20)
+        .border({ width: 0.5, color: this.menuBorder() })
+        .shadow(this.menuShadow())
       }
-      .padding({ left: 14, right: 12, top: 9, bottom: 9 })
+      .alignItems(VerticalAlign.Center)
 
-      if (this.showRangeControls) {
-        Divider()
-          .color(getWeReadPalette(this.isDark).hairline)
-          .strokeWidth(0.5)
-        Row({ space: 6 }) {
-          Text('←起')
-            .fontSize(11)
-            .fontColor(getWeReadPalette(this.isDark).secondaryText)
-            .backgroundColor(getWeReadPalette(this.isDark).controlBg)
-            .borderRadius(6)
-            .padding({ left: 6, right: 6, top: 3, bottom: 3 })
-            .onClick(() => { this.onExpandStart(); })
-          Text('起→')
-            .fontSize(11)
-            .fontColor(getWeReadPalette(this.isDark).secondaryText)
-            .backgroundColor(getWeReadPalette(this.isDark).controlBg)
-            .borderRadius(6)
-            .padding({ left: 6, right: 6, top: 3, bottom: 3 })
-            .onClick(() => { this.onShrinkStart(); })
-          if (this.selectedCharCount > 0) {
-            Text(`${this.selectedCharCount}字`)
-              .fontSize(11)
-              .fontColor(getWeReadPalette(this.isDark).secondaryText)
+      // Tier 3: Collapsible single-line range adjustment pill
+      if (this.showRangeControls && this.rangeExpanded) {
+        Scroll() {
+          Row({ space: 6 }) {
+            this.rangeChip('←起', this.inkSecondary(), this.chipFill(), () => { this.onExpandStart(); })
+            this.rangeChip('起→', this.inkSecondary(), this.chipFill(), () => { this.onShrinkStart(); })
+            if (this.selectedCharCount > 0) {
+              Text(`${this.selectedCharCount}字`)
+                .fontSize(11)
+                .fontColor(this.inkSecondary())
+                .maxLines(1)
+                .padding({ left: 2, right: 2 })
+            }
+            this.rangeChip('←终', this.inkSecondary(), this.chipFill(), () => { this.onShrinkEnd(); })
+            this.rangeChip('终→', this.inkSecondary(), this.chipFill(), () => { this.onExpandEnd(); })
+            this.rangeChip('整句', getWeReadPalette(this.isDark).accent, this.chipFill(), () => { this.onSelectSentence(); })
+            this.rangeChip('整段', getWeReadPalette(this.isDark).accent, this.chipFill(), () => { this.onSelectParagraph(); })
           }
-          Text('←终')
-            .fontSize(11)
-            .fontColor(getWeReadPalette(this.isDark).secondaryText)
-            .backgroundColor(getWeReadPalette(this.isDark).controlBg)
-            .borderRadius(6)
-            .padding({ left: 6, right: 6, top: 3, bottom: 3 })
-            .onClick(() => { this.onShrinkEnd(); })
-          Text('终→')
-            .fontSize(11)
-            .fontColor(getWeReadPalette(this.isDark).secondaryText)
-            .backgroundColor(getWeReadPalette(this.isDark).controlBg)
-            .borderRadius(6)
-            .padding({ left: 6, right: 6, top: 3, bottom: 3 })
-            .onClick(() => { this.onExpandEnd(); })
-          Text('整句')
-            .fontSize(11)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(getWeReadPalette(this.isDark).accent)
-            .backgroundColor(getWeReadPalette(this.isDark).controlBg)
-            .borderRadius(6)
-            .padding({ left: 7, right: 7, top: 3, bottom: 3 })
-            .onClick(() => { this.onSelectSentence(); })
-          Text('整段')
-            .fontSize(11)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(getWeReadPalette(this.isDark).accent)
-            .backgroundColor(getWeReadPalette(this.isDark).controlBg)
-            .borderRadius(6)
-            .padding({ left: 7, right: 7, top: 3, bottom: 3 })
-            .onClick(() => { this.onSelectParagraph(); })
+          .padding({ left: 10, right: 10, top: 6, bottom: 6 })
         }
-        .padding({ left: 10, right: 10, top: 6, bottom: 7 })
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .borderRadius(14)
+        .backgroundColor(this.menuBg())
+        .backdropBlur(20)
+        .border({ width: 0.5, color: this.menuBorder() })
+        .shadow(this.menuShadow())
       }
     }
-    .backgroundColor(getWeReadPalette(this.isDark).surface)
-    .borderRadius(this.showRangeControls ? 20 : 24)
-    .border({ width: 0.5, color: getWeReadPalette(this.isDark).hairline })
-    .shadow({ radius: 14, color: '#33000000', offsetX: 0, offsetY: 4 })
+    .alignItems(HorizontalAlign.Center)
+    .onClick(() => {})
   }
 }
 
@@ -754,6 +979,8 @@ export struct ReaderJumpBackPill {
   }
 }
 
+const PRESET_NOTE_TAGS: string[] = ['金句', '观点', '疑问', '人物', '待查'];
+
 @Component
 export struct WeReadAnnotationNoteDialog {
   @StorageProp(TOP_SAFE_AREA_VP_KEY) topSafeAreaVp: number = 0;
@@ -762,53 +989,115 @@ export struct WeReadAnnotationNoteDialog {
   @Prop quoteText: string = '';
   @Prop initialNoteText: string = '';
   @Prop initialColorWire: AnnotationColor = 'yellow';
+  @Prop initialStyleWire: HighlightStyle = 'marker';
+  @Prop initialTags: string[] = [];
+  @Prop showDelete: boolean = false;
   onDismiss: () => void = () => {};
   onConfirm: (noteText: string, color: AnnotationColor) => void = () => {};
+  onConfirmFull: ((noteText: string, color: AnnotationColor, style: HighlightStyle, tags: string[]) => void) | null = null;
+  onDelete: () => void = () => {};
 
   @State private draftNote: string = '';
   @State private draftColor: AnnotationColor = 'yellow';
+  @State private draftStyle: HighlightStyle = 'marker';
+  @State private selectedTags: string[] = [];
 
   aboutToAppear(): void {
     this.draftNote = this.initialNoteText;
     this.draftColor = normalizeAnnotationColor(this.initialColorWire);
+    this.draftStyle = normalizeHighlightStyle(this.initialStyleWire);
+    this.selectedTags = normalizeHighlightTags(this.initialTags);
+  }
+
+  private toggleTag(tag: string): void {
+    if (this.selectedTags.includes(tag)) {
+      this.selectedTags = this.selectedTags.filter((item: string) => item !== tag);
+    } else {
+      const next = this.selectedTags.slice();
+      next.push(tag);
+      this.selectedTags = normalizeHighlightTags(next);
+    }
   }
 
   build() {
-    Stack({ alignContent: Alignment.Center }) {
+    Stack({ alignContent: Alignment.Bottom }) {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor('#66000000')
+        .backgroundColor('#4D000000')
         .onClick(() => {
           this.onDismiss();
         })
 
       Column({ space: 12 }) {
-        Text('写想法')
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(getWeReadPalette(this.isDark).primaryText)
-          .width('100%')
+        Row()
+          .width(36)
+          .height(4)
+          .borderRadius(2)
+          .backgroundColor(getWeReadPalette(this.isDark).hairline)
 
-        Text(this.quoteText)
-          .fontSize(13)
-          .fontColor(getWeReadPalette(this.isDark).secondaryText)
-          .maxLines(3)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-          .padding(10)
-          .borderRadius(10)
-          .backgroundColor(getWeReadPalette(this.isDark).controlBg)
+        Row() {
+          Text(this.initialNoteText.trim().length === 0 ? '写想法' : '编辑想法')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(getWeReadPalette(this.isDark).primaryText)
+            .layoutWeight(1)
+          if (this.showDelete) {
+            Text('删除')
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#E5484D')
+              .padding({ left: 8, right: 4, top: 4, bottom: 4 })
+              .onClick(() => {
+                this.onDelete();
+              })
+          }
+        }
+        .width('100%')
 
-        Row({ space: 12 }) {
-          Text('划线色')
-            .fontSize(12)
+        Row({ space: 8 }) {
+          Row()
+            .width(3)
+            .height(38)
+            .borderRadius(1.5)
+            .backgroundColor(resolveAnnotationColorOption(this.draftColor).swatchHex)
+          Text(this.quoteText)
+            .fontSize(13)
             .fontColor(getWeReadPalette(this.isDark).secondaryText)
+            .maxLines(3)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .padding(10)
+        .borderRadius(10)
+        .backgroundColor(getWeReadPalette(this.isDark).controlBg)
+
+        Row({ space: 8 }) {
+          ForEach(HIGHLIGHT_STYLE_OPTIONS, (st: HighlightStyleOption) => {
+            Text(st.label)
+              .fontSize(12)
+              .fontWeight(this.draftStyle === st.wireValue ? FontWeight.Medium : FontWeight.Normal)
+              .fontColor(this.draftStyle === st.wireValue
+                ? getWeReadPalette(this.isDark).accent
+                : getWeReadPalette(this.isDark).secondaryText)
+              .backgroundColor(this.draftStyle === st.wireValue
+                ? weReadAccentSoftBg(getWeReadPalette(this.isDark))
+                : getWeReadPalette(this.isDark).controlBg)
+              .borderRadius(8)
+              .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+              .onClick(() => {
+                this.draftStyle = st.wireValue;
+              })
+          }, (st: HighlightStyleOption) => st.wireValue)
+
+          Blank()
+
           ForEach(ANNOTATION_COLOR_OPTIONS, (opt: AnnotationColorOption) => {
             Row()
-              .width(24)
-              .height(24)
-              .borderRadius(12)
+              .width(22)
+              .height(22)
+              .borderRadius(11)
               .backgroundColor(opt.swatchHex)
               .border({
                 width: this.draftColor === opt.wireValue ? 2 : 0.5,
@@ -820,6 +1109,29 @@ export struct WeReadAnnotationNoteDialog {
                 this.draftColor = opt.wireValue;
               })
           }, (opt: AnnotationColorOption) => opt.wireValue)
+        }
+        .width('100%')
+
+        Row({ space: 6 }) {
+          Text('标签')
+            .fontSize(12)
+            .fontColor(getWeReadPalette(this.isDark).secondaryText)
+          ForEach(PRESET_NOTE_TAGS, (tag: string) => {
+            Text(`#${tag}`)
+              .fontSize(11)
+              .fontWeight(this.selectedTags.includes(tag) ? FontWeight.Medium : FontWeight.Normal)
+              .fontColor(this.selectedTags.includes(tag)
+                ? getWeReadPalette(this.isDark).accent
+                : getWeReadPalette(this.isDark).secondaryText)
+              .backgroundColor(this.selectedTags.includes(tag)
+                ? weReadAccentSoftBg(getWeReadPalette(this.isDark))
+                : getWeReadPalette(this.isDark).controlBg)
+              .borderRadius(10)
+              .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+              .onClick(() => {
+                this.toggleTag(tag);
+              })
+          }, (tag: string) => tag)
         }
         .width('100%')
 
@@ -836,6 +1148,9 @@ export struct WeReadAnnotationNoteDialog {
           })
 
         Row({ space: 10 }) {
+          Text(`${this.draftNote.trim().length} 字`)
+            .fontSize(11)
+            .fontColor(getWeReadPalette(this.isDark).secondaryText)
           Blank()
           Button('取消')
             .type(ButtonType.Normal)
@@ -855,21 +1170,25 @@ export struct WeReadAnnotationNoteDialog {
             .fontColor('#FFFFFF')
             .fontSize(13)
             .onClick(() => {
-              this.onConfirm(this.draftNote.trim(), this.draftColor);
+              const trimmed = this.draftNote.trim();
+              if (this.onConfirmFull !== null) {
+                this.onConfirmFull(trimmed, this.draftColor, this.draftStyle, this.selectedTags);
+              } else {
+                this.onConfirm(trimmed, this.draftColor);
+              }
             })
         }
         .width('100%')
       }
-      .width('88%')
-      .padding(18)
+      .width('100%')
+      .padding({ left: 18, right: 18, top: 12, bottom: Math.max(18, this.bottomSafeAreaVp + 12) })
       .backgroundColor(getWeReadPalette(this.isDark).surface)
-      .borderRadius(18)
-      .shadow({ radius: 18, color: '#33000000', offsetX: 0, offsetY: 6 })
+      .borderRadius({ topLeft: 20, topRight: 20 })
+      .shadow({ radius: 18, color: '#33000000', offsetX: 0, offsetY: -4 })
       .onClick(() => {})
     }
     .width('100%')
     .height('100%')
-    .padding({ top: this.topSafeAreaVp, bottom: this.bottomSafeAreaVp })
   }
 }
 

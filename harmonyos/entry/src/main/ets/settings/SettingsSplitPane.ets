@@ -25,12 +25,14 @@ import {
   resolveSubPageTransitionMode,
 } from '../common/OmniDesignTokens';
 import { OMNI_READABLE_MAX_WIDTH_VP } from '../common/OmniGridSystem';
-import { OmniGroupedCard } from '../common/OmniPrimitives';
+import { OmniGroupedCard, OmniMetricCell } from '../common/OmniPrimitives';
 import { WeReadIconName, WeReadLineIcon } from '../common/WeReadIcons';
 import {
   APP_IS_DARK_STORAGE_KEY,
   WEREAD_TOKENS,
   WeReadPalette,
+  WeReadPrimaryPillButton,
+  WeReadTonalPillButton,
   weReadAccentSoftBg,
 } from '../common/WeReadTheme';
 import {
@@ -57,7 +59,9 @@ export type SettingsSplitCategory =
   | 'APPEARANCE_LAYOUT'
   | 'FEATURE_MODULES'
   | 'SOURCES_CONTENT'
+  | 'TRANSFER_LIBRARY'
   | 'SYNC_BACKUP_NOTES'
+  | 'NOTES_MANAGER'
   | 'STATS_STORAGE_ABOUT'
   | 'SUPPORT_AUTHOR';
 
@@ -150,7 +154,7 @@ export struct SettingsCategoryNavPane {
   @Prop readerSettings: ReaderSettings = createDefaultReaderSettings();
   @Prop webDavConfigured: boolean = false;
   @Prop cacheSizeLabel: string = '0 B';
-  @Prop appVersionLabel: string = 'v1.0.0';
+  @Prop appVersionLabel: string = 'v1.2.0';
   onSelectCategory: (cat: SettingsSplitCategory) => void = () => {};
 
   @StorageProp(APP_IS_DARK_STORAGE_KEY) appIsDark: boolean = false;
@@ -225,14 +229,24 @@ export struct SettingsCategoryNavPane {
         this.NavItem('APPEARANCE_LAYOUT', 'moon', '外观与排版')
         this.NavItem('FEATURE_MODULES', 'sliders', '功能模块')
         this.NavItem(
+          'TRANSFER_LIBRARY',
+          'wifiTransfer',
+          '传书与书库',
+        )
+        this.NavItem(
           'SYNC_BACKUP_NOTES',
           'sync',
-          this.featureModules().syncAndBackupEnabled ? '同步与备份' : '传书与笔记',
+          '同步与备份',
+        )
+        this.NavItem(
+          'NOTES_MANAGER',
+          'highlightNote',
+          '笔记',
         )
         this.NavItem(
           'STATS_STORAGE_ABOUT',
           'info',
-          this.featureModules().statsAndCustomStylingEnabled ? '统计与关于' : '存储与关于',
+          '存储与关于',
         )
         this.NavItem('SUPPORT_AUTHOR', 'heart', '支持作者')
       }
@@ -329,15 +343,18 @@ export struct SettingsSplitDetailContent {
     totalSourcesCount: 0,
   };
   @Prop readerSettings: ReaderSettings = createDefaultReaderSettings();
+  @Prop replaceRuleCount: number = 0;
   @Prop cacheSizeLabel: string = '0 B';
-  @Prop appVersionLabel: string = 'v1.0.0';
+  @Prop appVersionLabel: string = 'v1.2.0';
 
   onUpdateSettings: (next: ReaderSettings) => void = () => {};
   onOpenReadingStats: () => void = () => {};
   onOpenAllNotes: () => void = () => {};
   onExportAllNotes: () => void = () => {};
   onOpenLanTransfer: () => void = () => {};
-  onOpenOpdsCatalog: () => void = () => {};
+  onImportLocalBook: () => void = () => {};
+  onOpenReplaceRules: () => void = () => {};
+  onOpenSyncBackup: () => void = () => {};
   onClearCache: () => void = () => {};
   onShowToast: (message: string) => void = () => {};
 
@@ -350,6 +367,10 @@ export struct SettingsSplitDetailContent {
 
   private surfacePal(): OmniSurfacePalette {
     return resolveOmniSurfacePalette(this.appIsDark, this.appThemeId);
+  }
+
+  private pal(): WeReadPalette {
+    return omniToWeReadPalette(this.surfacePal());
   }
 
   private normalizedTapPreset(): string {
@@ -485,6 +506,119 @@ export struct SettingsSplitDetailContent {
       bottom: 10,
     })
     .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private TransferMetricCell(label: string, value: string, highlight: boolean) {
+    Column() {
+      OmniMetricCell({
+        label: label,
+        value: value,
+        highlight: highlight,
+        isDark: this.appIsDark,
+      })
+    }
+    .layoutWeight(1)
+  }
+
+  @Builder
+  private TransferFormatChip(label: string) {
+    Text(label)
+      .fontSize(11)
+      .fontWeight(FontWeight.Medium)
+      .fontColor(this.surfacePal().inkSecondary)
+      .padding({ left: 9, right: 9, top: 3, bottom: 3 })
+      .margin({ right: 6, bottom: 6 })
+      .backgroundColor(this.surfacePal().paperCanvas)
+      .borderRadius(OMNI_SHAPES.radiusPill)
+      .border({
+        width: OMNI_SHAPES.hairlineWidth,
+        color: this.surfacePal().inkHairline,
+      })
+  }
+
+  @Builder
+  private TransferActionRow(
+    icon: WeReadIconName,
+    title: string,
+    subtitle: string,
+    badgeText: string,
+    enabled: boolean,
+    onTap: () => void,
+  ) {
+    Row({ space: OMNI_SPACING.inlineRelaxed }) {
+      Stack({ alignContent: Alignment.Center }) {
+        WeReadLineIcon({
+          iconName: icon,
+          iconSize: 18,
+          iconColor: enabled ? this.surfacePal().accent : this.surfacePal().inkMuted,
+          strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+        })
+      }
+      .width(36)
+      .height(36)
+      .borderRadius(10)
+      .backgroundColor(enabled ? weReadAccentSoftBg(this.pal()) : this.surfacePal().paperCanvas)
+
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(enabled ? this.surfacePal().inkPrimary : this.surfacePal().inkMuted)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(subtitle)
+          .fontSize(12)
+          .fontColor(this.surfacePal().inkSecondary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      if (badgeText.length > 0) {
+        Text(badgeText)
+          .fontSize(12)
+          .fontColor(this.surfacePal().inkSecondary)
+          .maxLines(1)
+      }
+      WeReadLineIcon({
+        iconName: 'chevronRight',
+        iconSize: 16,
+        iconColor: enabled ? this.surfacePal().inkSecondary : this.surfacePal().inkMuted,
+        strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+      })
+    }
+    .width('100%')
+    .padding({
+      left: OMNI_SPACING.insetDefault,
+      right: OMNI_SPACING.insetDefault,
+      top: 13,
+      bottom: 13,
+    })
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => {
+      if (enabled) {
+        onTap();
+      }
+    })
+  }
+
+  @Builder
+  private TransferGuideBullet(text: string) {
+    Row({ space: 8 }) {
+      Text('•')
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.surfacePal().accent)
+      Text(text)
+        .fontSize(12)
+        .lineHeight(18)
+        .fontColor(this.surfacePal().inkSecondary)
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
   }
 
   @Builder
@@ -986,7 +1120,7 @@ export struct SettingsSplitDetailContent {
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
                 this.SwitchRow(
                   'wifiTransfer',
-                  '传书与 OPDS 书库',
+                  'Wi-Fi 局域网传书',
                   '',
                   this.featureModules().transferAndOpdsEnabled,
                   (val: boolean) => this.updateFeatureModules(undefined, undefined, val),
@@ -1005,106 +1139,195 @@ export struct SettingsSplitDetailContent {
             }
             .width('100%')
             .transition(this.detailTransition())
+          } else if (this.activeCategory === 'TRANSFER_LIBRARY') {
+            Column({ space: OMNI_SPACING.stackCard }) {
+              this.SectionTitle('传书与书库', '')
+              OmniGroupedCard({ isDark: this.appIsDark, paddingVp: OMNI_SPACING.insetSpacious }) {
+                Column({ space: OMNI_SPACING.stackDefault }) {
+                  Row({ space: OMNI_SPACING.inlineRelaxed }) {
+                    Stack({ alignContent: Alignment.Center }) {
+                      WeReadLineIcon({
+                        iconName: 'bookshelf',
+                        iconSize: 22,
+                        iconColor: this.surfacePal().accent,
+                        strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+                      })
+                    }
+                    .width(42)
+                    .height(42)
+                    .borderRadius(12)
+                    .backgroundColor(weReadAccentSoftBg(this.pal()))
+
+                    Column({ space: 2 }) {
+                      Text('本地与无线书库')
+                        .fontSize(16)
+                        .fontWeight(FontWeight.Bold)
+                        .fontColor(this.surfacePal().inkPrimary)
+                      Text('统一管理本地书籍导入与局域网 Wi-Fi 传书')
+                        .fontSize(12)
+                        .fontColor(this.surfacePal().inkSecondary)
+                    }
+                    .alignItems(HorizontalAlign.Start)
+                    .layoutWeight(1)
+                  }
+                  .width('100%')
+                  .alignItems(VerticalAlign.Center)
+
+                  Row({ space: OMNI_SPACING.inlineDefault }) {
+                    this.TransferMetricCell('在读书籍', `${this.overview.readingBooksCount} 本`, false)
+                    this.TransferMetricCell('已读完', `${this.overview.finishedBooksCount} 本`, false)
+                    this.TransferMetricCell(
+                      '传书模块',
+                      this.featureModules().transferAndOpdsEnabled ? '已开启' : '已关闭',
+                      this.featureModules().transferAndOpdsEnabled,
+                    )
+                  }
+                  .width('100%')
+
+                  Flex({ wrap: FlexWrap.Wrap }) {
+                    this.TransferFormatChip('TXT')
+                    this.TransferFormatChip('EPUB')
+                    this.TransferFormatChip('MOBI')
+                    this.TransferFormatChip('AZW3')
+                    this.TransferFormatChip('FB2')
+                    this.TransferFormatChip('PDF')
+                  }
+                  .width('100%')
+                }
+                .width('100%')
+              }
+
+              this.GroupLabel('导入与传书')
+              OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
+                Column() {
+                  this.TransferActionRow(
+                    'plus',
+                    '本地文件导入',
+                    '从设备存储选择 TXT、EPUB、PDF、MOBI 等书籍',
+                    '支持 6 种格式',
+                    true,
+                    () => this.onImportLocalBook(),
+                  )
+                  Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
+                    .margin({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault })
+                  this.TransferActionRow(
+                    'wifiTransfer',
+                    'Wi-Fi 局域网传书',
+                    '同一局域网内通过电脑或手机浏览器极速传书',
+                    this.featureModules().transferAndOpdsEnabled ? '' : '未开启',
+                    this.featureModules().transferAndOpdsEnabled,
+                    () => this.onOpenLanTransfer(),
+                  )
+                }
+                .width('100%')
+              }
+
+              if (!this.featureModules().transferAndOpdsEnabled) {
+                OmniGroupedCard({ isDark: this.appIsDark, paddingVp: OMNI_SPACING.insetDefault }) {
+                  Row({ space: OMNI_SPACING.inlineRelaxed }) {
+                    Column({ space: 2 }) {
+                      Text('Wi-Fi 传书模块已关闭')
+                        .fontSize(14)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor(this.surfacePal().inkPrimary)
+                      Text('开启后即可在同一局域网内通过浏览器极速传书')
+                        .fontSize(12)
+                        .fontColor(this.surfacePal().inkSecondary)
+                    }
+                    .alignItems(HorizontalAlign.Start)
+                    .layoutWeight(1)
+
+                    WeReadTonalPillButton({
+                      label: '立即开启',
+                      isDark: this.appIsDark,
+                      onTap: () => {
+                        this.updateFeatureModules(undefined, undefined, true);
+                      },
+                    })
+                  }
+                  .width('100%')
+                  .alignItems(VerticalAlign.Center)
+                }
+              }
+
+              this.GroupLabel('书库整理与迁移')
+              OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
+                Column() {
+                  this.TransferActionRow(
+                    'filterPurify',
+                    '正文替换净化',
+                    '管理错字修正、水印清理与自定义正则过滤规则',
+                    this.replaceRuleCount > 0 ? `${this.replaceRuleCount} 条` : '',
+                    true,
+                    () => this.onOpenReplaceRules(),
+                  )
+                  Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
+                    .margin({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault })
+                  this.TransferActionRow(
+                    'backup',
+                    '同步与全量备份',
+                    '前往配置 WebDAV 云同步或导出书库本地备份包',
+                    this.featureModules().syncAndBackupEnabled ? '' : '已关闭',
+                    true,
+                    () => this.onOpenSyncBackup(),
+                  )
+                }
+                .width('100%')
+              }
+
+              this.GroupLabel('使用说明')
+              OmniGroupedCard({ isDark: this.appIsDark, paddingVp: OMNI_SPACING.insetDefault }) {
+                Column({ space: 8 }) {
+                  this.TransferGuideBullet('局域网 Wi-Fi 传书需保证手机与电脑处于同一网络，支持在浏览器中批量拖拽上传。')
+                  this.TransferGuideBullet('同一本书通过本地导入或 Wi-Fi 传书添加时，系统会按内容指纹自动匹配云端进度与笔记。')
+                }
+                .width('100%')
+              }
+            }
+            .width('100%')
+            .transition(this.detailTransition())
           } else if (this.activeCategory === 'SYNC_BACKUP_NOTES') {
             Column({ space: OMNI_SPACING.stackCard }) {
-            this.SectionTitle('传书与笔记', '')
-            OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
-              Column() {
-                if (this.featureModules().transferAndOpdsEnabled) {
-                  Row({ space: OMNI_SPACING.inlineRelaxed }) {
+              this.SectionTitle('同步与备份', '')
+              OmniGroupedCard({ isDark: this.appIsDark, paddingVp: OMNI_SPACING.insetSpacious }) {
+                Column({ space: OMNI_SPACING.stackDefault }) {
+                  Stack({ alignContent: Alignment.Center }) {
                     WeReadLineIcon({
-                      iconName: 'wifiTransfer',
-                      iconSize: 18,
-                      iconColor: this.surfacePal().inkSecondary,
-                      strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-                    })
-                    Text('Wi-Fi 传书')
-                      .fontSize(14)
-                      .fontColor(this.surfacePal().inkPrimary)
-                    Blank()
-                    WeReadLineIcon({
-                      iconName: 'chevronRight',
-                      iconSize: 16,
-                      iconColor: this.surfacePal().inkSecondary,
+                      iconName: 'sync',
+                      iconSize: 22,
+                      iconColor: this.surfacePal().accent,
                       strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
                     })
                   }
-                  .width('100%')
-                  .padding({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault, top: 14, bottom: 14 })
-                  .onClick(() => this.onOpenLanTransfer())
-                  Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                  Row({ space: OMNI_SPACING.inlineRelaxed }) {
-                    WeReadLineIcon({
-                      iconName: 'opdsCatalog',
-                      iconSize: 18,
-                      iconColor: this.surfacePal().inkSecondary,
-                      strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-                    })
-                    Text('OPDS 书库')
-                      .fontSize(14)
+                  .width(44)
+                  .height(44)
+                  .borderRadius(12)
+                  .backgroundColor(weReadAccentSoftBg(this.pal()))
+
+                  Column({ space: 4 }) {
+                    Text('云同步与备份模块已关闭')
+                      .fontSize(16)
+                      .fontWeight(FontWeight.Bold)
                       .fontColor(this.surfacePal().inkPrimary)
-                    Blank()
-                    WeReadLineIcon({
-                      iconName: 'chevronRight',
-                      iconSize: 16,
-                      iconColor: this.surfacePal().inkSecondary,
-                      strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-                    })
+                    Text('开启后可通过 WebDAV 跨设备同步阅读进度、书签、笔记与排版设置，并支持导出或恢复本地备份包。')
+                      .fontSize(13)
+                      .lineHeight(19)
+                      .fontColor(this.surfacePal().inkSecondary)
                   }
+                  .alignItems(HorizontalAlign.Start)
                   .width('100%')
-                  .padding({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault, top: 14, bottom: 14 })
-                  .onClick(() => this.onOpenOpdsCatalog())
-                  Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                }
-                Row({ space: OMNI_SPACING.inlineRelaxed }) {
-                  WeReadLineIcon({
-                    iconName: 'highlightNote',
-                    iconSize: 18,
-                    iconColor: this.surfacePal().inkSecondary,
-                    strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-                  })
-                  Text(`全部划线笔记 (${this.overview.notesCount})`)
-                    .fontSize(14)
-                    .fontColor(this.surfacePal().inkPrimary)
-                  Blank()
-                  WeReadLineIcon({
-                    iconName: 'chevronRight',
-                    iconSize: 16,
-                    iconColor: this.surfacePal().inkSecondary,
-                    strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+
+                  WeReadPrimaryPillButton({
+                    label: '开启云同步与备份',
+                    isDark: this.appIsDark,
+                    onTap: () => {
+                      this.updateFeatureModules(undefined, true);
+                    },
                   })
                 }
+                .alignItems(HorizontalAlign.Start)
                 .width('100%')
-                .padding({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault, top: 14, bottom: 14 })
-                .onClick(() => this.onOpenAllNotes())
-                Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                Row({ space: OMNI_SPACING.inlineRelaxed }) {
-                  WeReadLineIcon({
-                    iconName: 'exportMd',
-                    iconSize: 18,
-                    iconColor: this.surfacePal().inkSecondary,
-                    strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-                  })
-                  Text('导出全部笔记')
-                    .fontSize(14)
-                    .fontColor(this.surfacePal().inkPrimary)
-                  Blank()
-                  Text('Markdown')
-                    .fontSize(13)
-                    .fontColor(this.surfacePal().inkSecondary)
-                  WeReadLineIcon({
-                    iconName: 'chevronRight',
-                    iconSize: 16,
-                    iconColor: this.surfacePal().inkSecondary,
-                    strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-                  })
-                }
-                .width('100%')
-                .padding({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault, top: 14, bottom: 14 })
-                .onClick(() => this.onExportAllNotes())
               }
-              .width('100%')
-            }
             }
             .width('100%')
             .transition(this.detailTransition())
@@ -1120,55 +1343,7 @@ export struct SettingsSplitDetailContent {
             .transition(this.detailTransition())
           } else {
             Column({ space: OMNI_SPACING.stackCard }) {
-            this.SectionTitle(this.featureModules().statsAndCustomStylingEnabled ? '统计与关于' : '存储与关于', '')
-            if (this.featureModules().statsAndCustomStylingEnabled) {
-              OmniGroupedCard({ isDark: this.appIsDark, paddingVp: OMNI_SPACING.insetDefault }) {
-                Column({ space: OMNI_SPACING.stackCard }) {
-                  Row() {
-                    Column({ space: 4 }) {
-                      Text('累计阅读时长')
-                        .fontSize(12)
-                        .fontColor(this.surfacePal().inkSecondary)
-                      Text(formatReadingDuration(this.overview.totalDurationSec))
-                        .fontSize(26)
-                        .fontWeight(FontWeight.Bold)
-                        .fontColor(this.surfacePal().inkPrimary)
-                      Text(`本月已读 ${formatReadingDuration(this.overview.monthDurationSec)}`)
-                        .fontSize(12)
-                        .fontColor(this.surfacePal().inkSecondary)
-                    }
-                    .alignItems(HorizontalAlign.Start)
-                    Blank()
-                    Row({ space: 2 }) {
-                      Text('统计详情')
-                        .fontSize(13)
-                        .fontWeight(FontWeight.Medium)
-                        .fontColor(this.surfacePal().accent)
-                      WeReadLineIcon({
-                        iconName: 'chevronRight',
-                        iconSize: 16,
-                        iconColor: this.surfacePal().accent,
-                        strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-                      })
-                    }
-                  }
-                  .width('100%')
-                  .onClick(() => {
-                    this.onOpenReadingStats();
-                  })
-
-                  Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-
-                  Row({ space: OMNI_SPACING.inlineDefault }) {
-                    this.StatTile('在读', `${this.overview.readingBooksCount} 本`, () => this.onOpenReadingStats())
-                    this.StatTile('读完', `${this.overview.finishedBooksCount} 本`, () => this.onOpenReadingStats())
-                    this.StatTile('笔记', `${this.overview.notesCount} 条`, () => this.onOpenAllNotes())
-                  }
-                  .width('100%')
-                }
-                .width('100%')
-              }
-            }
+            this.SectionTitle('存储与关于', '')
 
             this.GroupLabel('应用与存储')
             OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {

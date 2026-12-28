@@ -132,7 +132,6 @@ fun buildBookshelfOverflowMenuItems(
 ): List<BookshelfOverflowMenuItemSpec> = listOf(
     BookshelfOverflowMenuItemSpec("group_manage", "分组管理"),
     BookshelfOverflowMenuItemSpec("batch_manage", "批量管理"),
-    BookshelfOverflowMenuItemSpec("all_notes", "全部笔记"),
 )
 
 /**
@@ -170,7 +169,6 @@ internal fun BookshelfHeaderBar(
     onOpenAllNotes: () -> Unit = {},
     onOpenTrialHistory: () -> Unit = {},
     onOpenLanTransfer: (() -> Unit)? = null,
-    onOpenOpdsCatalog: (() -> Unit)? = null,
     onToggleSearch: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onImportClick: (() -> Unit)?,
@@ -180,7 +178,7 @@ internal fun BookshelfHeaderBar(
     val surfacePalette = remember(pal.isDark) { omniSurfacePalette(pal.isDark) }
     var addMenuExpanded by remember { mutableStateOf(false) }
     var moreExpanded by remember { mutableStateOf(false) }
-    val showAddMenu = transferAndOpdsEnabled && (onOpenLanTransfer != null || onOpenOpdsCatalog != null)
+    val showAddMenu = transferAndOpdsEnabled && onOpenLanTransfer != null
     val overflowItems = remember(sortBy) {
         buildBookshelfOverflowMenuItems(
             sortBy = sortBy,
@@ -364,25 +362,6 @@ internal fun BookshelfHeaderBar(
                                 },
                             )
                             hasPrev = true
-                        }
-                        if (onOpenOpdsCatalog != null) {
-                            if (hasPrev) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 64.dp),
-                                    thickness = OmniShapeTokens.HAIRLINE_WIDTH,
-                                    color = surfacePalette.inkHairline,
-                                )
-                            }
-                            BookshelfSheetActionRow(
-                                icon = WeReadIconName.OPDS_CATALOG,
-                                title = "OPDS 书库",
-                                subtitle = "连接 Calibre 或自建在线书库下载",
-                                surfacePalette = surfacePalette,
-                                onClick = {
-                                    addMenuExpanded = false
-                                    onOpenOpdsCatalog()
-                                },
-                            )
                         }
                     }
                 }
@@ -578,7 +557,6 @@ internal fun BookshelfPane(
     onOpenAllNotes: () -> Unit = {},
     onOpenTrialHistory: () -> Unit = {},
     onOpenLanTransfer: (() -> Unit)? = null,
-    onOpenOpdsCatalog: (() -> Unit)? = null,
     onTogglePinBook: (Book) -> Unit = {},
     onUpdateBookInfo: (Book, String, String, String?, String?) -> Unit = { _, _, _, _, _ -> },
     cachedChapterCountProvider: (suspend (Book) -> Int)? = null,
@@ -865,7 +843,6 @@ internal fun BookshelfPane(
                 onOpenAllNotes = onOpenAllNotes,
                 onOpenTrialHistory = onOpenTrialHistory,
                 onOpenLanTransfer = onOpenLanTransfer,
-                onOpenOpdsCatalog = onOpenOpdsCatalog,
                 onToggleSearch = {
                     searchExpanded = !searchExpanded
                     if (!searchExpanded) searchQuery = ""

@@ -17,6 +17,9 @@ import {
   WebDavTransport,
   buildWebDavProgressPath,
   decodeUtf8BytesSafe,
+  isSameWebDavOrigin,
+  parsePropfindCollections,
+  resolveRedirectLocation,
 } from '../../Index';
 
 class FakeWebDavTransport implements WebDavTransport {
@@ -415,7 +418,112 @@ export default function webDavSyncTest(): void {
       }
       expect(afterText).assertEqual('{corrupt json');
     });
+
+    it('webDavClient_retriesMkcolWithTrailingSlash_andVerifies403And405ViaPropfind', 0, async () => {
+      const client1 = new StandardWebDavClient(createSampleConfig(), new SlashRequiredWebDavTransport());
+      expect(await client1.ensureDirectories()).assertTrue();
+
+      const client2 = new StandardWebDavClient(createSampleConfig(), new Existing403WebDavTransport());
+      expect(await client2.mkcol('omni-reader')).assertTrue();
+
+      const client3 = new StandardWebDavClient(createSampleConfig(), new Status301WebDavTransport());
+      expect(await client3.mkcol('omni-reader')).assertFalse();
+    });
+
+    it('webDavClient_probeDiscoversDecodedNasFolders_andPropagates405ErrorAcrossSyncDimensions', 0, async () => {
+      const nasConfig: WebDavConfig = {
+        baseUrl: 'http://198.51.100.10:5005',
+        username: 'nasuser',
+        password: 'secret',
+        deviceId: 'harmony-test',
+        deviceName: 'Harmony Test',
+      };
+      const client = new StandardWebDavClient(nasConfig, new NasRoot405WebDavTransport());
+      const probe = await client.probeConnection();
+      expect(probe.connected).assertTrue();
+      expect(probe.needsSubpath).assertTrue();
+      expect(probe.writable).assertFalse();
+      expect(probe.folders.length).assertEqual(2);
+      expect(probe.folders[0]).assertEqual('home');
+      expect(probe.folders[1]).assertEqual('书籍');
+
+      const parsedCols = parsePropfindCollections(
+        '<d:multistatus><d:response><d:href>/%E6%B5%8B%E8%AF%95/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response></d:multistatus>'
+      );
+      expect(parsedCols[0]).assertEqual('测试');
+
+      expect(isSameWebDavOrigin('https://dav.example.com/a', 'https://dav.example.com:443/b')).assertTrue();
+      expect(isSameWebDavOrigin('https://dav.example.com/a', 'http://dav.example.com/b')).assertFalse();
+      expect(resolveRedirectLocation('https://dav.example.com/dav/dir', '/dav/dir/')).assertEqual('https://dav.example.com/dav/dir/');
+
+      const coord = new SyncCoordinator(client);
+      const errMsg = client.lastErrorMessage() ?? '';
+      expect(errMsg.indexOf('405') >= 0).assertTrue();
+      const settingsRes = await coord.syncReaderSettings({
+        schemaVersion: 1,
+        theme: 'light',
+        fontSizeSp: 18,
+        lineHeightMultiplier: 1.5,
+        letterSpacingEm: 0,
+        paragraphSpacingDp: 8,
+        pageTurnMode: 'slide',
+        dualColumnMode: 'auto',
+        ttsSpeechRate: 1.0,
+        updatedAt: 1000,
+      });
+      expect((settingsRes.error ?? '').indexOf('405') >= 0).assertTrue();
+    });
   });
+}
+
+class SlashRequiredWebDavTransport implements WebDavTransport {
+  async execute(req: WebDavHttpRequest): Promise<WebDavHttpResponse> {
+    if (req.method === 'MKCOL') {
+      return { statusCode: req.url.endsWith('/') ? 201 : 409, body: new Uint8Array(0) };
+    }
+    return { statusCode: 207, body: new Uint8Array(0) };
+  }
+}
+
+class Existing403WebDavTransport implements WebDavTransport {
+  async execute(req: WebDavHttpRequest): Promise<WebDavHttpResponse> {
+    if (req.method === 'MKCOL') {
+      return { statusCode: 403, body: new Uint8Array(0) };
+    }
+    const xml = '<D:multistatus xmlns:D="DAV:"><D:response><D:href>/dav/omni-reader/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response></D:multistatus>';
+    return { statusCode: 207, body: utf8Encode(xml) };
+  }
+}
+
+class Status301WebDavTransport implements WebDavTransport {
+  async execute(_req: WebDavHttpRequest): Promise<WebDavHttpResponse> {
+    return { statusCode: 301, body: new Uint8Array(0) };
+  }
+}
+
+class NasRoot405WebDavTransport implements WebDavTransport {
+  async execute(req: WebDavHttpRequest): Promise<WebDavHttpResponse> {
+    if (req.method === 'MKCOL') {
+      return { statusCode: 405, body: new Uint8Array(0) };
+    }
+    if (req.method === 'PROPFIND') {
+      if (req.headers['Depth'] === '1') {
+        const xml =
+          '<D:multistatus xmlns:D="DAV:">' +
+          '<D:response><D:href>/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>' +
+          '<D:response><D:href>/home/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>' +
+          '<D:response><D:href>/%E4%B9%A6%E7%B1%8D/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>' +
+          '<D:response><D:href>/note.txt</D:href><D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat></D:response>' +
+          '</D:multistatus>';
+        return { statusCode: 207, body: utf8Encode(xml) };
+      }
+      if (req.url.replace(/\/+$/, '').endsWith('/omni-reader')) {
+        return { statusCode: 404, body: new Uint8Array(0) };
+      }
+      return { statusCode: 207, body: new Uint8Array(0) };
+    }
+    return { statusCode: 404, body: new Uint8Array(0) };
+  }
 }
 
 class OfflineWebDavTransport implements WebDavTransport {

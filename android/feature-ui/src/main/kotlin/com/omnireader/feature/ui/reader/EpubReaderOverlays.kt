@@ -5,28 +5,40 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.omnireader.core.model.AnnotationColor
 import com.omnireader.core.model.EpubInternalLinkTarget
 import com.omnireader.core.model.HighlightNoteRecord
+import com.omnireader.core.model.HighlightStyle
 import com.omnireader.engine.reader.txt.RenderedImageBlock
 import java.io.File
 
@@ -39,26 +51,26 @@ internal fun EpubSelectionAndNoteOverlays(
     creatingNoteTarget: Pair<LongPressedParagraphTarget, String>?,
     onDismissLongPress: () -> Unit,
     onPickColor: (LongPressedParagraphTarget, String) -> Unit,
+    onPickColorWithStyle: ((LongPressedParagraphTarget, String, String) -> Unit)? = null,
     onOpenWriteNote: (LongPressedParagraphTarget) -> Unit,
     onLookup: (LongPressedParagraphTarget) -> Unit,
     onOpenFootnote: ((LongPressedParagraphTarget) -> Unit)? = null,
     onCopyQuote: (LongPressedParagraphTarget) -> Unit,
     onDismissCreatingNote: () -> Unit,
     onConfirmCreatingNote: (LongPressedParagraphTarget, String, String) -> Unit,
+    onConfirmCreatingNoteFull: ((LongPressedParagraphTarget, String, String, String, List<String>) -> Unit)? = null,
     selectionRects: List<SelectionRect> = emptyList(),
+    isDraggingSelection: Boolean = false,
+    onDragSelectionHandle: ((isStartHandle: Boolean, xPx: Float, yPx: Float) -> Unit)? = null,
     chapterTextForSelection: String = "",
     onUpdateLongPressedParagraph: ((LongPressedParagraphTarget) -> Unit)? = null,
+    currentSpreadSnapshot: com.omnireader.engine.reader.txt.PageSpreadSnapshot? = null,
+    onStepNextPageForSelection: (() -> Unit)? = null,
 ) {
+    var activeStyleWire by remember { mutableStateOf(HighlightStyle.MARKER.wireValue) }
+
     if (longPressedParagraph != null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismissLongPress,
-                ),
-        ) {
+        if (isDraggingSelection) {
             if (selectionRects.isNotEmpty()) {
                 val highlightFill = if (isDark) Color(0x4D64B5F6) else Color(0x4D1B88EE)
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -75,10 +87,70 @@ internal fun EpubSelectionAndNoteOverlays(
                     }
                 }
             }
-            val canAdjustRange = chapterTextForSelection.isNotEmpty() && onUpdateLongPressedParagraph != null
-            WeReadSelectionActionBar(
+        } else {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismissLongPress,
+                    ),
+            ) {
+                val density = LocalDensity.current
+                val defaultBarHeightPx = with(density) { 148.dp.toPx() }
+                var measuredBarHeightPx by remember { mutableFloatStateOf(defaultBarHeightPx) }
+                val topSafeInsetPx = WindowInsets.statusBars.getTop(density).toFloat()
+                val bottomSafeInsetPx = WindowInsets.navigationBars.getBottom(density).toFloat()
+                val gapPx = with(density) { 12.dp.toPx() }
+                val handleClearancePx = with(density) { 34.dp.toPx() }
+                val viewportHeightPx = constraints.maxHeight.toFloat()
+                val barTopPx = remember(selectionRects, measuredBarHeightPx, viewportHeightPx, topSafeInsetPx, bottomSafeInsetPx) {
+                    computeSelectionActionBarTopPx(
+                        selectionRects = selectionRects,
+                        barHeightPx = measuredBarHeightPx,
+                        viewportHeightPx = viewportHeightPx,
+                        topSafeInsetPx = topSafeInsetPx,
+                        bottomSafeInsetPx = bottomSafeInsetPx,
+                        gapPx = gapPx,
+                        handleClearancePx = handleClearancePx,
+                    )
+                }
+                if (selectionRects.isNotEmpty()) {
+                    val highlightFill = if (isDark) Color(0x4D64B5F6) else Color(0x4D1B88EE)
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        for (rect in selectionRects) {
+                            drawRoundRect(
+                                color = highlightFill,
+                                topLeft = Offset(rect.leftPx, rect.topPx),
+                                size = Size(
+                                    (rect.rightPx - rect.leftPx).coerceAtLeast(4f),
+                                    (rect.bottomPx - rect.topPx).coerceAtLeast(4f),
+                                ),
+                                cornerRadius = CornerRadius(6f, 6f),
+                            )
+                        }
+                    }
+                    if (onDragSelectionHandle != null) {
+                        SelectionDragHandlesOverlay(
+                            selectionRects = selectionRects,
+                            isDark = isDark,
+                            onDragSelectionHandle = onDragSelectionHandle,
+                        )
+                    }
+                }
+                val canAdjustRange = chapterTextForSelection.isNotEmpty() && onUpdateLongPressedParagraph != null
+                WeReadSelectionActionBar(
                 isDark = isDark,
-                onPickColor = { colorWire -> onPickColor(longPressedParagraph, colorWire) },
+                selectedStyleWire = activeStyleWire,
+                onPickStyle = { styleWire -> activeStyleWire = styleWire },
+                onPickColor = { colorWire ->
+                    if (onPickColorWithStyle != null) {
+                        onPickColorWithStyle(longPressedParagraph, colorWire, activeStyleWire)
+                    } else {
+                        onPickColor(longPressedParagraph, colorWire)
+                    }
+                },
                 onWriteNote = { onOpenWriteNote(longPressedParagraph) },
                 onLookup = { onLookup(longPressedParagraph) },
                 onOpenFootnote = onOpenFootnote?.let { cb -> { cb(longPressedParagraph) } },
@@ -115,11 +187,25 @@ internal fun EpubSelectionAndNoteOverlays(
                 } else {
                     null
                 },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 72.dp),
-            )
+                onExtendNextPage = if (canAdjustRange && onStepNextPageForSelection != null && (currentSpreadSnapshot?.pages?.lastOrNull()?.endCharOffset ?: Int.MAX_VALUE) < chapterTextForSelection.length) {
+                    {
+                        val nextTarget = extendSelectionToNextPage(longPressedParagraph, chapterTextForSelection, currentSpreadSnapshot)
+                        onUpdateLongPressedParagraph?.invoke(nextTarget)
+                        onStepNextPageForSelection()
+                    }
+                } else {
+                    null
+                },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .offset { IntOffset(0, barTopPx.roundToInt()) }
+                        .onSizeChanged { size ->
+                            if (size.height > 0) {
+                                measuredBarHeightPx = size.height.toFloat()
+                            }
+                        },
+                )
+            }
         }
     }
 
@@ -130,8 +216,17 @@ internal fun EpubSelectionAndNoteOverlays(
             quoteText = target.quoteText,
             initialNoteText = "",
             initialColorWire = creatingNoteTarget.second.ifBlank { AnnotationColor.YELLOW.wireValue },
+            initialStyleWire = activeStyleWire,
             onDismiss = onDismissCreatingNote,
             onConfirm = { noteText, colorWire -> onConfirmCreatingNote(target, noteText, colorWire) },
+            onConfirmFull = if (onConfirmCreatingNoteFull != null) {
+                { noteText, colorWire, styleWire, tags ->
+                    activeStyleWire = styleWire
+                    onConfirmCreatingNoteFull(target, noteText, colorWire, styleWire, tags)
+                }
+            } else {
+                null
+            },
         )
     }
 }
@@ -149,6 +244,8 @@ internal fun EpubReaderAuxOverlays(
     markdownPreview: String?,
     onDismissEditHighlight: () -> Unit,
     onSaveEditHighlight: (HighlightNoteRecord, String, String) -> Unit,
+    onSaveEditHighlightFull: ((HighlightNoteRecord, String, String, String, List<String>) -> Unit)? = null,
+    onDeleteEditHighlight: ((HighlightNoteRecord) -> Unit)? = null,
     onDismissLookup: () -> Unit,
     onSaveLookupToNote: (LongPressedParagraphTarget, LookupResult) -> Unit,
     onCopyLookup: (LookupResult) -> Unit,
@@ -162,9 +259,23 @@ internal fun EpubReaderAuxOverlays(
             quoteText = editingHighlightTarget.quoteText,
             initialNoteText = editingHighlightTarget.noteText,
             initialColorWire = editingHighlightTarget.color,
+            initialStyleWire = editingHighlightTarget.style,
+            initialTags = editingHighlightTarget.tags,
             onDismiss = onDismissEditHighlight,
             onConfirm = { noteText, colorWire ->
                 onSaveEditHighlight(editingHighlightTarget, noteText, colorWire)
+            },
+            onConfirmFull = if (onSaveEditHighlightFull != null) {
+                { noteText, colorWire, styleWire, tags ->
+                    onSaveEditHighlightFull(editingHighlightTarget, noteText, colorWire, styleWire, tags)
+                }
+            } else {
+                null
+            },
+            onDelete = if (onDeleteEditHighlight != null) {
+                { onDeleteEditHighlight(editingHighlightTarget) }
+            } else {
+                null
             },
         )
     }

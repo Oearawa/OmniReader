@@ -562,6 +562,7 @@ struct Index {
                     appIsDark: this.appIsDark,
                     bottomSafeAreaVp: this.bottomSafeAreaVp,
                     showExploreTab: false,
+                    showStatsTab: this.featureModules().statsAndCustomStylingEnabled,
                     onSelectTab: (index: number) => { this.bookshelfCtrl?.handleSelectBottomTab(index); },
                   })
                 }
@@ -578,6 +579,7 @@ struct Index {
                     topSafeAreaVp: this.topSafeAreaVp,
                     bottomSafeAreaVp: this.bottomSafeAreaVp,
                     showExploreTab: false,
+                    showStatsTab: this.featureModules().statsAndCustomStylingEnabled,
                     onSelectTab: (index: number) => { this.bookshelfCtrl?.handleSelectBottomTab(index); },
                   })
                 }
@@ -669,6 +671,11 @@ struct Index {
         onResetFilterState: (reset: BookshelfFilterState) => { this.bookshelfFilterState = reset; },
         onAssignBooksDone: () => { this.selectionMode = false; this.selectedBookIds = []; },
         onClearExportMarkdown: () => { this.exportAllNotesMarkdown = ''; },
+        onOpenNotesManager: (_bookId: string) => {
+          this.activeOverlay = 'NONE';
+          this.selectedTabIndex = 2;
+          this.settingsSubPage = 'NOTES_MANAGER';
+        },
       })
       BookMorphOverlay({
         morphState: this.bookMorphState,

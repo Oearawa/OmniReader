@@ -10,6 +10,7 @@ enum class AdaptiveNavigationType {
 
 enum class TopLevelDestination(val label: String) {
     BOOKSHELF("书架"),
+    STATS("统计"),
     EXPLORE("探索"),
     SETTINGS("设置"),
 }

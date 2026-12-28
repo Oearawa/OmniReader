@@ -189,13 +189,18 @@ class SyncCoordinator(
         }
     }
 
+    private fun appendClientError(base: String, activeClient: WebDavClient): String {
+        val detail = activeClient.lastErrorMessage()
+        return if (detail.isNullOrBlank()) base else "$base [$detail]"
+    }
+
     private suspend fun pushRecord(activeClient: WebDavClient, remotePath: String, record: SyncRecord) {
         if (!activeClient.ensureDirectories(WebDavLayout.DIRECTORY_SEGMENTS)) {
-            error("无法创建远端 WebDAV 目录：${WebDavLayout.PROGRESS_PATH_PREFIX}")
+            error(appendClientError("无法创建远端 WebDAV 目录：${WebDavLayout.PROGRESS_PATH_PREFIX}", activeClient))
         }
         val payload = SyncPayloadJson.encodeToString(record).toByteArray(Charsets.UTF_8)
         if (!activeClient.put(remotePath, payload)) {
-            error("PUT 上传失败：$remotePath")
+            error(appendClientError("PUT 上传失败：$remotePath", activeClient))
         }
     }
 
@@ -240,7 +245,7 @@ class SyncCoordinator(
             }
             if (shouldPush) {
                 if (!activeClient.ensureDirectories(WebDavLayout.ANNOTATIONS_DIRECTORY_SEGMENTS)) {
-                    error("无法创建标注同步目录")
+                    error(appendClientError("无法创建标注同步目录", activeClient))
                 }
                 val outPayload = BookAnnotationsSyncPayload(
                     bookId = bookId,
@@ -251,7 +256,7 @@ class SyncCoordinator(
                 )
                 val bytes = SyncPayloadJson.encodeToString(outPayload).toByteArray(Charsets.UTF_8)
                 if (!activeClient.put(remotePath, bytes)) {
-                    error("标注上传失败：$remotePath")
+                    error(appendClientError("标注上传失败：$remotePath", activeClient))
                 }
             }
             AnnotationsSyncResult(
@@ -284,11 +289,11 @@ class SyncCoordinator(
             }
             if (remoteSettings == null) {
                 if (!activeClient.ensureDirectories(WebDavLayout.SETTINGS_DIRECTORY_SEGMENTS)) {
-                    error("无法创建偏好设置同步目录")
+                    error(appendClientError("无法创建偏好设置同步目录", activeClient))
                 }
                 val bytes = SyncPayloadJson.encodeToString(localClamped).toByteArray(Charsets.UTF_8)
                 if (!activeClient.put(WebDavLayout.SETTINGS_RELATIVE_PATH, bytes)) {
-                    error("偏好设置上传失败")
+                    error(appendClientError("偏好设置上传失败", activeClient))
                 }
                 return@runCatching SettingsSyncResult(
                     mergedSettings = localClamped,
@@ -301,11 +306,11 @@ class SyncCoordinator(
             val pushedToRemote = localClamped.updatedAt > remoteSettings.updatedAt
             if (pushedToRemote) {
                 if (!activeClient.ensureDirectories(WebDavLayout.SETTINGS_DIRECTORY_SEGMENTS)) {
-                    error("无法创建偏好设置同步目录")
+                    error(appendClientError("无法创建偏好设置同步目录", activeClient))
                 }
                 val bytes = SyncPayloadJson.encodeToString(localClamped).toByteArray(Charsets.UTF_8)
                 if (!activeClient.put(WebDavLayout.SETTINGS_RELATIVE_PATH, bytes)) {
-                    error("偏好设置上传失败")
+                    error(appendClientError("偏好设置上传失败", activeClient))
                 }
             }
             SettingsSyncResult(
@@ -350,7 +355,7 @@ class SyncCoordinator(
             }
             if (shouldPush) {
                 if (!activeClient.ensureDirectories(WebDavLayout.STATS_DIRECTORY_SEGMENTS)) {
-                    error("无法创建阅读时长同步目录")
+                    error(appendClientError("无法创建阅读时长同步目录", activeClient))
                 }
                 val payload = ReadingStatsSyncPayload(
                     schemaVersion = 1,
@@ -359,7 +364,7 @@ class SyncCoordinator(
                 )
                 val bytes = SyncPayloadJson.encodeToString(payload).toByteArray(Charsets.UTF_8)
                 if (!activeClient.put(WebDavLayout.STATS_RELATIVE_PATH, bytes)) {
-                    error("阅读时长上传失败")
+                    error(appendClientError("阅读时长上传失败", activeClient))
                 }
             }
             StatsSyncResult(

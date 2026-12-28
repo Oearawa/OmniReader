@@ -1007,6 +1007,19 @@ class PageTurnVisualAndGestureTest {
         val pastCenterCurl = computeBezierPageCurlGeometry(w = 1080f, h = 2200f, rawAx = -320f, rawAy = 1750f, fx = 1080f, fy = 2200f, enforceLeftSpine = false)
         assertTrue(pastCenterCurl.valid)
         assertTrue("Crease must advance monotonically past screen center on release", pastCenterCurl.ex < bottomCurl.ex)
+
+        // 4) Tap/trajectory PREV & NEXT curls converge smoothly to exact flat endpoints (never rotate into a horizontal bar)
+        val tapBotPrev = SimulationCurlGestureState()
+        tapBotPrev.beginGesture(startY = 1800f, viewHeight = 2200f)
+        tapBotPrev.resolvePageCurlTouchAndCorner(1080f, 2200f, progress = 0.0f, turningNext = false, out5 = out5)
+        assertTrue("PREV trajectory p=0 must start cleanly off-screen (ax=${out5[0]})", out5[0] <= -1080f * 1.10f)
+        assertEquals("PREV trajectory p=0 must have ay == fy", out5[3], out5[1], 0.5f)
+        tapBotPrev.resolvePageCurlTouchAndCorner(1080f, 2200f, progress = 0.96f, turningNext = false, out5 = out5)
+        val lateSlope = kotlin.math.abs((out5[3] - out5[1]) / (out5[2] - out5[0]))
+        assertTrue("PREV trajectory near p=1 must keep diagonal corner angle instead of rotating horizontal (slope=$lateSlope)", lateSlope < 1.0f)
+        tapBotPrev.resolvePageCurlTouchAndCorner(1080f, 2200f, progress = 1.0f, turningNext = false, out5 = out5)
+        assertEquals("PREV trajectory p=1 must settle flat at ax == w", 1080f, out5[0], 0.5f)
+        assertEquals("PREV trajectory p=1 must settle flat at ay == fy", out5[3], out5[1], 0.5f)
     }
 
     @Test

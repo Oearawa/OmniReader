@@ -9,26 +9,43 @@ import {
   listBooksForDate,
 } from 'core_model';
 import {
+  APP_THEME_STORAGE_KEY,
+  OmniSurfacePalette,
+  omniToWeReadPalette,
+  resolveOmniSurfacePalette,
+} from '../common/OmniDesignTokens';
+import { OmniGroupedCard } from '../common/OmniPrimitives';
+import {
   APP_IS_DARK_STORAGE_KEY,
   WEREAD_TOKENS,
   WeReadPalette,
   WeReadTonalPillButton,
-  getWeReadPalette,
-  weReadSubtleBorder,
 } from '../common/WeReadTheme';
 import { formatReadingDuration } from './ReadingStatsFormatters';
 
-const HEATMAP_BLUE_SCALE_LIGHT: string[] = ['#EBEDF0', '#C6E2FF', '#79BBFF', '#339AF0', '#1B88EE'];
-const HEATMAP_BLUE_SCALE_DARK: string[] = ['#2A2D34', '#1B3A5C', '#235A94', '#2C7CD0', '#3B9EFF'];
 const WEEKDAY_HEADERS: string[] = ['一', '二', '三', '四', '五', '六', '日'];
 
-function heatmapScale(isDark: boolean): string[] {
-  return isDark ? HEATMAP_BLUE_SCALE_DARK : HEATMAP_BLUE_SCALE_LIGHT;
+function accentAlphaHex(accentHex: string, alphaHex: string): string {
+  const raw: string = accentHex.startsWith('#') && accentHex.length === 7
+    ? accentHex.substring(1)
+    : '2F80ED';
+  return `#${alphaHex}${raw}`;
 }
 
-function heatmapColorForLevel(level: number, isDark: boolean): string {
-  const scale = heatmapScale(isDark);
-  const idx = Math.max(0, Math.min(scale.length - 1, Math.floor(level)));
+function heatmapScale(surfacePal: OmniSurfacePalette): string[] {
+  const emptyCell: string = surfacePal.isDark ? surfacePal.paperElevated : surfacePal.paperCanvas;
+  return [
+    emptyCell,
+    accentAlphaHex(surfacePal.accent, surfacePal.isDark ? '47' : '38'),
+    accentAlphaHex(surfacePal.accent, surfacePal.isDark ? '80' : '70'),
+    accentAlphaHex(surfacePal.accent, surfacePal.isDark ? 'BD' : 'B8'),
+    surfacePal.accent,
+  ];
+}
+
+function heatmapColorForLevel(level: number, surfacePal: OmniSurfacePalette): string {
+  const scale: string[] = heatmapScale(surfacePal);
+  const idx: number = Math.max(0, Math.min(scale.length - 1, Math.floor(level)));
   return scale[idx];
 }
 
@@ -50,11 +67,16 @@ interface MonthGridCell {
 @Component
 export struct ReadingHeatmapCard {
   @StorageProp(APP_IS_DARK_STORAGE_KEY) appIsDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   @Prop @Watch('recompute') sessions: ReadingSessionRecord[] = [];
   onOpenBook: (bookId: string) => void = () => {};
 
+  private surfacePal(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.appIsDark, this.appThemeId);
+  }
+
   private pal(): WeReadPalette {
-    return getWeReadPalette(this.appIsDark);
+    return omniToWeReadPalette(this.surfacePal());
   }
 
   @State private monthlyMode: boolean = false;
@@ -158,7 +180,8 @@ export struct ReadingHeatmapCard {
   }
 
   build() {
-    Column({ space: 10 }) {
+    OmniGroupedCard({ isDark: this.appIsDark }) {
+      Column({ space: 10 }) {
       Row() {
         Text('阅读日历热力图')
           .fontSize(14)
@@ -197,9 +220,9 @@ export struct ReadingHeatmapCard {
             })
         }
         .padding(2)
-        .backgroundColor(this.pal().surface)
+        .backgroundColor(this.pal().controlBg)
         .borderRadius(WEREAD_TOKENS.radiusPill)
-        .border({ width: WEREAD_TOKENS.hairlineBorderWidth, color: weReadSubtleBorder(this.pal()) })
+        .border({ width: WEREAD_TOKENS.hairlineBorderWidth, color: this.surfacePal().inkHairline })
       }
       .width('100%')
 
@@ -210,13 +233,13 @@ export struct ReadingHeatmapCard {
         Blank()
         Row({ space: 3 }) {
           Text('少').fontSize(10).fontColor(this.pal().secondaryText)
-          ForEach(heatmapScale(this.appIsDark), (hex: string) => {
+          ForEach(heatmapScale(this.surfacePal()), (hex: string, idx: number) => {
             Row()
               .width(9)
               .height(9)
               .borderRadius(2)
               .backgroundColor(hex)
-          }, (hex: string) => `${hex}_${this.appIsDark}`)
+          }, (hex: string, idx: number) => `${idx}_${hex}_${this.appIsDark}_${this.appThemeId}`)
           Text('多').fontSize(10).fontColor(this.pal().secondaryText)
         }
       }
@@ -232,7 +255,7 @@ export struct ReadingHeatmapCard {
                     .width(16)
                     .height(16)
                     .borderRadius(4)
-                    .backgroundColor(heatmapColorForLevel(cell.level, this.appIsDark))
+                    .backgroundColor(heatmapColorForLevel(cell.level, this.surfacePal()))
                     .border({
                       width: cell.dateKey === this.selectedDateKey ? 1.5 : 0,
                       color: cell.dateKey === this.selectedDateKey ? this.pal().primaryText : Color.Transparent,
@@ -240,9 +263,9 @@ export struct ReadingHeatmapCard {
                     .onClick(() => {
                       this.selectDate(cell.dateKey);
                     })
-                }, (cell: ReadingHeatmapCell) => `${cell.dateKey}_${cell.level}_${cell.dateKey === this.selectedDateKey}_${this.appIsDark}`)
+                }, (cell: ReadingHeatmapCell) => `${cell.dateKey}_${cell.level}_${cell.dateKey === this.selectedDateKey}_${this.appIsDark}_${this.appThemeId}`)
               }
-            }, (_col: ReadingHeatmapCell[], colIdx: number) => `wk_${colIdx}_${this.selectedDateKey}_${this.appIsDark}`)
+            }, (_col: ReadingHeatmapCell[], colIdx: number) => `wk_${colIdx}_${this.selectedDateKey}_${this.appIsDark}_${this.appThemeId}`)
           }
         }
         .scrollable(ScrollDirection.Horizontal)
@@ -323,7 +346,7 @@ export struct ReadingHeatmapCard {
                   .height(28)
                   .justifyContent(FlexAlign.Center)
                   .borderRadius(6)
-                  .backgroundColor(heatmapColorForLevel(item.cell.level, this.appIsDark))
+                  .backgroundColor(heatmapColorForLevel(item.cell.level, this.surfacePal()))
                   .border({
                     width: item.cell.dateKey === this.selectedDateKey ? 1.5 : 0,
                     color: item.cell.dateKey === this.selectedDateKey ? this.pal().primaryText : Color.Transparent,
@@ -334,15 +357,15 @@ export struct ReadingHeatmapCard {
                     }
                   })
                 }
-              }, (item: MonthGridCell) => `${item.key}_${item.cell !== null && item.cell.dateKey === this.selectedDateKey}_${this.appIsDark}`)
+              }, (item: MonthGridCell) => `${item.key}_${item.cell !== null && item.cell.dateKey === this.selectedDateKey}_${this.appIsDark}_${this.appThemeId}`)
             }
             .width('100%')
-          }, (_row: MonthGridCell[], rIdx: number) => `mr_${this.viewYear}_${this.viewMonth}_${rIdx}_${this.selectedDateKey}_${this.appIsDark}`)
+          }, (_row: MonthGridCell[], rIdx: number) => `mr_${this.viewYear}_${this.viewMonth}_${rIdx}_${this.selectedDateKey}_${this.appIsDark}_${this.appThemeId}`)
         }
         .width('100%')
       }
 
-      Divider().strokeWidth(WEREAD_TOKENS.hairlineBorderWidth).color(weReadSubtleBorder(this.pal()))
+      Divider().strokeWidth(WEREAD_TOKENS.hairlineBorderWidth).color(this.surfacePal().inkHairline)
 
       Row() {
         Text(this.selectedDateKey)
@@ -381,20 +404,17 @@ export struct ReadingHeatmapCard {
             .width('100%')
             .alignItems(VerticalAlign.Center)
             .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-            .backgroundColor(this.pal().surface)
+            .backgroundColor(this.pal().controlBg)
             .borderRadius(WEREAD_TOKENS.radiusCover)
             .onClick(() => {
               this.onOpenBook(item.bookId);
             })
-          }, (item: DayBookReadingItem) => `${this.selectedDateKey}_${item.bookId}_${item.durationSec}`)
+          }, (item: DayBookReadingItem) => `${this.selectedDateKey}_${item.bookId}_${item.durationSec}_${this.appIsDark}_${this.appThemeId}`)
         }
         .width('100%')
       }
+      }
+      .width('100%')
     }
-    .width('100%')
-    .padding(14)
-    .backgroundColor(this.pal().controlBg)
-    .borderRadius(WEREAD_TOKENS.radiusCard)
-    .border({ width: WEREAD_TOKENS.hairlineBorderWidth, color: weReadSubtleBorder(this.pal()) })
   }
 }

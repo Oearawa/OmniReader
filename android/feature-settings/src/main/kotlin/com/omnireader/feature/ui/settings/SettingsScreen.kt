@@ -76,7 +76,9 @@ enum class SettingsSubPage {
     READING_INTERACTION,
     APPEARANCE_LAYOUT,
     FEATURE_MODULES,
+    TRANSFER_LIBRARY,
     WEBDAV_SYNC,
+    NOTES_MANAGER,
     STATS_STORAGE_ABOUT,
     SUPPORT_AUTHOR,
 }
@@ -214,7 +216,6 @@ fun SettingsOverviewDetailPane(
     onOpenAllNotes: () -> Unit,
     onOpenWebDavSync: () -> Unit,
     onOpenReplaceRules: () -> Unit,
-    onOpenOpdsCatalog: () -> Unit,
     onOpenLanTransfer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -486,15 +487,6 @@ fun SettingsScreen(
             }
 
             item {
-                SettingsOverviewSection(
-                    overview = overview,
-                    statsEnabled = fm.statsAndCustomStylingEnabled,
-                    onOpenReadingStats = onOpenReadingStats,
-                    onExportAllNotes = onOpenAllNotes,
-                )
-            }
-
-            item {
                 SettingsGroupHeader("阅读与偏好")
                 SettingsCard {
                     SettingsNavRow(
@@ -524,15 +516,29 @@ fun SettingsScreen(
                 SettingsGroupHeader("内容与数据")
                 SettingsCard {
                     SettingsNavRow(
+                        icon = WeReadIconName.WIFI_TRANSFER,
+                        title = "传书与书库",
+                        valueText = if (fm.transferAndOpdsEnabled) "Wi-Fi 传书" else "本地导入",
+                        onClick = { onSelectCategory(SettingsSplitCategory.TRANSFER_LIBRARY) },
+                    )
+                    SettingsRowDivider()
+                    SettingsNavRow(
                         icon = WeReadIconName.SYNC,
-                        title = if (fm.syncAndBackupEnabled) "同步与备份" else "笔记与传书",
-                        valueText = "",
+                        title = "同步与备份",
+                        valueText = if (!fm.syncAndBackupEnabled) "已关闭" else if (webDavConfigured) "已配置" else "",
                         onClick = { onSelectCategory(SettingsSplitCategory.SYNC_BACKUP_NOTES) },
                     )
                     SettingsRowDivider()
                     SettingsNavRow(
+                        icon = WeReadIconName.HIGHLIGHT_NOTE,
+                        title = "笔记",
+                        valueText = if (overview.notesCount > 0) "${overview.notesCount} 条" else "",
+                        onClick = { onSelectCategory(SettingsSplitCategory.NOTES_MANAGER) },
+                    )
+                    SettingsRowDivider()
+                    SettingsNavRow(
                         icon = WeReadIconName.INFO,
-                        title = "统计与关于",
+                        title = "存储与关于",
                         valueText = "",
                         onClick = { onSelectCategory(SettingsSplitCategory.STATS_STORAGE_ABOUT) },
                     )
@@ -582,7 +588,7 @@ internal fun FeatureModulesSettingsCard(
         SettingsRowDivider()
         SettingsSwitchRow(
             icon = WeReadIconName.WIFI_TRANSFER,
-            title = "传书与 OPDS 书库",
+            title = "Wi-Fi 局域网传书",
             checked = fm.transferAndOpdsEnabled,
             onCheckedChange = { enabled ->
                 onUpdateSettings(

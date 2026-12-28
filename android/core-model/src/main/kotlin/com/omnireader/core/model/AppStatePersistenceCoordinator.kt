@@ -216,8 +216,10 @@ class AppStatePersistenceCoordinator(
         noteText: String,
         color: String,
         updatedAt: Long = System.currentTimeMillis(),
+        style: String? = null,
+        tags: List<String>? = null,
     ) {
-        store.highlightNotes.updateNoteAndColor(id, noteText, color, updatedAt)
+        store.highlightNotes.updateNoteAndColor(id, noteText, color, updatedAt, style, tags)
     }
 
     suspend fun deleteHighlight(id: String, updatedAt: Long = System.currentTimeMillis()) {

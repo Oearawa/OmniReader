@@ -190,7 +190,7 @@ export struct SettingsTabView {
   @Prop readerSettings: ReaderSettings = createDefaultReaderSettings();
   @Prop webDavConfigured: boolean = false;
   @Prop cacheSizeLabel: string = '0 B';
-  @Prop appVersionLabel: string = 'v1.0.0';
+  @Prop appVersionLabel: string = 'v1.2.0';
 
   onSelectCategory: (cat: SettingsSplitCategory) => void = () => {};
   onOpenReadingStats: () => void = () => {};
@@ -308,59 +308,6 @@ export struct SettingsTabView {
               .width('100%')
               .padding({ top: OMNI_SPACING.space050, bottom: OMNI_SPACING.space025 })
 
-            Column({ space: OMNI_SPACING.stackTight }) {
-              if (this.featureModules().statsAndCustomStylingEnabled) {
-                OmniPressable({
-                  onTap: () => this.onOpenReadingStats(),
-                }) {
-                  OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
-                    Row() {
-                      Column({ space: OMNI_SPACING.space050 }) {
-                        Text('累计阅读时长')
-                          .fontSize(12)
-                          .fontColor(this.surfacePal().inkSecondary)
-                        Text(formatReadingDuration(this.overview.totalDurationSec))
-                          .fontSize(24)
-                          .fontWeight(FontWeight.Bold)
-                          .fontColor(this.surfacePal().inkPrimary)
-                        Text(`本月已读 ${formatReadingDuration(this.overview.monthDurationSec)}`)
-                          .fontSize(12)
-                          .fontColor(this.surfacePal().inkSecondary)
-                      }
-                      .alignItems(HorizontalAlign.Start)
-                      Blank()
-                      Row({ space: OMNI_SPACING.space025 }) {
-                        Text('统计详情')
-                          .fontSize(13)
-                          .fontColor(this.surfacePal().accent)
-                        WeReadLineIcon({
-                          iconName: 'chevronRight',
-                          iconSize: 16,
-                          iconColor: this.surfacePal().accent,
-                          strokeWidthPx: 1.7,
-                        })
-                      }
-                      .alignItems(VerticalAlign.Center)
-                    }
-                    .width('100%')
-                    .padding(OMNI_SPACING.insetDefault)
-                  }
-                }
-
-                Row({ space: OMNI_SPACING.stackTight }) {
-                  this.MiniStatCard('在读', `${this.overview.readingBooksCount} 本`, () => this.onOpenReadingStats())
-                  this.MiniStatCard('读完', `${this.overview.finishedBooksCount} 本`, () => this.onOpenReadingStats())
-                }
-                .width('100%')
-              }
-
-              Row({ space: OMNI_SPACING.stackTight }) {
-                this.MiniStatCard('笔记', `${this.overview.notesCount} 条`, () => this.onOpenAllNotes())
-              }
-              .width('100%')
-            }
-            .width('100%')
-
             Column() {
               this.GroupHeader('阅读与偏好')
               OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
@@ -395,15 +342,29 @@ export struct SettingsTabView {
               OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
                 Column() {
                   this.CategoryRow(
+                    'wifiTransfer',
+                    '传书与书库',
+                    this.featureModules().transferAndOpdsEnabled ? 'Wi-Fi 传书' : '本地导入',
+                    () => this.onSelectCategory('TRANSFER_LIBRARY'),
+                  )
+                  this.RowDivider()
+                  this.CategoryRow(
                     'sync',
-                    this.featureModules().syncAndBackupEnabled ? '同步与备份' : '笔记与传书',
-                    '',
+                    '同步与备份',
+                    !this.featureModules().syncAndBackupEnabled ? '已关闭' : (this.webDavConfigured ? '已配置' : ''),
                     () => this.onSelectCategory('SYNC_BACKUP_NOTES'),
                   )
                   this.RowDivider()
                   this.CategoryRow(
+                    'highlightNote',
+                    '笔记',
+                    this.overview.notesCount > 0 ? `${this.overview.notesCount} 条` : '',
+                    () => this.onSelectCategory('NOTES_MANAGER'),
+                  )
+                  this.RowDivider()
+                  this.CategoryRow(
                     'info',
-                    '统计与关于',
+                    '存储与关于',
                     '',
                     () => this.onSelectCategory('STATS_STORAGE_ABOUT'),
                   )

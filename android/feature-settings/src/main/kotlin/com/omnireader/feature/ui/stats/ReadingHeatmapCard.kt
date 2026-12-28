@@ -43,35 +43,30 @@ import com.omnireader.core.model.buildReadingHeatmap
 import com.omnireader.core.model.epochMsToLocalDateKey
 import com.omnireader.core.model.listBooksForDate
 import com.omnireader.feature.ui.theme.LocalWeReadPalette
+import com.omnireader.feature.ui.theme.OmniGroupedCard
+import com.omnireader.feature.ui.theme.OmniSurfacePalette
 import com.omnireader.feature.ui.theme.WeReadDesignTokens
 import com.omnireader.feature.ui.theme.WeReadIconName
 import com.omnireader.feature.ui.theme.WeReadTonalPillButton
-import com.omnireader.feature.ui.theme.weReadSubtleBorder
+import com.omnireader.feature.ui.theme.omniSurfacePalette
 import java.util.Calendar
-
-private val HEATMAP_BLUE_SCALE_LIGHT = listOf(
-    Color(0xFFEBEDF0),
-    Color(0xFFC6E2FF),
-    Color(0xFF79BBFF),
-    Color(0xFF339AF0),
-    Color(0xFF1B88EE),
-)
-
-private val HEATMAP_BLUE_SCALE_DARK = listOf(
-    Color(0xFF2A2D34),
-    Color(0xFF1B3A5C),
-    Color(0xFF235A94),
-    Color(0xFF2C7CD0),
-    Color(0xFF3B9EFF),
-)
 
 private val WEEKDAY_HEADERS = listOf("一", "二", "三", "四", "五", "六", "日")
 
-private fun heatmapScale(isDark: Boolean): List<Color> =
-    if (isDark) HEATMAP_BLUE_SCALE_DARK else HEATMAP_BLUE_SCALE_LIGHT
+private fun heatmapScale(surfacePal: OmniSurfacePalette): List<Color> {
+    val emptyCell = if (surfacePal.isDark) surfacePal.paperElevated else surfacePal.paperCanvas
+    val accent = surfacePal.accent
+    return listOf(
+        emptyCell,
+        accent.copy(alpha = if (surfacePal.isDark) 0.28f else 0.22f),
+        accent.copy(alpha = if (surfacePal.isDark) 0.50f else 0.44f),
+        accent.copy(alpha = if (surfacePal.isDark) 0.74f else 0.72f),
+        accent,
+    )
+}
 
-private fun heatmapCellColor(level: Int, isDark: Boolean): Color {
-    val scale = heatmapScale(isDark)
+private fun heatmapCellColor(level: Int, surfacePal: OmniSurfacePalette): Color {
+    val scale = heatmapScale(surfacePal)
     return scale[level.coerceIn(0, scale.lastIndex)]
 }
 
@@ -97,6 +92,7 @@ fun ReadingHeatmapCard(
     modifier: Modifier = Modifier,
 ) {
     val pal = LocalWeReadPalette.current
+    val surfacePal = omniSurfacePalette(pal.isDark)
     var monthlyMode by remember { mutableStateOf(false) }
 
     val initialYear = remember(todayDateKey) {
@@ -130,15 +126,11 @@ fun ReadingHeatmapCard(
         listBooksForDate(sessions, selectedDateKey)
     }
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .border(0.5.dp, pal.hairline, RoundedCornerShape(14.dp)),
-        shape = RoundedCornerShape(14.dp),
-        color = pal.controlBg,
+    OmniGroupedCard(
+        surfacePalette = surfacePal,
+        modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Header + View Toggle
@@ -149,17 +141,17 @@ fun ReadingHeatmapCard(
             ) {
                 Text(
                     text = "阅读日历热力图",
-                    color = pal.primaryText,
+                    color = surfacePal.inkPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(WeReadDesignTokens.RADIUS_PILL))
-                        .background(pal.surface)
+                        .background(if (surfacePal.isDark) surfacePal.paperElevated else surfacePal.paperCanvas)
                         .border(
                             WeReadDesignTokens.HAIRLINE_BORDER_WIDTH,
-                            weReadSubtleBorder(pal),
+                            surfacePal.inkHairline,
                             RoundedCornerShape(WeReadDesignTokens.RADIUS_PILL),
                         )
                         .padding(2.dp),
@@ -168,11 +160,13 @@ fun ReadingHeatmapCard(
                     HeatmapModeChip(
                         label = "近 12 周",
                         selected = !monthlyMode,
+                        surfacePal = surfacePal,
                         onClick = { monthlyMode = false },
                     )
                     HeatmapModeChip(
                         label = "按月",
                         selected = monthlyMode,
+                        surfacePal = surfacePal,
                         onClick = { monthlyMode = true },
                     )
                 }
@@ -186,15 +180,15 @@ fun ReadingHeatmapCard(
             ) {
                 Text(
                     text = "活跃 ${activeSummary.totalActiveDays} 天 · 最长连续 ${activeSummary.longestStreakDays} 天",
-                    color = pal.secondaryText,
+                    color = surfacePal.inkSecondary,
                     fontSize = 11.sp,
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("少", color = pal.secondaryText, fontSize = 10.sp)
-                    heatmapScale(pal.isDark).forEach { c ->
+                    Text("少", color = surfacePal.inkSecondary, fontSize = 10.sp)
+                    heatmapScale(surfacePal).forEach { c ->
                         Box(
                             modifier = Modifier
                                 .size(9.dp)
@@ -202,7 +196,7 @@ fun ReadingHeatmapCard(
                                 .background(c),
                         )
                     }
-                    Text("多", color = pal.secondaryText, fontSize = 10.sp)
+                    Text("多", color = surfacePal.inkSecondary, fontSize = 10.sp)
                 }
             }
 
@@ -225,10 +219,10 @@ fun ReadingHeatmapCard(
                                     modifier = Modifier
                                         .size(16.dp)
                                         .clip(RoundedCornerShape(4.dp))
-                                        .background(heatmapCellColor(cell.level, pal.isDark))
+                                        .background(heatmapCellColor(cell.level, surfacePal))
                                         .border(
                                             width = if (isSel) 1.6.dp else 0.dp,
-                                            color = if (isSel) pal.primaryText else Color.Transparent,
+                                            color = if (isSel) surfacePal.inkPrimary else Color.Transparent,
                                             shape = RoundedCornerShape(4.dp),
                                         )
                                         .clickable(role = Role.Button) { selectedDateKey = cell.dateKey }
@@ -321,10 +315,10 @@ fun ReadingHeatmapCard(
                                             .weight(1f)
                                             .height(28.dp)
                                             .clip(RoundedCornerShape(6.dp))
-                                            .background(heatmapCellColor(cell.level, pal.isDark))
+                                            .background(heatmapCellColor(cell.level, surfacePal))
                                             .border(
                                                 width = if (isSel) 1.5.dp else 0.dp,
-                                                color = if (isSel) pal.primaryText else Color.Transparent,
+                                                color = if (isSel) surfacePal.inkPrimary else Color.Transparent,
                                                 shape = RoundedCornerShape(6.dp),
                                             )
                                             .clickable(role = Role.Button) { selectedDateKey = cell.dateKey },
@@ -332,7 +326,7 @@ fun ReadingHeatmapCard(
                                     ) {
                                         Text(
                                             text = dayNum,
-                                            color = if (cell.level >= 3) Color.White else pal.primaryText,
+                                            color = if (cell.level >= 3) Color.White else surfacePal.inkPrimary,
                                             fontSize = 11.sp,
                                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
                                         )
@@ -345,7 +339,7 @@ fun ReadingHeatmapCard(
             }
 
             // Selected day detail + book breakdown
-            HorizontalDivider(thickness = 0.5.dp, color = pal.hairline)
+            HorizontalDivider(thickness = 0.5.dp, color = surfacePal.inkHairline)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -353,13 +347,13 @@ fun ReadingHeatmapCard(
             ) {
                 Text(
                     text = selectedDateKey,
-                    color = pal.primaryText,
+                    color = surfacePal.inkPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
                     text = formatReadingDuration(selectedCell?.durationSec ?: 0),
-                    color = if ((selectedCell?.durationSec ?: 0) > 0) pal.accent else pal.secondaryText,
+                    color = if ((selectedCell?.durationSec ?: 0) > 0) surfacePal.accent else surfacePal.inkSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 )
@@ -367,17 +361,18 @@ fun ReadingHeatmapCard(
             if (selectedDayBooks.isEmpty()) {
                 Text(
                     text = "当日暂无阅读记录",
-                    color = pal.secondaryText,
+                    color = surfacePal.inkSecondary,
                     fontSize = 11.sp,
                 )
             } else {
+                val rowBg = if (surfacePal.isDark) surfacePal.paperElevated else surfacePal.paperCanvas
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     selectedDayBooks.take(4).forEach { rank ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(pal.surface)
+                                .background(rowBg)
                                 .clickable(role = Role.Button) { onOpenBook(rank.bookId) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -385,7 +380,7 @@ fun ReadingHeatmapCard(
                         ) {
                             Text(
                                 text = rank.bookTitle,
-                                color = pal.primaryText,
+                                color = surfacePal.inkPrimary,
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -393,7 +388,7 @@ fun ReadingHeatmapCard(
                             )
                             Text(
                                 text = formatReadingDuration(rank.durationSec),
-                                color = pal.accent,
+                                color = surfacePal.accent,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
@@ -410,20 +405,20 @@ fun ReadingHeatmapCard(
 private fun HeatmapModeChip(
     label: String,
     selected: Boolean,
+    surfacePal: OmniSurfacePalette,
     onClick: () -> Unit,
 ) {
-    val pal = LocalWeReadPalette.current
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(WeReadDesignTokens.RADIUS_PILL))
-            .background(if (selected) pal.accent else Color.Transparent)
+            .background(if (selected) surfacePal.accent else Color.Transparent)
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = if (selected) Color.White else pal.secondaryText,
+            color = if (selected) Color.White else surfacePal.inkSecondary,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
         )

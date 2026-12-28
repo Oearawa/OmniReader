@@ -433,7 +433,7 @@ export class IndexSettingsAndStatsController {
     }
     if (!fm.transferAndOpdsEnabled) {
       const ov = this.ui.getActiveOverlay();
-      if (ov === 'LAN_TRANSFER' || ov === 'OPDS_CATALOG') {
+      if (ov === 'LAN_TRANSFER') {
         this.ui.setActiveOverlay('NONE');
       }
     }

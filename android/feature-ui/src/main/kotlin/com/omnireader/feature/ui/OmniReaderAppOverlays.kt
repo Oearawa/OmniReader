@@ -111,13 +111,19 @@ internal fun BoxScope.OmniReaderAppOverlays(
         onDismissBackupDialog = { appState.showBackupDialog = false },
         showLanTransfer = appState.showLanTransfer,
         onDismissLanTransfer = { appState.showLanTransfer = false },
-        showOpdsCatalog = appState.showOpdsCatalog,
-        onDismissOpdsCatalog = { appState.showOpdsCatalog = false },
         onRefreshBookshelfGroupsAndBackup = { appState.refreshBookshelfGroupsAndBackup() },
         onOpenBook = { book -> appState.openBookWithRestoredProgress(book) },
         showReadingStatsSheet = appState.showReadingStatsSheet,
         readingStatsSnapshot = appState.readingStatsSnapshot,
         readingSessions = appState.readingSessions,
+        notesStats = remember(appState.allNotesSnapshot, allBooks) {
+            com.omnireader.core.model.computeNotesStatsSnapshot(
+                notes = appState.allNotesSnapshot,
+                books = allBooks,
+            )
+        },
+        onOpenNotesManager = { appState.openNotesManagerForBook(null) },
+        onOpenNotesForBook = { bookId -> appState.openNotesManagerForBook(bookId) },
         onLaunchAllBooksNotesExport = { appState.launchAllBooksNotesExport(allBooks) },
         onDismissReadingStatsSheet = { appState.showReadingStatsSheet = false },
         showReplaceRulesSheet = appState.showReplaceRulesSheet,

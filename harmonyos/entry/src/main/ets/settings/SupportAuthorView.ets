@@ -1,5 +1,6 @@
 import { OpenLinkOptions, Want, common } from '@kit.AbilityKit';
 import {
+  APP_THEME_STORAGE_KEY,
   OMNI_SHAPES,
   OMNI_SPACING,
   OmniSurfacePalette,
@@ -65,12 +66,13 @@ export struct SupportAuthorView {
   onShowToast: (message: string) => void = () => {};
 
   @StorageProp(APP_IS_DARK_STORAGE_KEY) appIsDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   @StorageProp(LEFT_SAFE_AREA_VP_KEY) leftSafeAreaVp: number = 0;
   @StorageProp(RIGHT_SAFE_AREA_VP_KEY) rightSafeAreaVp: number = 0;
   @StorageProp(BOTTOM_SAFE_AREA_VP_KEY) bottomSafeAreaVp: number = 0;
 
   private surfacePal(): OmniSurfacePalette {
-    return resolveOmniSurfacePalette(this.appIsDark);
+    return resolveOmniSurfacePalette(this.appIsDark, this.appThemeId);
   }
 
   private pal(): WeReadPalette {

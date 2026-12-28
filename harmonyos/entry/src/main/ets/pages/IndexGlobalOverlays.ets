@@ -22,7 +22,6 @@ import { copyTextToPasteboard } from '../reader/ReaderAnnotationSupport';
 import { AllBooksNotesExportModal } from '../reader/WeReadReaderHud';
 import { ReplaceRulesView } from '../reader/ReplaceRulesView';
 import { LanTransferView } from '../transfer/LanTransferView';
-import { OpdsCatalogView } from '../transfer/OpdsCatalogView';
 import { TtsFloatingBar } from '../tts/TtsFloatingBar';
 import { TtsEngineSnapshot, TtsPlaybackEngine } from '../tts/TtsPlaybackEngine';
 import { TtsSleepTimerController, TtsSleepTimerMode } from '../tts/TtsSleepTimerController';
@@ -268,28 +267,6 @@ export struct IndexGlobalOverlays {
           },
           onOpenBookById: (bookId: string): void => {
             this.onOpenBookById(bookId);
-          },
-          onDismiss: (): void => {
-            this.onDismissOverlay();
-          },
-        })
-        }
-        .width('100%')
-        .height('100%')
-        .transition(this.scrimFadeTransition())
-      }
-
-      if (this.selectedBook === null && this.activeOverlay === 'OPDS_CATALOG' && this.featureModules().transferAndOpdsEnabled) {
-        Column() {
-          OpdsCatalogView({
-          abilityContext: this.getUIContext().getHostContext() as common.UIAbilityContext,
-          catalogDao: this.arkDataStore !== null ? this.arkDataStore.opdsCatalogs : null,
-          existingBooksProvider: async (): Promise<Book[]> => this.books.slice(),
-          onBookImported: async (book: Book, isManagedCopy: boolean): Promise<void> => {
-            await this.onBookImported(book, isManagedCopy);
-          },
-          onOpenBook: (book: Book): void => {
-            this.onOpenBook(book);
           },
           onDismiss: (): void => {
             this.onDismissOverlay();

@@ -51,9 +51,9 @@ import org.junit.Test
 class MainShellAndSettingsTest {
 
     @Test
-    fun bottomBarHasStrictlyThreeTabsBookshelfExploreSettings() {
+    fun bottomBarHasStrictlyFourTabsIncludingStats() {
         val labels = TopLevelDestination.entries.map { it.label }
-        assertEquals(listOf("书架", "探索", "设置"), labels)
+        assertEquals(listOf("书架", "统计", "探索", "设置"), labels)
         assertFalse(labels.contains("云同步"))
     }
 
@@ -354,7 +354,7 @@ class MainShellAndSettingsTest {
         assertEquals(36, WeReadDesignTokens.SHEET_HANDLE_WIDTH_DP)
         assertEquals(4, WeReadDesignTokens.SHEET_HANDLE_HEIGHT_DP)
 
-        assertEquals(57, WeReadIconName.entries.size)
+        assertEquals(58, WeReadIconName.entries.size)
         for (icon in WeReadIconName.entries) {
             val path = weReadIconPathData(icon).trim()
             assertTrue("Missing SVG path for $icon", path.isNotEmpty())

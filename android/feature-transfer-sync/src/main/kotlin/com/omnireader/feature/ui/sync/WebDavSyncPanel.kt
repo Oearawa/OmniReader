@@ -1,10 +1,13 @@
 package com.omnireader.feature.ui.sync
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,12 +24,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,6 +93,8 @@ fun WebDavSyncPanel(
     var syncStats by remember { mutableStateOf(true) }
     var statusMessage by remember { mutableStateOf("填写 WebDAV 服务器地址并保存") }
     var isConnected by remember { mutableStateOf(false) }
+    var suggestedFolders by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showHelpDialog by remember { mutableStateOf(false) }
     var lastSyncSummary by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
@@ -238,7 +245,33 @@ fun WebDavSyncPanel(
             }
 
             // 2. Server Configuration Card (clean inline-label rows)
-            SyncSectionLabel("WebDAV 服务器")
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "WebDAV 服务器",
+                    color = surfacePal.inkSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .border(OmniShapeTokens.HAIRLINE_WIDTH, surfacePal.inkSecondary.copy(alpha = 0.6f), CircleShape)
+                        .clickable(role = Role.Button) { showHelpDialog = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "?",
+                        color = surfacePal.inkSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
             OmniGroupedCard(
                 surfacePalette = surfacePal,
                 contentPadding = PaddingValues(0.dp),
@@ -248,8 +281,63 @@ fun WebDavSyncPanel(
                     value = baseUrl,
                     placeholder = "https://dav.jianguoyun.com/dav/",
                     keyboardType = KeyboardType.Uri,
-                    onValueChange = { baseUrl = it },
+                    onValueChange = {
+                        baseUrl = it
+                        if (suggestedFolders.isNotEmpty()) suggestedFolders = emptyList()
+                    },
                 )
+                if (suggestedFolders.isNotEmpty()) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = OmniSpacingTokens.INSET_DEFAULT,
+                                end = OmniSpacingTokens.INSET_DEFAULT,
+                                bottom = OmniSpacingTokens.SPACE_100,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = "检测到共享文件夹，点击自动填入：",
+                            color = surfacePal.inkSecondary,
+                            fontSize = 12.sp,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            suggestedFolders.forEach { folder ->
+                                val pillShape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(pillShape)
+                                        .background(surfacePal.paperElevated)
+                                        .border(OmniShapeTokens.HAIRLINE_WIDTH, surfacePal.accent.copy(alpha = 0.5f), pillShape)
+                                        .clickable(role = Role.Button) {
+                                            val cleanBase = baseUrl.trim().trimEnd('/')
+                                            baseUrl = "$cleanBase/$folder/"
+                                            suggestedFolders = emptyList()
+                                            scope.launch {
+                                                val cfg = buildConfig()
+                                                credentialStore.save(cfg)
+                                                onConfigSaved(cfg)
+                                                statusMessage = "已选择 /$folder/，点击「测试连接」验证写入权限"
+                                            }
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                                ) {
+                                    Text(
+                                        text = "/$folder",
+                                        color = surfacePal.accent,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 HorizontalDivider(
                     thickness = OmniShapeTokens.HAIRLINE_WIDTH,
                     color = surfacePal.inkHairline,
@@ -331,9 +419,18 @@ fun WebDavSyncPanel(
                                     val cfg = buildConfig()
                                     credentialStore.save(cfg)
                                     onConfigSaved(cfg)
-                                    val ok = runCatching { StandardWebDavClient(cfg).testConnection() }.getOrDefault(false)
-                                    isConnected = ok
-                                    statusMessage = if (ok) "连接成功" else "连接失败，请检查地址与账号"
+                                    val probe = runCatching { StandardWebDavClient(cfg).probeConnection() }
+                                        .getOrElse { err ->
+                                            com.omnireader.core.sync.WebDavProbeResult(
+                                                connected = false,
+                                                message = "连接异常：${err.message?.takeIf { it.isNotBlank() } ?: "请检查网络或证书状态"}",
+                                            )
+                                        }
+                                    isConnected = probe.connected && probe.writable
+                                    suggestedFolders = if (probe.needsSubpath) probe.folders else emptyList()
+                                    statusMessage = probe.message.ifBlank {
+                                        if (probe.connected) "连接成功" else "连接失败，请检查地址与账号"
+                                    }
                                     busy = false
                                 }
                             },
@@ -423,14 +520,56 @@ fun WebDavSyncPanel(
                 backupSection()
             }
 
-            // 5. Optional Transfer & Notes Section (SplitPane)
+            // 5. Optional Transfer Tools Section (SplitPane)
             if (toolsSection != null) {
-                SyncSectionLabel("传书与笔记")
+                SyncSectionLabel("传书与书库")
                 toolsSection()
             }
 
             Spacer(modifier = Modifier.height(OmniSpacingTokens.SPACE_100))
         }
+    }
+
+    if (showHelpDialog) {
+        AlertDialog(
+            onDismissRequest = { showHelpDialog = false },
+            shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CARD),
+            containerColor = surfacePal.paperSurface,
+            titleContentColor = surfacePal.inkPrimary,
+            textContentColor = surfacePal.inkSecondary,
+            title = {
+                Text(
+                    text = "WebDAV 连接教程",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = surfacePal.inkPrimary,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "1. 坚果云等网盘\n地址填 https://dav.jianguoyun.com/dav/，账号填注册邮箱，密码必须在网页端「账户信息 → 安全选项」生成应用专用密码（非登录密码）。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Text(
+                        text = "2. 群晖 / 飞牛 / QNAP 等 NAS\n根目录通常不可直接创建文件夹。可先填 http://NAS地址:5005 后点「测试连接」，自动选择下方探测到的共享文件夹（如 /home/ 或 /books/）。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Text(
+                        text = "3. 权限与网络\n确保该账号拥有对应共享文件夹的读写权限；局域网地址需保证手机与 NAS 在同一网络。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHelpDialog = false }) {
+                    Text("知道了", color = surfacePal.accent, fontWeight = FontWeight.SemiBold)
+                }
+            },
+        )
     }
 }
 

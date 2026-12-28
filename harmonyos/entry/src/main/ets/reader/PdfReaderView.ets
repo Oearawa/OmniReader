@@ -1,7 +1,9 @@
 import { KeyCode } from '@kit.InputKit';
 import { PdfView, pdfService, pdfViewManager } from '@kit.PDFKit';
-import { Book, Locator, ReaderSettings, SyncRecord, createDefaultReaderSettings, formatConflictTimestamp, sanitizeReaderSettings } from 'core_model';
+import { AnnotationColor, AppStatePersistenceCoordinator, Book, HighlightNoteRecord, HighlightStyle, Locator, ReaderSettings, SyncRecord, createDefaultReaderSettings, formatConflictTimestamp, normalizeHighlightStyle, normalizeHighlightTags, sanitizeReaderSettings } from 'core_model';
 import { HarmonyVolumeKeyController } from './HarmonyVolumeKeyController';
+import { WeReadAnnotationNoteDialog } from './HudTocAndNotesSheet';
+import { deleteReaderHighlight, saveReaderHighlight, updateReaderHighlight } from './ReaderAnnotationActions';
 import { SyncConflictComparisonCard } from './SyncConflictComparisonCard';
 import {
   DebouncedSyncUploader,
@@ -128,6 +130,7 @@ class HarmonyPdfKitAdapter implements PdfPlatformAdapter {
 export struct PdfReaderView {
   @Prop book: Book;
   @Prop webDavConfig: WebDavConfig | null = null;
+  @Prop persistenceCoordinator: AppStatePersistenceCoordinator | null = null;
   @Prop initialReaderSettings: ReaderSettings = createDefaultReaderSettings();
   @StorageProp(BREAKPOINT_STORAGE_KEY) @Watch('onBreakpointChanged') currentBreakpoint: BreakpointType = 'sm';
   @StorageProp(TOP_SAFE_AREA_VP_KEY) topSafeAreaVp: number = 0;
@@ -171,6 +174,9 @@ export struct PdfReaderView {
   @State conflictTargetPage: number = 1;
   @State conflictUpdatedAt: number = 0;
   @State @Watch('syncVolumeKeyBinding') conflictLocator: Locator | null = null;
+  @State pdfNotes: HighlightNoteRecord[] = [];
+  @State @Watch('syncVolumeKeyBinding') creatingPdfNote: boolean = false;
+  @State @Watch('syncVolumeKeyBinding') editingPdfNote: HighlightNoteRecord | null = null;
 
   private initialSyncDone: boolean = false;
   private hasUserNavigated: boolean = false;
@@ -201,9 +207,33 @@ export struct PdfReaderView {
     return '#00000000';
   }
 
+  private async loadPdfNotes(): Promise<void> {
+    if (this.persistenceCoordinator === null) { return; }
+    this.pdfNotes = await this.persistenceCoordinator.loadHighlights(this.book.bookId);
+  }
+
+  private currentPagePdfNotesCount(): number {
+    let count = 0;
+    for (let i = 0; i < this.pdfNotes.length; i++) {
+      if (!this.pdfNotes[i].deleted && this.pdfNotes[i].chapterIndex === this.currentPageIndex) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   aboutToAppear(): void {
     applySystemBarTheme(this.displayFilter === 'night');
+    void this.loadPdfNotes();
     this.onRegisterOverlayDismiss((): boolean => {
+      if (this.editingPdfNote !== null) {
+        this.editingPdfNote = null;
+        return true;
+      }
+      if (this.creatingPdfNote) {
+        this.creatingPdfNote = false;
+        return true;
+      }
       if (this.showSearchBar) {
         this.showSearchBar = false;
         this.searchInput = '';
@@ -283,7 +313,9 @@ export struct PdfReaderView {
     const hasBlockingOverlay = this.hudVisible ||
       this.activePanel !== 'NONE' ||
       this.showSearchBar ||
-      this.conflictLocator !== null;
+      this.conflictLocator !== null ||
+      this.creatingPdfNote ||
+      this.editingPdfNote !== null;
     this.volumeKeyController.syncState(
       this.volumeKeyTurn,
       this.volumeKeyInvert,
@@ -770,6 +802,171 @@ export struct PdfReaderView {
           },
           onTogglePanel: (panel: PdfHudPanel) => {
             this.activePanel = this.activePanel === panel ? 'NONE' : panel;
+          },
+          pdfNotes: this.pdfNotes,
+          onAddNoteForCurrentPage: () => {
+            this.creatingPdfNote = true;
+          },
+          onJumpToNotePage: async (pageIdx: number) => {
+            const clamped = Math.max(0, Math.min(Math.max(0, this.totalPages - 1), pageIdx));
+            this.hasUserNavigated = true;
+            this.activePanel = 'NONE';
+            this.hudVisible = false;
+            await this.engine.goTo({
+              format: 'PDF',
+              progressRatio: this.totalPages <= 1 ? 1 : Math.max(0, Math.min(1, clamped / (this.totalPages - 1))),
+              pageIndex: clamped,
+              scrollYRatio: 0,
+            });
+            this.syncUiFromEngine(true);
+            this.scheduleProgressUpload();
+          },
+          onEditPdfNote: (note: HighlightNoteRecord) => {
+            this.editingPdfNote = note;
+          },
+          onDeletePdfNote: async (note: HighlightNoteRecord) => {
+            this.pdfNotes = await deleteReaderHighlight(
+              this.persistenceCoordinator,
+              this.pdfNotes,
+              this.book.bookId,
+              note.id,
+              Date.now(),
+            );
+          },
+        })
+      }
+
+      if (!this.hudVisible && this.activePanel === 'NONE' && this.currentPagePdfNotesCount() > 0) {
+        Row() {
+          Text(`本页 ${this.currentPagePdfNotesCount()} 条批注`)
+            .fontSize(11)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.pal().accent)
+            .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+            .borderRadius(16)
+            .backgroundColor(this.pal().surface)
+            .onClick(() => {
+              this.hudVisible = true;
+              this.activePanel = 'NOTES';
+            })
+        }
+        .position({ x: '100%', y: this.topSafeAreaVp + 12 })
+        .translate({ x: -118 })
+      }
+
+      if (this.creatingPdfNote) {
+        WeReadAnnotationNoteDialog({
+          isDark: this.displayFilter === 'night',
+          quoteText: `《${this.book.title}》 · 第 ${this.currentPageIndex + 1} 页`,
+          initialNoteText: '',
+          initialColorWire: 'yellow',
+          initialStyleWire: 'marker',
+          onDismiss: () => { this.creatingPdfNote = false; },
+          onConfirm: async (noteText: string, color: AnnotationColor) => {
+            const now = Date.now();
+            const pageLabel = `第 ${this.currentPageIndex + 1} 页`;
+            const rec: HighlightNoteRecord = {
+              id: `pdf_${this.book.bookId}_${this.currentPageIndex}_${now}`,
+              bookId: this.book.bookId,
+              bookFingerprint: (this.book.partialHash !== undefined && this.book.partialHash !== null && this.book.partialHash.length > 0) ? this.book.partialHash : this.book.bookId,
+              chapterIndex: this.currentPageIndex,
+              chapterTitle: pageLabel,
+              startCharOffset: 0,
+              endCharOffset: 0,
+              cfiRange: `pdf:page=${this.currentPageIndex + 1}`,
+              quoteText: (noteText.trim().length > 0 ? noteText.trim() : `${pageLabel}批注`).slice(0, 120),
+              noteText: noteText.trim(),
+              color,
+              style: 'marker',
+              tags: [],
+              createdAt: now,
+              updatedAt: now,
+              deleted: false,
+            };
+            this.creatingPdfNote = false;
+            this.pdfNotes = await saveReaderHighlight(this.persistenceCoordinator, this.pdfNotes, this.book.bookId, rec);
+          },
+          onConfirmFull: async (noteText: string, color: AnnotationColor, style: HighlightStyle, tags: string[]) => {
+            const now = Date.now();
+            const pageLabel = `第 ${this.currentPageIndex + 1} 页`;
+            const rec: HighlightNoteRecord = {
+              id: `pdf_${this.book.bookId}_${this.currentPageIndex}_${now}`,
+              bookId: this.book.bookId,
+              bookFingerprint: (this.book.partialHash !== undefined && this.book.partialHash !== null && this.book.partialHash.length > 0) ? this.book.partialHash : this.book.bookId,
+              chapterIndex: this.currentPageIndex,
+              chapterTitle: pageLabel,
+              startCharOffset: 0,
+              endCharOffset: 0,
+              cfiRange: `pdf:page=${this.currentPageIndex + 1}`,
+              quoteText: (noteText.trim().length > 0 ? noteText.trim() : `${pageLabel}批注`).slice(0, 120),
+              noteText: noteText.trim(),
+              color,
+              style,
+              tags: normalizeHighlightTags(tags),
+              createdAt: now,
+              updatedAt: now,
+              deleted: false,
+            };
+            this.creatingPdfNote = false;
+            this.pdfNotes = await saveReaderHighlight(this.persistenceCoordinator, this.pdfNotes, this.book.bookId, rec);
+          },
+        })
+      }
+
+      if (this.editingPdfNote !== null) {
+        WeReadAnnotationNoteDialog({
+          isDark: this.displayFilter === 'night',
+          quoteText: this.editingPdfNote.quoteText,
+          initialNoteText: this.editingPdfNote.noteText,
+          initialColorWire: this.editingPdfNote.color,
+          initialStyleWire: normalizeHighlightStyle(this.editingPdfNote.style),
+          initialTags: this.editingPdfNote.tags ?? [],
+          showDelete: true,
+          onDismiss: () => { this.editingPdfNote = null; },
+          onConfirm: async (noteText: string, color: AnnotationColor) => {
+            const target = this.editingPdfNote;
+            this.editingPdfNote = null;
+            if (target !== null) {
+              this.pdfNotes = await updateReaderHighlight(
+                this.persistenceCoordinator,
+                this.pdfNotes,
+                this.book.bookId,
+                target.id,
+                noteText.trim(),
+                color,
+                Date.now(),
+              );
+            }
+          },
+          onConfirmFull: async (noteText: string, color: AnnotationColor, style: HighlightStyle, tags: string[]) => {
+            const target = this.editingPdfNote;
+            this.editingPdfNote = null;
+            if (target !== null) {
+              this.pdfNotes = await updateReaderHighlight(
+                this.persistenceCoordinator,
+                this.pdfNotes,
+                this.book.bookId,
+                target.id,
+                noteText.trim(),
+                color,
+                Date.now(),
+                style,
+                tags,
+              );
+            }
+          },
+          onDelete: async () => {
+            const target = this.editingPdfNote;
+            this.editingPdfNote = null;
+            if (target !== null) {
+              this.pdfNotes = await deleteReaderHighlight(
+                this.persistenceCoordinator,
+                this.pdfNotes,
+                this.book.bookId,
+                target.id,
+                Date.now(),
+              );
+            }
           },
         })
       }

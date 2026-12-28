@@ -6,6 +6,8 @@ import {
   ReaderSettings,
   clampReaderSettings,
   normalizeAnnotationColor,
+  normalizeHighlightStyle,
+  normalizeHighlightTags,
 } from './PersistenceModels';
 import { ReplaceRuleRecord } from './ReplaceRuleAndSourceCheckModels';
 
@@ -152,6 +154,16 @@ function compareHighlightNoteTie(a: HighlightNoteRecord, b: HighlightNoteRecord)
   if (a.color !== b.color) {
     return compareStrings(a.color, b.color);
   }
+  const styleA = normalizeHighlightStyle(a.style);
+  const styleB = normalizeHighlightStyle(b.style);
+  if (styleA !== styleB) {
+    return compareStrings(styleA, styleB);
+  }
+  const tagsLenA = a.tags !== undefined ? a.tags.length : 0;
+  const tagsLenB = b.tags !== undefined ? b.tags.length : 0;
+  if (tagsLenA !== tagsLenB) {
+    return tagsLenA > tagsLenB ? 1 : -1;
+  }
   return 0;
 }
 
@@ -176,6 +188,10 @@ export function mergeHighlightNotes(
       quoteText: item.quoteText ?? '',
       noteText: item.noteText ?? '',
       color: normalizeAnnotationColor(item.color),
+      style: normalizeHighlightStyle(item.style),
+      tags: normalizeHighlightTags(item.tags),
+      contextPrefix: item.contextPrefix ?? '',
+      contextSuffix: item.contextSuffix ?? '',
       createdAt: item.createdAt ?? 0,
       updatedAt: item.updatedAt ?? 0,
       deleted: item.deleted === true,

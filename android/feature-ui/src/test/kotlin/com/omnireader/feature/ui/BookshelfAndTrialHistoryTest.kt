@@ -25,13 +25,13 @@ class BookshelfAndTrialHistoryTest {
         )
 
         val localOnly = buildBookshelfOverflowMenuItems(sortBy = "recent")
-        assertEquals(3, localOnly.size)
-        assertEquals(listOf("group_manage", "batch_manage", "all_notes"), localOnly.map { it.id })
+        assertEquals(2, localOnly.size)
+        assertEquals(listOf("group_manage", "batch_manage"), localOnly.map { it.id })
         assertTrue(localOnly.none { it.label in movedOut })
 
         val byTitle = buildBookshelfOverflowMenuItems(sortBy = "title")
-        assertEquals(3, byTitle.size)
-        assertEquals(listOf("group_manage", "batch_manage", "all_notes"), byTitle.map { it.id })
+        assertEquals(2, byTitle.size)
+        assertEquals(listOf("group_manage", "batch_manage"), byTitle.map { it.id })
         assertTrue(byTitle.none { it.label in movedOut })
     }
 

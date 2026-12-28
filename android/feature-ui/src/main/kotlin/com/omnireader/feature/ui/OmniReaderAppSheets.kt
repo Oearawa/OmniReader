@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import com.omnireader.core.model.AppStatePersistenceCoordinator
 import com.omnireader.core.model.Book
 import com.omnireader.core.model.FeatureModuleConfig
+import com.omnireader.core.model.NotesStatsSnapshot
 import com.omnireader.core.model.ReadingSessionRecord
 import com.omnireader.core.model.ReadingStatsSnapshot
 import com.omnireader.core.model.ReplaceRuleRecord
@@ -37,7 +38,6 @@ import com.omnireader.feature.ui.stats.ReadingStatsModalSheet
 import com.omnireader.feature.ui.theme.LocalOmniReduceMotion
 import com.omnireader.feature.ui.theme.OmniMotion
 import com.omnireader.feature.ui.transfer.LanTransferSheet
-import com.omnireader.feature.ui.transfer.OpdsCatalogSheet
 import com.omnireader.feature.ui.tts.TtsVoiceAndSkipSheet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -75,13 +75,14 @@ internal fun OmniReaderGlobalSheets(
     onDismissBackupDialog: () -> Unit,
     showLanTransfer: Boolean,
     onDismissLanTransfer: () -> Unit,
-    showOpdsCatalog: Boolean,
-    onDismissOpdsCatalog: () -> Unit,
     onRefreshBookshelfGroupsAndBackup: suspend () -> Unit,
     onOpenBook: (Book) -> Unit,
     showReadingStatsSheet: Boolean,
     readingStatsSnapshot: ReadingStatsSnapshot,
     readingSessions: List<ReadingSessionRecord>,
+    notesStats: NotesStatsSnapshot = NotesStatsSnapshot(),
+    onOpenNotesManager: (() -> Unit)? = null,
+    onOpenNotesForBook: ((String) -> Unit)? = null,
     onLaunchAllBooksNotesExport: () -> Unit,
     onDismissReadingStatsSheet: () -> Unit,
     showReplaceRulesSheet: Boolean,
@@ -185,20 +186,6 @@ internal fun OmniReaderGlobalSheets(
         )
     }
 
-    if (showOpdsCatalog && openingBook == null && featureModules.transferAndOpdsEnabled) {
-        OpdsCatalogSheet(
-            catalogDao = persistenceFacade.opdsCatalogDao,
-            existingBooksProvider = { bookshelfStateHolder.books.value },
-            onBookImported = { book, isManagedCopy ->
-                val merged = bookshelfStateHolder.addOrUpdateImportedBooks(listOf(book)).firstOrNull() ?: book
-                persistenceCoordinator.upsertBook(merged, isManagedCopy = isManagedCopy)
-                onRefreshBookshelfGroupsAndBackup()
-            },
-            onOpenBook = onOpenBook,
-            onDismiss = onDismissOpdsCatalog,
-        )
-    }
-
     AnimatedVisibility(
         visible = showReadingStatsSheet && openingBook == null && featureModules.statsAndCustomStylingEnabled,
         modifier = Modifier.fillMaxSize(),
@@ -211,6 +198,7 @@ internal fun OmniReaderGlobalSheets(
             snapshot = readingStatsSnapshot,
             bookProgressByKey = progressMap,
             sessions = readingSessions,
+            notesStats = notesStats,
             onOpenBook = { targetBookId ->
                 val found = allBooks.firstOrNull { it.bookId == targetBookId }
                 if (found != null) {
@@ -218,9 +206,21 @@ internal fun OmniReaderGlobalSheets(
                     onOpenBook(found)
                 }
             },
-            onExportAllNotes = {
-                onDismissReadingStatsSheet()
-                onLaunchAllBooksNotesExport()
+            onOpenNotesManager = if (onOpenNotesManager != null) {
+                {
+                    onDismissReadingStatsSheet()
+                    onOpenNotesManager()
+                }
+            } else {
+                null
+            },
+            onOpenNotesForBook = if (onOpenNotesForBook != null) {
+                { bookId ->
+                    onDismissReadingStatsSheet()
+                    onOpenNotesForBook(bookId)
+                }
+            } else {
+                null
             },
             onDismiss = onDismissReadingStatsSheet,
         )

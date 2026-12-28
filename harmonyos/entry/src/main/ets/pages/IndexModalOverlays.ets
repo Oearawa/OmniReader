@@ -27,6 +27,7 @@ import {
 import { OmniLoadingIndicator, OmniLoadingPillCard } from '../common/OmniLoadingPrimitives';
 import { OmniGlassDialogCard, OmniGlassSheetSurface, OmniGlassSurface } from '../common/OmniPrimitives';
 import { BookImportProgress, createIdleBookImportProgress } from '../reader';
+import { copyTextToPasteboard } from '../reader/ReaderAnnotationSupport';
 import { WeReadLineIcon } from '../common/WeReadIcons';
 import {
   APP_IS_DARK_STORAGE_KEY,
@@ -55,7 +56,6 @@ export type IndexActiveOverlay =
   | 'BATCH_DELETE'
   | 'BACKUP_DIALOG'
   | 'LAN_TRANSFER'
-  | 'OPDS_CATALOG'
   | 'REPLACE_RULES'
   | 'QUICK_IMPORT_SOURCE'
   | 'TRIAL_HISTORY'
@@ -777,10 +777,15 @@ export struct BookActionSheetModal {
 @Component
 export struct AllNotesModalHost {
   @Prop books: Book[] = [];
+  @Prop initialBookId: string = '';
+  @Prop showTopBackButton: boolean = true;
+  @Prop applyTopSafeArea: boolean = true;
   persistenceCoordinator: AppStatePersistenceCoordinator | null = null;
   onDismiss: () => void = () => {};
   onExportMarkdown: () => void = () => {};
+  onExportBookMarkdown: (bookTitle: string, markdown: string) => void = () => {};
   onJumpToNote: (note: HighlightNoteRecord) => void = () => {};
+  onShowToast: (message: string) => void = () => {};
 
   @State private notesList: HighlightNoteRecord[] = [];
 
@@ -804,11 +809,21 @@ export struct AllNotesModalHost {
     AllNotesView({
       notes: this.notesList,
       books: this.books,
+      initialBookId: this.initialBookId,
+      showTopBackButton: this.showTopBackButton,
+      applyTopSafeArea: this.applyTopSafeArea,
       onBack: () => {
         this.onDismiss();
       },
       onExportMarkdown: () => {
         this.onExportMarkdown();
+      },
+      onExportBookMarkdown: (bookTitle: string, markdown: string) => {
+        this.onExportBookMarkdown(bookTitle, markdown);
+      },
+      onCopyText: (_label: string, text: string) => {
+        copyTextToPasteboard(text);
+        this.onShowToast('已复制到剪贴板');
       },
       onJumpToNote: (note: HighlightNoteRecord) => {
         this.onJumpToNote(note);
@@ -827,6 +842,17 @@ export struct AllNotesModalHost {
         }
         this.persistenceCoordinator.deleteHighlight(id).then(async () => {
           await this.reloadNotes();
+        }).catch(() => {});
+      },
+      onDeleteAllNotesForBook: (_bookId: string, noteIds: string[]) => {
+        if (this.persistenceCoordinator === null) {
+          return;
+        }
+        const coord = this.persistenceCoordinator;
+        const now = Date.now();
+        Promise.all(noteIds.map((id: string) => coord.deleteHighlight(id, now))).then(async () => {
+          await this.reloadNotes();
+          this.onShowToast(`已清空 ${noteIds.length} 条笔记`);
         }).catch(() => {});
       },
     })

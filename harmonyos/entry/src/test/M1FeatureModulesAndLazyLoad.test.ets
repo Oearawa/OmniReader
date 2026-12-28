@@ -224,13 +224,15 @@ export default function m1FeatureModulesAndLazyLoadTest(): void {
 
     it('hides_removed_tab_and_falls_back_to_bookshelf', 0, () => {
       const allTabs: NavTabItem[] = resolveVisibleNavTabs(true);
-      expect(allTabs.length).assertEqual(3);
-      expect(allTabs[1].index).assertEqual(1);
+      expect(allTabs.length).assertEqual(4);
+      expect(allTabs[1].index).assertEqual(3);
+      expect(allTabs[2].index).assertEqual(1);
 
       const visibleWhenDisabled: NavTabItem[] = resolveVisibleNavTabs(false);
-      expect(visibleWhenDisabled.length).assertEqual(2);
+      expect(visibleWhenDisabled.length).assertEqual(3);
       expect(visibleWhenDisabled[0].index).assertEqual(0);
-      expect(visibleWhenDisabled[1].index).assertEqual(2);
+      expect(visibleWhenDisabled[1].index).assertEqual(3);
+      expect(visibleWhenDisabled[2].index).assertEqual(2);
 
       // Controller reconciliation falls back from tab 1 to Bookshelf (0)
       const persistence = new HarmonyPersistenceFacade();
@@ -295,10 +297,10 @@ export default function m1FeatureModulesAndLazyLoadTest(): void {
 
     it('bookshelf_overflow_menu_contains_only_local_actions', 0, () => {
       const items = buildBookshelfOverflowMenuItems('RECENT');
-      expect(items.length).assertEqual(3);
+      expect(items.length).assertEqual(2);
       expect(items.some((item) => item.id === 'group_manage')).assertTrue();
       expect(items.some((item) => item.id === 'batch_manage')).assertTrue();
-      expect(items.some((item) => item.id === 'all_notes')).assertTrue();
+      expect(items.some((item) => item.id === 'all_notes')).assertFalse();
       expect(items.some((item) => item.id === 'check_updates')).assertFalse();
       expect(items.some((item) => item.id === 'trial_history')).assertFalse();
     });

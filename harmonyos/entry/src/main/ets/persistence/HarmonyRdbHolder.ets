@@ -127,6 +127,10 @@ export class RdbHolder {
         'quote_text TEXT NOT NULL DEFAULT \'\',' +
         'note_text TEXT NOT NULL DEFAULT \'\',' +
         'color TEXT NOT NULL DEFAULT \'yellow\',' +
+        'style TEXT NOT NULL DEFAULT \'marker\',' +
+        'tags_json TEXT NOT NULL DEFAULT \'[]\',' +
+        'context_prefix TEXT NOT NULL DEFAULT \'\',' +
+        'context_suffix TEXT NOT NULL DEFAULT \'\',' +
         'created_at INTEGER NOT NULL,' +
         'updated_at INTEGER NOT NULL,' +
         'deleted INTEGER NOT NULL DEFAULT 0' +
@@ -220,8 +224,21 @@ export class RdbHolder {
     await db.executeSql('CREATE INDEX IF NOT EXISTS idx_reading_sessions_book_id ON reading_sessions(book_id)');
     await db.executeSql('CREATE INDEX IF NOT EXISTS idx_replace_rules_deleted_sort ON replace_rules(deleted, sort_order)');
     await db.executeSql('CREATE INDEX IF NOT EXISTS idx_custom_themes_deleted ON custom_themes(deleted)');
-    if (db.version < 1) {
-      db.version = 1;
+    const highlightMigrations: string[] = [
+      'ALTER TABLE highlight_notes ADD COLUMN style TEXT NOT NULL DEFAULT \'marker\'',
+      'ALTER TABLE highlight_notes ADD COLUMN tags_json TEXT NOT NULL DEFAULT \'[]\'',
+      'ALTER TABLE highlight_notes ADD COLUMN context_prefix TEXT NOT NULL DEFAULT \'\'',
+      'ALTER TABLE highlight_notes ADD COLUMN context_suffix TEXT NOT NULL DEFAULT \'\'',
+    ];
+    for (let i = 0; i < highlightMigrations.length; i++) {
+      try {
+        await db.executeSql(highlightMigrations[i]);
+      } catch {
+        // Column already exists on upgraded database.
+      }
+    }
+    if (db.version < 2) {
+      db.version = 2;
     }
     return db;
   }

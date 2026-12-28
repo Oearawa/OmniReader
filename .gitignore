@@ -44,3 +44,9 @@ harmonyos/**/oh-package-lock.json5
 harmonyos/**/*.generated.ets
 harmonyos/entry/src/main/resources/rawfile/epub/
 harmonyos/entry/src/main/resources/rawfile/debug_books/
+
+# Local harness/temp/release artifacts (do not upload to GitHub)
+Microsoft/
+harness/__pycache__/
+*.pyc
+release_artifacts/

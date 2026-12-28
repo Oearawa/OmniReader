@@ -55,7 +55,8 @@ export type WeReadIconName =
   | 'info'
   | 'sliders'
   | 'indent'
-  | 'heart';
+  | 'heart'
+  | 'stats';
 
 export const ALL_WEREAD_ICON_NAMES: WeReadIconName[] = [
   'bookshelf',
@@ -115,6 +116,7 @@ export const ALL_WEREAD_ICON_NAMES: WeReadIconName[] = [
   'sliders',
   'indent',
   'heart',
+  'stats',
 ];
 
 export function resolveWeReadIconPath(name: WeReadIconName): string {
@@ -233,6 +235,8 @@ export function resolveWeReadIconPath(name: WeReadIconName): string {
       return 'M4.5 6.5H19.5M10.5 11.5H19.5M10.5 16.5H19.5M4.5 10.5L7.5 13.5L4.5 16.5';
     case 'heart':
       return 'M12 20.2C12 20.2 4 14.8 4 9.2C4 6.5 6.1 4.5 8.6 4.5C10.1 4.5 11.3 5.2 12 6.3C12.7 5.2 13.9 4.5 15.4 4.5C17.9 4.5 20 6.5 20 9.2C20 14.8 12 20.2 12 20.2Z';
+    case 'stats':
+      return 'M5.5 19.5V12.5M12 19.5V5.5M18.5 19.5V9.5M3.5 19.5H20.5';
   }
 }
 

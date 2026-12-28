@@ -27,19 +27,17 @@ export default function bookshelfAndTrialHistoryTest(): void {
       ];
 
       const localOnly = buildBookshelfOverflowMenuItems('RECENT');
-      expect(localOnly.length).assertEqual(3);
+      expect(localOnly.length).assertEqual(2);
       expect(localOnly[0].id).assertEqual('group_manage');
       expect(localOnly[1].id).assertEqual('batch_manage');
-      expect(localOnly[2].id).assertEqual('all_notes');
       for (let i = 0; i < localOnly.length; i++) {
         expect(movedOut.indexOf(localOnly[i].label) < 0).assertTrue();
       }
 
       const byTitle = buildBookshelfOverflowMenuItems('TITLE');
-      expect(byTitle.length).assertEqual(3);
+      expect(byTitle.length).assertEqual(2);
       expect(byTitle[0].id).assertEqual('group_manage');
       expect(byTitle[1].id).assertEqual('batch_manage');
-      expect(byTitle[2].id).assertEqual('all_notes');
     });
 
 
@@ -228,10 +226,10 @@ export default function bookshelfAndTrialHistoryTest(): void {
     it('phase1_bookshelfMenuAndAllNotesGroupCache_areDeterministicAcrossCalls', 0, () => {
       const menuNoWeb = buildBookshelfOverflowMenuItems('RECENT');
       const menuWithWeb = buildBookshelfOverflowMenuItems('TITLE');
-      expect(menuNoWeb.length).assertEqual(3);
-      expect(menuWithWeb.length).assertEqual(3);
+      expect(menuNoWeb.length).assertEqual(2);
+      expect(menuWithWeb.length).assertEqual(2);
       expect(menuWithWeb[0].id).assertEqual('group_manage');
-      expect(menuWithWeb[2].id).assertEqual('all_notes');
+      expect(menuWithWeb[1].id).assertEqual('batch_manage');
 
       const sampleBook: Book = {
         bookId: 'phase1_cache_book',

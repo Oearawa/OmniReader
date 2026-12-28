@@ -109,12 +109,38 @@ enum class AnnotationColor(val wireValue: String, val label: String) {
     YELLOW("yellow", "鹅黄"),
     BLUE("blue", "海蓝"),
     GREEN("green", "青绿"),
-    PINK("pink", "樱粉");
+    PINK("pink", "樱粉"),
+    PURPLE("purple", "紫罗兰");
 
     companion object {
         fun fromWireValue(raw: String?): AnnotationColor =
             entries.firstOrNull { it.wireValue.equals(raw?.trim(), ignoreCase = true) } ?: YELLOW
     }
+}
+
+@Serializable
+enum class HighlightStyle(val wireValue: String, val label: String) {
+    MARKER("marker", "马克笔"),
+    UNDERLINE("underline", "直线"),
+    WAVE("wave", "波浪线");
+
+    companion object {
+        fun fromWireValue(raw: String?): HighlightStyle =
+            entries.firstOrNull { it.wireValue.equals(raw?.trim(), ignoreCase = true) } ?: MARKER
+    }
+}
+
+fun normalizeHighlightTags(raw: List<String>?): List<String> {
+    if (raw.isNullOrEmpty()) return emptyList()
+    val seen = LinkedHashSet<String>()
+    for (item in raw) {
+        val cleaned = item.trim().trimStart('#').trim()
+        if (cleaned.isNotEmpty()) {
+            seen.add(cleaned.take(24))
+        }
+        if (seen.size >= 8) break
+    }
+    return seen.toList()
 }
 
 @Serializable
@@ -130,6 +156,10 @@ data class BookBookmarkRecord(
     val createdAt: Long,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    val style: String = HighlightStyle.MARKER.wireValue,
+    val tags: List<String> = emptyList(),
+    val contextPrefix: String = "",
+    val contextSuffix: String = "",
 )
 
 @Serializable
@@ -148,6 +178,10 @@ data class HighlightNoteRecord(
     val createdAt: Long,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    val style: String = HighlightStyle.MARKER.wireValue,
+    val tags: List<String> = emptyList(),
+    val contextPrefix: String = "",
+    val contextSuffix: String = "",
 )
 
 @Serializable
@@ -228,7 +262,14 @@ interface HighlightNoteDao {
     suspend fun upsert(record: HighlightNoteRecord)
     suspend fun listActiveByBookId(bookId: String): List<HighlightNoteRecord>
     suspend fun listAllByBookId(bookId: String): List<HighlightNoteRecord>
-    suspend fun updateNoteAndColor(id: String, noteText: String, color: String, updatedAt: Long)
+    suspend fun updateNoteAndColor(
+        id: String,
+        noteText: String,
+        color: String,
+        updatedAt: Long,
+        style: String? = null,
+        tags: List<String>? = null,
+    )
     suspend fun softDelete(id: String, updatedAt: Long)
     suspend fun deleteByBookId(bookId: String)
 }

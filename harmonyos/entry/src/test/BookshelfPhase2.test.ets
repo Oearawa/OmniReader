@@ -95,16 +95,14 @@ export default function bookshelfPhase2Test(): void {
 
     it('buildBookshelfOverflowMenuItems_reflectsSortMode', 0, () => {
       const localRecent: BookshelfOverflowMenuItemSpec[] = buildBookshelfOverflowMenuItems('RECENT');
-      expect(localRecent.length).assertEqual(3);
+      expect(localRecent.length).assertEqual(2);
       expect(localRecent[0].id).assertEqual('group_manage');
       expect(localRecent[1].id).assertEqual('batch_manage');
-      expect(localRecent[2].id).assertEqual('all_notes');
 
       const byTitle: BookshelfOverflowMenuItemSpec[] = buildBookshelfOverflowMenuItems('TITLE');
-      expect(byTitle.length).assertEqual(3);
+      expect(byTitle.length).assertEqual(2);
       expect(byTitle[0].id).assertEqual('group_manage');
       expect(byTitle[1].id).assertEqual('batch_manage');
-      expect(byTitle[2].id).assertEqual('all_notes');
     });
   });
 }

@@ -208,18 +208,18 @@ export default function mainShellAndSettingsTest(): void {
 
     it('theme_palettes_status_bar_inversion_and_top_safe_area_padding', 0, () => {
       const light = getWeReadPalette(false);
-      expect(light.canvas).assertEqual('#F5F6F8');
+      expect(light.canvas).assertEqual('#F6F5F1');
       expect(light.surface).assertEqual('#FFFFFF');
-      expect(light.primaryText).assertEqual('#18191C');
-      expect(light.secondaryText).assertEqual('#666B75');
+      expect(light.primaryText).assertEqual('#1A1918');
+      expect(light.secondaryText).assertEqual('#63605A');
       expect(resolveStatusBarContentColor(false)).assertEqual('#18191C');
       expect(light.canvas !== light.primaryText).assertTrue();
 
       const dark = getWeReadPalette(true);
-      expect(dark.canvas).assertEqual('#0E0F12');
-      expect(dark.surface).assertEqual('#1C1D21');
-      expect(dark.primaryText).assertEqual('#ECEEF2');
-      expect(dark.secondaryText).assertEqual('#8E95A2');
+      expect(dark.canvas).assertEqual('#111214');
+      expect(dark.surface).assertEqual('#1B1C20');
+      expect(dark.primaryText).assertEqual('#EAECEF');
+      expect(dark.secondaryText).assertEqual('#9296A0');
       expect(resolveStatusBarContentColor(true)).assertEqual('#ECEEF2');
       expect(dark.canvas !== dark.primaryText).assertTrue();
       expect(light.canvas !== dark.canvas).assertTrue();
@@ -375,7 +375,7 @@ export default function mainShellAndSettingsTest(): void {
       expect(WEREAD_TOKENS.sheetHandleWidth).assertEqual(36);
       expect(WEREAD_TOKENS.sheetHandleHeight).assertEqual(4);
 
-      expect(ALL_WEREAD_ICON_NAMES.length).assertEqual(57);
+      expect(ALL_WEREAD_ICON_NAMES.length).assertEqual(58);
       for (let i = 0; i < ALL_WEREAD_ICON_NAMES.length; i++) {
         const path = resolveWeReadIconPath(ALL_WEREAD_ICON_NAMES[i]).trim();
         expect(path.length > 0).assertTrue();

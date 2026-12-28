@@ -11,6 +11,7 @@ import opdsAndLanModelsTest from './OpdsAndLanModels.test';
 import replaceRuleAndSourceCheckModelsTest from './ReplaceRuleAndSourceCheckModels.test';
 import customThemeAndHeatmapModelsTest from './CustomThemeAndHeatmapModels.test';
 import featureModulesContractTest from './FeatureModulesContract.test';
+import notesWorkspaceModelsTest from './NotesWorkspaceModels.test';
 
 export default function testsuite(): void {
   sharedTestVectorsTest();
@@ -26,4 +27,5 @@ export default function testsuite(): void {
   replaceRuleAndSourceCheckModelsTest();
   customThemeAndHeatmapModelsTest();
   featureModulesContractTest();
+  notesWorkspaceModelsTest();
 }

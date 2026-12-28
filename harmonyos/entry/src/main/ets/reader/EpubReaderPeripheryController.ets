@@ -11,6 +11,7 @@ import {
   FeatureModuleConfig,
   HighlightNoteRecord,
   HighlightRecord,
+  HighlightStyle,
   Locator,
   ReaderDualColumnMode,
   ReaderPageTurnMode,
@@ -74,6 +75,8 @@ import {
   copyTextToPasteboard,
   expandSelectionToParagraph,
   expandSelectionToSentence,
+  extendSelectionToNextPage,
+  extractHighlightContext,
 } from './ReaderAnnotationSupport';
 import { ReaderLayoutSpec } from './ReaderKitConfigMapper';
 import { LookupResult, ReaderLookupService } from './ReaderLookupService';
@@ -266,9 +269,10 @@ export class EpubReaderPeripheryController {
   }
 
   buildCurrentSyncRecord(updatedAtOverride: number = -1): SyncRecord | null {
+    const book = this.host.getBook();
     return buildReaderSyncRecord(
-      this.host.getBook(),
-      'EPUB',
+      book,
+      book.format,
       this.host.getWebDavConfig(),
       this.host.resolveActiveLocator(),
       updatedAtOverride,
@@ -307,7 +311,7 @@ export class EpubReaderPeripheryController {
       await this.host.getEngine().goTo(outcome.locator);
       if (this.host.isPurifiedReady()) {
         await this.host.getPurifiedEngine().goTo(outcome.locator);
-        this.host.syncPurifiedStateFromEngine(false);
+        this.host.syncPurifiedStateFromEngine(true);
         this.host.setOpenedSpineIndexSnapshot(this.host.getCurrentSpineIndex());
         this.host.reconcileReaderLayout(true);
       }
@@ -791,7 +795,13 @@ export class EpubReaderPeripheryController {
     this.host.showBoundaryHint(hint);
   }
 
-  async updateExistingEpubHighlight(targetId: string, noteText: string, color: AnnotationColor): Promise<void> {
+  async updateExistingEpubHighlight(
+    targetId: string,
+    noteText: string,
+    color: AnnotationColor,
+    style?: HighlightStyle,
+    tags?: string[],
+  ): Promise<void> {
     const next = await updateReaderHighlight(
       this.host.getPersistenceCoordinator(),
       this.host.getHighlightNotes(),
@@ -800,6 +810,8 @@ export class EpubReaderPeripheryController {
       noteText,
       color,
       Date.now(),
+      style,
+      tags,
     );
     this.host.setHighlightNotes(next);
     this.host.bumpAnnotationRevision();
@@ -841,11 +853,46 @@ export class EpubReaderPeripheryController {
     this.applyUpdatedSelection(expandSelectionToParagraph(cur, this.host.getPurifiedEngine().getState().currentChapterText));
   }
 
-  async pickHighlightColor(color: AnnotationColor): Promise<void> {
+  canExtendSelectionNextPage(): boolean {
+    const cur = this.host.getLongPressedParagraph();
+    if (cur === null) { return false; }
+    const s = this.host.getPurifiedEngine().getState();
+    const pages = s.frameSlots.current?.pages ?? [];
+    const spreadEnd = pages.length > 0 ? pages[pages.length - 1].endCharOffset : s.currentChapterText.length;
+    return spreadEnd < s.currentChapterText.length;
+  }
+
+  extendSelectionNextPage(): void {
+    const cur = this.host.getLongPressedParagraph();
+    if (cur === null) { return; }
+    const engine = this.host.getPurifiedEngine();
+    const s = engine.getState();
+    const updated = extendSelectionToNextPage(cur, s.currentChapterText, s.frameSlots.current);
+    this.applyUpdatedSelection(updated);
+    void engine.nextPage().then(() => {
+      this.host.syncPurifiedStateFromEngine(false, true);
+      this.applyUpdatedSelection(updated);
+    });
+  }
+
+  async pickHighlightColor(color: AnnotationColor, style: HighlightStyle = 'marker'): Promise<void> {
     const target = this.host.getLongPressedParagraph();
     this.dismissLongPress();
     if (target === null) { return; }
-    const rec = buildEpubHighlightRecord(this.host.getBook().bookId, this.getBookFingerprint(), target, '', color, Date.now());
+    const chapterText = this.host.getPurifiedEngine().getState().currentChapterText;
+    const ctx = extractHighlightContext(chapterText, target.startCharOffset, target.endCharOffset);
+    const rec = buildEpubHighlightRecord(
+      this.host.getBook().bookId,
+      this.getBookFingerprint(),
+      target,
+      '',
+      color,
+      Date.now(),
+      style,
+      [],
+      ctx.prefix,
+      ctx.suffix,
+    );
     await this.saveNewEpubHighlight(rec, '已添加划线', false);
   }
 
@@ -889,19 +936,42 @@ export class EpubReaderPeripheryController {
     this.host.showBoundaryHint('已复制');
   }
 
-  async confirmCreatingNote(noteText: string, color: AnnotationColor): Promise<void> {
+  async confirmCreatingNote(
+    noteText: string,
+    color: AnnotationColor,
+    style: HighlightStyle = 'marker',
+    tags: string[] = [],
+  ): Promise<void> {
     const target = this.host.getCreatingNoteTarget();
     this.host.setCreatingNoteTarget(null);
     if (target === null) { return; }
-    const rec = buildEpubHighlightRecord(this.host.getBook().bookId, this.getBookFingerprint(), target, noteText, color, Date.now());
+    const chapterText = this.host.getPurifiedEngine().getState().currentChapterText;
+    const ctx = extractHighlightContext(chapterText, target.startCharOffset, target.endCharOffset);
+    const rec = buildEpubHighlightRecord(
+      this.host.getBook().bookId,
+      this.getBookFingerprint(),
+      target,
+      noteText,
+      color,
+      Date.now(),
+      style,
+      tags,
+      ctx.prefix,
+      ctx.suffix,
+    );
     await this.saveNewEpubHighlight(rec, '已保存想法', false);
   }
 
-  async confirmEditingHighlight(noteText: string, color: AnnotationColor): Promise<void> {
+  async confirmEditingHighlight(
+    noteText: string,
+    color: AnnotationColor,
+    style?: HighlightStyle,
+    tags?: string[],
+  ): Promise<void> {
     const target = this.host.getEditingHighlightTarget();
     this.host.setEditingHighlightTarget(null);
     if (target === null) { return; }
-    await this.updateExistingEpubHighlight(target.id, noteText, color);
+    await this.updateExistingEpubHighlight(target.id, noteText, color, style, tags);
   }
 
   async saveLookupToNote(): Promise<void> {

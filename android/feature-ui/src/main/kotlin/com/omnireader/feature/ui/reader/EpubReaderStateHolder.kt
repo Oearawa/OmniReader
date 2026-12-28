@@ -92,6 +92,8 @@ class EpubReaderStateHolder(
     var initialSyncDone by mutableStateOf(!hasSyncCoordinator)
     var settledInitialCfi by mutableStateOf<String?>(null)
     var longPressedParagraph by mutableStateOf<LongPressedParagraphTarget?>(null)
+    var isDraggingSelection by mutableStateOf(false)
+    var selectionAnchorOffset by mutableStateOf(-1)
     var lookupTarget by mutableStateOf<Pair<LongPressedParagraphTarget, LookupResult>?>(null)
     var creatingNoteTarget by mutableStateOf<Pair<LongPressedParagraphTarget, String>?>(null)
 

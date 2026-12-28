@@ -259,17 +259,48 @@ export function decodeReaderSettings(rawJson: string): ReaderSettings {
 }
 
 export type AnnotationType = 'BOOKMARK' | 'HIGHLIGHT';
-export type AnnotationColor = 'yellow' | 'blue' | 'green' | 'pink';
+export type AnnotationColor = 'yellow' | 'blue' | 'green' | 'pink' | 'purple';
+export type HighlightStyle = 'marker' | 'underline' | 'wave';
 
 export function normalizeAnnotationColor(raw?: string | null): AnnotationColor {
   if (raw === undefined || raw === null) {
     return 'yellow';
   }
   const norm = raw.trim().toLowerCase();
-  if (norm === 'blue' || norm === 'green' || norm === 'pink' || norm === 'yellow') {
+  if (norm === 'blue' || norm === 'green' || norm === 'pink' || norm === 'purple' || norm === 'yellow') {
     return norm;
   }
   return 'yellow';
+}
+
+export function normalizeHighlightStyle(raw?: string | null): HighlightStyle {
+  if (raw === undefined || raw === null) {
+    return 'marker';
+  }
+  const norm = raw.trim().toLowerCase();
+  if (norm === 'underline' || norm === 'wave' || norm === 'marker') {
+    return norm;
+  }
+  return 'marker';
+}
+
+export function normalizeHighlightTags(raw?: string[] | null): string[] {
+  if (raw === undefined || raw === null || raw.length === 0) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const cleaned = raw[i].trim().replace(/^#+/, '').trim().slice(0, 24);
+    if (cleaned.length > 0 && !seen.has(cleaned)) {
+      seen.add(cleaned);
+      out.push(cleaned);
+      if (out.length >= 8) {
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 export interface BookBookmarkRecord {
@@ -298,6 +329,10 @@ export interface HighlightNoteRecord {
   quoteText: string;
   noteText: string;
   color: AnnotationColor;
+  style?: HighlightStyle;
+  tags?: string[];
+  contextPrefix?: string;
+  contextSuffix?: string;
   createdAt: number;
   updatedAt: number;
   deleted: boolean;
@@ -378,7 +413,14 @@ export interface HighlightNoteDao {
   upsert(record: HighlightNoteRecord): Promise<void>;
   listActiveByBookId(bookId: string): Promise<HighlightNoteRecord[]>;
   listAllByBookId(bookId: string): Promise<HighlightNoteRecord[]>;
-  updateNoteAndColor(id: string, noteText: string, color: AnnotationColor, updatedAt: number): Promise<void>;
+  updateNoteAndColor(
+    id: string,
+    noteText: string,
+    color: AnnotationColor,
+    updatedAt: number,
+    style?: HighlightStyle,
+    tags?: string[],
+  ): Promise<void>;
   softDelete(id: string, updatedAt: number): Promise<void>;
   deleteByBookId(bookId: string): Promise<void>;
 }

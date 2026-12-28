@@ -58,7 +58,6 @@ internal fun OmniReaderBookshelfPaneHost(
     onOpenAllNotesLoaded: (List<HighlightNoteRecord>) -> Unit,
     onOpenTrialHistory: () -> Unit,
     onOpenLanTransfer: () -> Unit = {},
-    onOpenOpdsCatalog: () -> Unit = {},
     onClearActiveBook: () -> Unit,
 ) {
     BookshelfPane(
@@ -167,7 +166,6 @@ internal fun OmniReaderBookshelfPaneHost(
         isRefreshingUpdates = false,
         transferAndOpdsEnabled = featureModules.transferAndOpdsEnabled,
         onOpenLanTransfer = if (featureModules.transferAndOpdsEnabled) onOpenLanTransfer else null,
-        onOpenOpdsCatalog = if (featureModules.transferAndOpdsEnabled) onOpenOpdsCatalog else null,
         onCheckOnlineUpdates = {},
         onOpenAllNotes = {
             scope.launch {

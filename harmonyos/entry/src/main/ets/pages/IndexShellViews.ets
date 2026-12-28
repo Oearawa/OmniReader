@@ -4,14 +4,18 @@ import {
   BookshelfFilterState,
   CustomThemeRecord,
   FeatureModuleConfig,
+  HighlightNoteRecord,
   Locator,
+  NotesStatsSnapshot,
   ReaderSettings,
   ReplaceRuleRecord,
   TtsSkipRuleConfig,
+  computeNotesStatsSnapshot,
   computeReadingStatsSnapshot,
   createDefaultBookshelfFilterState,
   createDefaultReaderSettings,
   createDefaultTtsSkipRuleConfig,
+  createEmptyNotesStatsSnapshot,
   epochMsToLocalDateKey,
   sanitizeFeatureModuleConfig,
 } from 'core_model';
@@ -31,6 +35,7 @@ import {
   TtsSleepTimerController,
   TtsSleepTimerMode,
 } from '../tts';
+import { ReadingStatsTabView } from '../stats/ReadingStatsView';
 import { BookshelfTabView } from './BookshelfTabView';
 import { BackupUiState } from './HarmonySyncAndBackupService';
 import { IndexBookshelfController } from './IndexBookshelfController';
@@ -62,11 +67,11 @@ import { ReaderSessionHost } from './ReaderSessionHost';
 
 @Component
 export struct IndexMainTabHost {
-  @Prop selectedTabIndex: number = 0;
+  @Prop @Watch('onTabOrBooksChanged') selectedTabIndex: number = 0;
   @Prop tabSlideDirection: number = 0;
   @Prop topSafeAreaVp: number = 0;
   @StorageProp(OMNI_REDUCE_MOTION_STORAGE_KEY) reduceMotion: boolean = false;
-  @Prop books: Book[] = [];
+  @Prop @Watch('onTabOrBooksChanged') books: Book[] = [];
   @Prop cachedFilteredSortedBooks: Book[] = [];
   @Prop bookGroups: BookGroupRecord[] = [];
   @Prop bookshelfFilterState: BookshelfFilterState = createDefaultBookshelfFilterState();
@@ -104,7 +109,38 @@ export struct IndexMainTabHost {
   onOpenOverlay: (overlay: IndexActiveOverlay) => void = () => {};
   onOpenActionSheet: (book: Book) => void = () => {};
   onSelectSettingsSubPage: (sub: SettingsSubPage) => void = () => {};
+  @State private notesStatsSnapshot: NotesStatsSnapshot = createEmptyNotesStatsSnapshot();
+  @State private notesInitialBookId: string = '';
+
   onSelectTab: (index: number) => void = () => {};
+
+  aboutToAppear(): void {
+    this.reloadNotesStats();
+  }
+
+  private onTabOrBooksChanged(): void {
+    if (this.selectedTabIndex === 3 || this.selectedTabIndex === 2) {
+      this.reloadNotesStats();
+    }
+    if (this.selectedTabIndex === 2 && this.settingsSubPage === 'NONE') {
+      this.notesInitialBookId = '';
+    }
+  }
+
+  private reloadNotesStats(): void {
+    if (this.persistence === null) {
+      return;
+    }
+    this.persistence.getCoordinator().loadAllActiveHighlights(this.books).then((loaded: HighlightNoteRecord[]) => {
+      this.notesStatsSnapshot = computeNotesStatsSnapshot(loaded, this.books, epochMsToLocalDateKey(Date.now()));
+    }).catch(() => {});
+  }
+
+  private openNotesManagerForBook(bookId: string): void {
+    this.notesInitialBookId = bookId;
+    this.onSelectTab(2);
+    this.onSelectSettingsSubPage('NOTES_MANAGER');
+  }
 
   private fm(): FeatureModuleConfig {
     return sanitizeFeatureModuleConfig(this.readerSettings.featureModules);
@@ -167,14 +203,13 @@ export struct IndexMainTabHost {
             this.onOpenOverlay('BACKUP_DIALOG');
           },
           onOpenLanTransfer: (): void => this.onOpenOverlay('LAN_TRANSFER'),
-          onOpenOpdsCatalog: (): void => this.onOpenOverlay('OPDS_CATALOG'),
           onOpenReplaceRules: (): void => {
             this.settingsCtrl?.ensureReplaceRulesLoaded().catch(() => {});
             this.onOpenOverlay('REPLACE_RULES');
           },
           onCheckOnlineUpdates: (): void => {},
           isRefreshingUpdates: this.cloudSyncState.isRefreshingUpdates,
-          onOpenAllNotes: (): void => this.onOpenOverlay('ALL_NOTES'),
+          onOpenAllNotes: (): void => this.openNotesManagerForBook(''),
           onOpenTrialHistory: (): void => this.onOpenOverlay('TRIAL_HISTORY'),
           onExportAllNotes: (): void => {
             this.settingsCtrl?.ensureSyncService().launchAllBooksNotesExport();
@@ -182,6 +217,31 @@ export struct IndexMainTabHost {
           onOpenAssignGroupDialog: (): void => this.onOpenOverlay('ASSIGN_GROUP'),
           onOpenBatchDeleteConfirm: (): void => this.onOpenOverlay('BATCH_DELETE'),
         })
+        }
+        .width('100%')
+        .height('100%')
+        .transition(this.tabContentTransition())
+      } else if (this.selectedTabIndex === 3) {
+        Column() {
+          ReadingStatsTabView({
+            topSafeAreaVp: this.topSafeAreaVp,
+            snapshot: this.statsData.snapshot,
+            sessions: this.statsData.sessions,
+            notesStats: this.notesStatsSnapshot,
+            bookProgressJson: buildBookProgressJson(this.books),
+            onOpenBook: (bookId: string): void => {
+              const found = this.books.find((b: Book) => b.bookId === bookId);
+              if (found !== undefined) {
+                this.bookshelfCtrl?.openBookInWorkspace(found);
+              }
+            },
+            onOpenNotesManager: (): void => {
+              this.openNotesManagerForBook('');
+            },
+            onOpenNotesForBook: (bookId: string): void => {
+              this.openNotesManagerForBook(bookId);
+            },
+          })
         }
         .width('100%')
         .height('100%')
@@ -200,15 +260,37 @@ export struct IndexMainTabHost {
           webDavConfigured: this.cloudSyncState.webDavConfig !== null &&
             this.cloudSyncState.webDavConfig.baseUrl.trim().length > 0,
           cacheSizeLabel: formatCacheBytes(this.cacheSizeBytes),
-          appVersionLabel: 'v1.0.0',
+          appVersionLabel: 'v1.2.0',
+          books: this.books,
+          notesInitialBookId: this.notesInitialBookId,
+          persistenceCoordinator: this.persistence !== null ? this.persistence.getCoordinator() : null,
           credentialStore: this.settingsCtrl.getCredentialStore(),
+          onJumpToNote: (note: HighlightNoteRecord): void => {
+            const targetBook = this.books.find((b: Book) => b.bookId === note.bookId);
+            if (targetBook === undefined) {
+              this.settingsCtrl?.showToastBanner('该书籍已从书架移除，无法打开原文');
+              return;
+            }
+            const jumpLocator: Locator = {
+              format: targetBook.format,
+              chapterIndex: note.chapterIndex,
+              chapterTitle: note.chapterTitle,
+              charOffset: note.startCharOffset,
+              progressRatio: targetBook.progressRatio,
+              epubCfi: note.cfiRange ?? undefined,
+              anchorText: note.quoteText.substring(0, Math.min(32, note.quoteText.length)),
+            };
+            this.bookshelfCtrl?.openBookInWorkspace(targetBook, jumpLocator);
+          },
+          onExportBookMarkdown: (_title: string, md: string): void => {
+            this.settingsCtrl?.ensureSyncService().onExportMarkdownDirect(md);
+          },
           onBackToSettingsRoot: (): void => this.onSelectSettingsSubPage('NONE'),
           onSelectSettingsSubPage: (sub: SettingsSubPage): void => this.onSelectSettingsSubPage(sub),
           onOpenReplaceRules: (): void => {
             this.settingsCtrl?.ensureReplaceRulesLoaded().catch(() => {});
             this.onOpenOverlay('REPLACE_RULES');
           },
-          onOpenOpdsCatalog: (): void => this.onOpenOverlay('OPDS_CATALOG'),
           onExportLocalBackup: (): void => {
             this.settingsCtrl?.ensureSyncService().handleExportLocalBackup(this.backupUiState.preview);
           },
@@ -238,11 +320,14 @@ export struct IndexMainTabHost {
             this.onSelectSettingsSubPage('WEBDAV_SYNC');
           },
           onOpenLanTransfer: (): void => this.onOpenOverlay('LAN_TRANSFER'),
+          onImportLocalBook: (): void => {
+            this.bookshelfCtrl?.handleImportLocalTxt();
+          },
           onOpenLocalBackup: (): void => {
             this.settingsCtrl?.ensureSyncService().refreshBookshelfGroupsAndBackup(true, false).catch(() => {});
             this.onOpenOverlay('BACKUP_DIALOG');
           },
-          onOpenAllNotes: (): void => this.onOpenOverlay('ALL_NOTES'),
+          onOpenAllNotes: (): void => this.openNotesManagerForBook(''),
           onExportAllNotes: (): void => {
             this.settingsCtrl?.ensureSyncService().launchAllBooksNotesExport();
           },
@@ -312,6 +397,7 @@ export struct IndexShellOverlaysHost {
   onResetFilterState: (reset: BookshelfFilterState) => void = () => {};
   onAssignBooksDone: () => void = () => {};
   onClearExportMarkdown: () => void = () => {};
+  onOpenNotesManager: (bookId: string) => void = () => {};
 
   private fm(): FeatureModuleConfig {
     return sanitizeFeatureModuleConfig(this.readerSettings.featureModules);
@@ -348,6 +434,12 @@ export struct IndexShellOverlaysHost {
           },
           onExportAllNotes: () => {
             this.settingsCtrl?.ensureSyncService().launchAllBooksNotesExport();
+          },
+          onOpenNotesManager: () => {
+            this.onOpenNotesManager('');
+          },
+          onOpenNotesForBook: (bookId: string) => {
+            this.onOpenNotesManager(bookId);
           },
           onOpenDetails: (book: Book) => this.onOpenDetails(book),
           onTogglePin: (book: Book) => {

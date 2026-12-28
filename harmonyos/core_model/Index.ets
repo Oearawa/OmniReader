@@ -78,7 +78,10 @@ export {
   RawReaderSettingsInput,
   AnnotationType,
   AnnotationColor,
+  HighlightStyle,
   normalizeAnnotationColor,
+  normalizeHighlightStyle,
+  normalizeHighlightTags,
   BookBookmarkRecord,
   HighlightNoteRecord,
   BookmarkDao,
@@ -138,6 +141,26 @@ export {
   AllNotesBookGroup,
   groupAndFilterAllNotes,
 } from './src/main/ets/model/ReadingStatsAndSyncMerge';
+
+export {
+  NotesKindFilter,
+  NotesSortOrder,
+  NotesBookWorkspaceGroup,
+  DailyNoteBar,
+  NoteColorDistributionItem,
+  BookNotesRank,
+  NotesStatsSnapshot,
+  NoteTagSummary,
+  DailyReviewCandidate,
+  annotationColorLabel,
+  highlightStyleLabel,
+  collectAvailableNoteTags,
+  pickDailyReviewCandidates,
+  createEmptyNotesStatsSnapshot,
+  filterAndGroupNotesForWorkspace,
+  computeNotesStatsSnapshot,
+  formatBookNotesExportMarkdown,
+} from './src/main/ets/model/NotesWorkspaceModels';
 
 export {
   CachePolicy,

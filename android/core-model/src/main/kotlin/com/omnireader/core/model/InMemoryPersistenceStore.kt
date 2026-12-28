@@ -96,7 +96,11 @@ class InMemoryPersistenceStore : LocalPersistenceStore {
 
     override val highlightNotes: HighlightNoteDao = object : HighlightNoteDao {
         override suspend fun upsert(record: HighlightNoteRecord) {
-            highlightNoteMap[record.id] = record.copy(color = AnnotationColor.fromWireValue(record.color).wireValue)
+            highlightNoteMap[record.id] = record.copy(
+                color = AnnotationColor.fromWireValue(record.color).wireValue,
+                style = HighlightStyle.fromWireValue(record.style).wireValue,
+                tags = normalizeHighlightTags(record.tags),
+            )
         }
 
         override suspend fun listActiveByBookId(bookId: String): List<HighlightNoteRecord> =
@@ -109,11 +113,20 @@ class InMemoryPersistenceStore : LocalPersistenceStore {
                 .filter { it.bookId == bookId }
                 .sortedWith(compareBy<HighlightNoteRecord>({ it.chapterIndex }, { it.startCharOffset }, { it.createdAt }))
 
-        override suspend fun updateNoteAndColor(id: String, noteText: String, color: String, updatedAt: Long) {
+        override suspend fun updateNoteAndColor(
+            id: String,
+            noteText: String,
+            color: String,
+            updatedAt: Long,
+            style: String?,
+            tags: List<String>?,
+        ) {
             val existing = highlightNoteMap[id] ?: return
             highlightNoteMap[id] = existing.copy(
                 noteText = noteText,
                 color = AnnotationColor.fromWireValue(color).wireValue,
+                style = if (style != null) HighlightStyle.fromWireValue(style).wireValue else existing.style,
+                tags = if (tags != null) normalizeHighlightTags(tags) else existing.tags,
                 updatedAt = updatedAt,
             )
         }

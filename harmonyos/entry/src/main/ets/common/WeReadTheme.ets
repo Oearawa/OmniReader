@@ -1,5 +1,10 @@
 import { WeReadIconName, WeReadLineIcon } from './WeReadIcons';
-import { OMNI_SHAPES } from './OmniDesignTokens';
+import {
+  APP_THEME_STORAGE_KEY,
+  OMNI_SHAPES,
+  omniToWeReadPalette,
+  resolveOmniSurfacePalette,
+} from './OmniDesignTokens';
 
 export interface WeReadDesignTokenSpec {
   radiusCover: number;
@@ -78,7 +83,7 @@ export const WEREAD_DARK_PALETTE: WeReadPalette = {
 };
 
 export function getWeReadPalette(isDark: boolean): WeReadPalette {
-  return isDark ? WEREAD_DARK_PALETTE : WEREAD_LIGHT_PALETTE;
+  return omniToWeReadPalette(resolveOmniSurfacePalette(isDark));
 }
 
 export function weReadSubtleBorder(palette: WeReadPalette): string {
@@ -176,6 +181,7 @@ export struct WeReadPrimaryPillButton {
   @Prop label: string = '';
   @Prop leadingIcon: WeReadIconName | '' = '';
   @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   @Prop isEnabled: boolean = true;
   @Prop fillColor: string = '';
   @Prop buttonId: string = '';
@@ -183,7 +189,7 @@ export struct WeReadPrimaryPillButton {
   onTap: () => void = () => {};
 
   private pal(): WeReadPalette {
-    return getWeReadPalette(this.isDark);
+    return omniToWeReadPalette(resolveOmniSurfacePalette(this.isDark, this.appThemeId));
   }
 
   private resolvedFill(): string {
@@ -236,13 +242,14 @@ export struct WeReadTonalPillButton {
   @Prop active: boolean = false;
   @Prop isEnabled: boolean = true;
   @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   @Prop buttonId: string = '';
   @Prop accessibilityLabel: string = '';
   @Prop fullWidth: boolean = false;
   onTap: () => void = () => {};
 
   private pal(): WeReadPalette {
-    return getWeReadPalette(this.isDark);
+    return omniToWeReadPalette(resolveOmniSurfacePalette(this.isDark, this.appThemeId));
   }
 
   private resolvedFg(): string {
@@ -307,10 +314,11 @@ export struct WeReadSegmentedPillControl {
   @Prop options: SegmentedPillOption[] = [];
   @Prop selectedKey: string = '';
   @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   onSelect: (key: string) => void = () => {};
 
   private pal(): WeReadPalette {
-    return getWeReadPalette(this.isDark);
+    return omniToWeReadPalette(resolveOmniSurfacePalette(this.isDark, this.appThemeId));
   }
 
   build() {
@@ -337,7 +345,7 @@ export struct WeReadSegmentedPillControl {
         .onClick(() => {
           this.onSelect(opt.key);
         })
-      }, (opt: SegmentedPillOption) => `${opt.key}_${this.selectedKey === opt.key}_${this.isDark}`)
+      }, (opt: SegmentedPillOption) => `${opt.key}_${this.selectedKey === opt.key}_${this.isDark}_${this.appThemeId}`)
     }
     .width('100%')
     .padding(WEREAD_TOKENS.segmentedTrackPadding)
@@ -355,13 +363,14 @@ export struct WeReadPillSearchBar {
   @Prop query: string = '';
   @Prop placeholder: string = '搜索…';
   @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   @Prop inputId: string = '';
   onQueryChange: (next: string) => void = () => {};
   onSubmit: (() => void) | null = null;
   @State private isFocused: boolean = false;
 
   private pal(): WeReadPalette {
-    return getWeReadPalette(this.isDark);
+    return omniToWeReadPalette(resolveOmniSurfacePalette(this.isDark, this.appThemeId));
   }
 
   private glassFillHex(): string {
@@ -373,9 +382,9 @@ export struct WeReadPillSearchBar {
 
   private glassBorderHex(): string {
     if (this.isFocused) {
-      return this.isDark ? '#B34D9BFF' : '#8C2F80ED';
+      return this.pal().accent;
     }
-    return this.isDark ? '#22FFFFFF' : '#1C1A1918';
+    return this.pal().hairline;
   }
 
   private clearBadgeBgHex(): string {

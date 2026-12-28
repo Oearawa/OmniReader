@@ -59,6 +59,25 @@ val ALL_ANNOTATION_COLOR_OPTIONS: List<AnnotationColorOption> = listOf(
         fillDarkInt = packArgb(64, 244, 114, 182),
         underlineInt = packArgb(200, 236, 72, 153),
     ),
+    AnnotationColorOption(
+        wireValue = AnnotationColor.PURPLE.wireValue,
+        label = AnnotationColor.PURPLE.label,
+        swatchColor = Color(0xFFA78BFA),
+        fillLightInt = packArgb(82, 221, 214, 254),
+        fillDarkInt = packArgb(66, 167, 139, 250),
+        underlineInt = packArgb(210, 139, 92, 246),
+    ),
+)
+
+data class HighlightStyleOption(
+    val wireValue: String,
+    val label: String,
+)
+
+val ALL_HIGHLIGHT_STYLE_OPTIONS: List<HighlightStyleOption> = listOf(
+    HighlightStyleOption(wireValue = com.omnireader.core.model.HighlightStyle.UNDERLINE.wireValue, label = "直线"),
+    HighlightStyleOption(wireValue = com.omnireader.core.model.HighlightStyle.WAVE.wireValue, label = "波浪线"),
+    HighlightStyleOption(wireValue = com.omnireader.core.model.HighlightStyle.MARKER.wireValue, label = "马克笔"),
 )
 
 fun resolveAnnotationColorOption(raw: String?): AnnotationColorOption {
@@ -297,6 +316,97 @@ fun hitTestWordOrPhraseOnSpread(
     )
 }
 
+fun hitTestCharOffsetOnSpread(
+    snapshot: PageSpreadSnapshot?,
+    chapterText: String,
+    typography: TypographyConfig,
+    viewportWidthPx: Float,
+    tapXPx: Float,
+    tapYPx: Float,
+): Int {
+    if (snapshot == null || snapshot.pages.isEmpty() || chapterText.isEmpty() || viewportWidthPx <= 0f) {
+        return -1
+    }
+    val metrics = typography.resolveMetrics(viewportWidthPx)
+    val pageIdx = if (metrics.columnCount == 2 && snapshot.pages.size > 1 && tapXPx >= metrics.spineX) 1 else 0
+    val page = snapshot.pages.getOrNull(pageIdx) ?: return -1
+    if (page.lines.isEmpty()) return -1
+    val colOriginX = if (pageIdx == 1) metrics.rightColX else metrics.leftColX
+    val relY = tapYPx - (typography.safeTopPx + typography.paddingVerticalPx)
+
+    var bestLine: RenderedLine? = null
+    var bestDist = Float.MAX_VALUE
+    for (line in page.lines) {
+        val dist = abs(line.y - relY)
+        if (dist < bestDist) {
+            bestDist = dist
+            bestLine = line
+        }
+    }
+    val line = bestLine ?: return -1
+    val maxIdx = (chapterText.length - 1).coerceAtLeast(0)
+    return estimateCharOffsetInLine(line, tapXPx - colOriginX).coerceIn(0, maxIdx)
+}
+
+fun buildSelectionTargetFromOffsets(
+    snapshot: PageSpreadSnapshot?,
+    chapterText: String,
+    anchorOffset: Int,
+    currentOffset: Int,
+    anchorXPx: Float,
+    anchorYPx: Float,
+): LongPressedParagraphTarget? {
+    if (snapshot == null || chapterText.isEmpty()) return null
+    val maxIdx = (chapterText.length - 1).coerceAtLeast(0)
+    val a = anchorOffset.coerceIn(0, maxIdx)
+    val b = currentOffset.coerceIn(0, maxIdx)
+    var selStart = minOf(a, b)
+    var selEnd = (maxOf(a, b) + 1).coerceAtMost(chapterText.length)
+    while (selStart < selEnd && chapterText[selStart] == '\n') selStart++
+    while (selEnd > selStart && chapterText[selEnd - 1] == '\n') selEnd--
+    if (selEnd <= selStart) return null
+    val quote = chapterText.substring(selStart, selEnd).trim()
+    if (quote.isEmpty()) return null
+    return LongPressedParagraphTarget(
+        chapterIndex = snapshot.chapterIndex,
+        chapterTitle = snapshot.chapterTitle,
+        startCharOffset = selStart,
+        endCharOffset = selEnd,
+        quoteText = quote,
+        anchorXPx = anchorXPx,
+        anchorYPx = anchorYPx,
+    )
+}
+
+fun updateSelectionEndpointFromPoint(
+    target: LongPressedParagraphTarget,
+    isStartHandle: Boolean,
+    snapshot: PageSpreadSnapshot?,
+    chapterText: String,
+    typography: TypographyConfig,
+    viewportWidthPx: Float,
+    tapXPx: Float,
+    tapYPx: Float,
+): LongPressedParagraphTarget {
+    if (snapshot == null || chapterText.isEmpty()) return target
+    val hitIdx = hitTestCharOffsetOnSpread(snapshot, chapterText, typography, viewportWidthPx, tapXPx, tapYPx)
+    if (hitIdx < 0) return target
+    val maxIdx = (chapterText.length - 1).coerceAtLeast(0)
+    val anchorIdx = if (isStartHandle) {
+        (target.endCharOffset - 1).coerceIn(0, maxIdx)
+    } else {
+        target.startCharOffset.coerceIn(0, maxIdx)
+    }
+    return buildSelectionTargetFromOffsets(
+        snapshot = snapshot,
+        chapterText = chapterText,
+        anchorOffset = anchorIdx,
+        currentOffset = hitIdx,
+        anchorXPx = tapXPx,
+        anchorYPx = tapYPx,
+    ) ?: target
+}
+
 fun adjustSelectionRange(
     target: LongPressedParagraphTarget,
     chapterText: String,
@@ -402,6 +512,81 @@ fun computeSelectionRectsOnSpread(
     return rects
 }
 
+/**
+ * Computes a viewport-relative Y offset (in px) for the floating selection action bar
+ * so that it avoids overlapping the selected text rects and bottom drag handles.
+ */
+fun computeSelectionActionBarTopPx(
+    selectionRects: List<SelectionRect>,
+    barHeightPx: Float,
+    viewportHeightPx: Float,
+    topSafeInsetPx: Float,
+    bottomSafeInsetPx: Float,
+    gapPx: Float,
+    handleClearancePx: Float,
+): Float {
+    val safeTop = topSafeInsetPx + gapPx
+    val safeBottom = (viewportHeightPx - bottomSafeInsetPx - gapPx).coerceAtLeast(safeTop + barHeightPx)
+    if (selectionRects.isEmpty() || viewportHeightPx <= 0f) {
+        return (safeTop + gapPx * 4f).coerceAtMost((safeBottom - barHeightPx).coerceAtLeast(safeTop))
+    }
+    val minTop = selectionRects.minOf { it.topPx }
+    val maxBottom = selectionRects.maxOf { it.bottomPx }
+
+    // 1. Prefer strictly above the selection
+    val aboveTop = minTop - gapPx - barHeightPx
+    if (aboveTop >= safeTop) {
+        return aboveTop
+    }
+
+    // 2. Next prefer strictly below the bottom selection handles
+    val belowHandlesTop = maxBottom + handleClearancePx + gapPx
+    if (belowHandlesTop + barHeightPx <= safeBottom) {
+        return belowHandlesTop
+    }
+
+    // 3. Next prefer strictly below the selected text (even if handles are tight)
+    val belowTextTop = maxBottom + gapPx
+    if (belowTextTop + barHeightPx <= safeBottom) {
+        return belowTextTop
+    }
+
+    // 4. Fallback when selection spans almost the whole viewport: dock to the side with less overlap
+    val topDock = safeTop
+    val bottomDock = (safeBottom - barHeightPx).coerceAtLeast(safeTop)
+    val topOverlap = (minOf(topDock + barHeightPx, maxBottom) - maxOf(topDock, minTop)).coerceAtLeast(0f)
+    val bottomOverlap = (minOf(bottomDock + barHeightPx, maxBottom) - maxOf(bottomDock, minTop)).coerceAtLeast(0f)
+    return if (topOverlap <= bottomOverlap) topDock else bottomDock
+}
+
+fun shouldAutoTurnNextPageForSelection(
+    snapshot: PageSpreadSnapshot?,
+    chapterText: String,
+    typography: TypographyConfig,
+    viewportWidthPx: Float,
+    viewportHeightPx: Float,
+    pointerXPx: Float,
+    pointerYPx: Float,
+    edgeZonePx: Float,
+): Boolean {
+    if (snapshot == null || snapshot.pages.isEmpty() || chapterText.isEmpty() || viewportWidthPx <= 0f || viewportHeightPx <= 0f) {
+        return false
+    }
+    val spreadEnd = snapshot.pages.last().endCharOffset
+    if (spreadEnd >= chapterText.length) {
+        return false
+    }
+    val bottomTriggerY = viewportHeightPx - typography.safeBottomPx - typography.paddingVerticalPx - edgeZonePx
+    if (pointerYPx < bottomTriggerY) {
+        return false
+    }
+    val metrics = typography.resolveMetrics(viewportWidthPx)
+    if (metrics.columnCount >= 2 && snapshot.pages.size > 1 && pointerXPx < metrics.spineX) {
+        return false
+    }
+    return true
+}
+
 fun hasBookmarkOnSpread(
     bookmarks: List<BookBookmarkRecord>,
     chapterIndex: Int,
@@ -426,6 +611,308 @@ fun hasBookmarkOnSpread(
 fun formatAnnotationTime(epochMs: Long): String {
     if (epochMs <= 0L) return ""
     return SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(epochMs))
+}
+
+data class HighlightContextWindow(
+    val prefix: String,
+    val suffix: String,
+)
+
+fun extractHighlightContext(
+    chapterText: String,
+    startCharOffset: Int,
+    endCharOffset: Int,
+    windowLen: Int = 16,
+): HighlightContextWindow {
+    if (chapterText.isEmpty() || startCharOffset >= endCharOffset) {
+        return HighlightContextWindow("", "")
+    }
+    val safeStart = startCharOffset.coerceIn(0, chapterText.length)
+    val safeEnd = endCharOffset.coerceIn(safeStart, chapterText.length)
+    val pStart = (safeStart - windowLen).coerceAtLeast(0)
+    val sEnd = (safeEnd + windowLen).coerceAtMost(chapterText.length)
+    return HighlightContextWindow(
+        prefix = chapterText.substring(pStart, safeStart).replace("\r", "").replace("\n", " "),
+        suffix = chapterText.substring(safeEnd, sEnd).replace("\r", "").replace("\n", " "),
+    )
+}
+
+fun hitTestHighlightOnSpread(
+    snapshot: PageSpreadSnapshot?,
+    highlights: List<com.omnireader.core.model.HighlightNoteRecord>,
+    typography: TypographyConfig,
+    viewportWidthPx: Float,
+    tapXPx: Float,
+    tapYPx: Float,
+): com.omnireader.core.model.HighlightNoteRecord? {
+    if (snapshot == null || snapshot.pages.isEmpty() || highlights.isEmpty() || viewportWidthPx <= 0f) {
+        return null
+    }
+    val chapterHls = highlights.filter { !it.deleted && it.chapterIndex == snapshot.chapterIndex }
+    if (chapterHls.isEmpty()) return null
+    val padPx = 10f
+    for (hl in chapterHls) {
+        val rects = computeSelectionRectsOnSpread(
+            snapshot = snapshot,
+            typography = typography,
+            viewportWidthPx = viewportWidthPx,
+            startCharOffset = hl.startCharOffset,
+            endCharOffset = hl.endCharOffset,
+        )
+        for (i in rects.indices) {
+            val r = rects[i]
+            val extraRight = if (i == rects.lastIndex && hl.noteText.isNotBlank()) 28f else padPx
+            if (tapXPx >= r.leftPx - padPx && tapXPx <= r.rightPx + extraRight &&
+                tapYPx >= r.topPx - padPx && tapYPx <= r.bottomPx + padPx
+            ) {
+                return hl
+            }
+        }
+    }
+    return null
+}
+
+data class ReanchoredHighlightRange(
+    val startCharOffset: Int,
+    val endCharOffset: Int,
+    val healed: Boolean,
+)
+
+private fun scoreContextMatch(
+    chapterText: String,
+    candidateStart: Int,
+    candidateEnd: Int,
+    contextPrefix: String,
+    contextSuffix: String,
+    originalStart: Int,
+): Int {
+    var score = 0
+    if (contextPrefix.isNotEmpty() && candidateStart > 0) {
+        val normPrefix = contextPrefix.replace("\r", "").replace("\n", " ")
+        val lookLen = normPrefix.length.coerceAtMost(candidateStart)
+        val actual = chapterText.substring(candidateStart - lookLen, candidateStart).replace("\r", "").replace("\n", " ")
+        var matched = 0
+        var i = actual.length - 1
+        var j = normPrefix.length - 1
+        while (i >= 0 && j >= 0 && actual[i] == normPrefix[j]) {
+            matched++
+            i--
+            j--
+        }
+        score += matched * 3
+    }
+    if (contextSuffix.isNotEmpty() && candidateEnd < chapterText.length) {
+        val normSuffix = contextSuffix.replace("\r", "").replace("\n", " ")
+        val lookLen = normSuffix.length.coerceAtMost(chapterText.length - candidateEnd)
+        val actual = chapterText.substring(candidateEnd, candidateEnd + lookLen).replace("\r", "").replace("\n", " ")
+        var matched = 0
+        val limit = minOf(actual.length, normSuffix.length)
+        while (matched < limit && actual[matched] == normSuffix[matched]) {
+            matched++
+        }
+        score += matched * 3
+    }
+    score -= abs(candidateStart - originalStart) / 1000
+    return score
+}
+
+/**
+ * Resolves a highlight's [startCharOffset, endCharOffset) against [chapterText], self-healing
+ * drifted offsets via exact quote search + prefix/suffix context scoring, and falling back to
+ * whitespace-normalized matching when text purification or encoding changed spacing.
+ */
+fun resolveHighlightRangeInChapter(
+    chapterText: String,
+    note: com.omnireader.core.model.HighlightNoteRecord,
+): ReanchoredHighlightRange? {
+    if (chapterText.isEmpty()) return null
+    val len = chapterText.length
+    val quote = note.quoteText.trim()
+    val rawStart = note.startCharOffset
+    val rawEnd = note.endCharOffset
+
+    // 1. Fast path: exact match at stored offsets
+    if (rawStart in 0 until len && rawEnd in (rawStart + 1)..len) {
+        val slice = chapterText.substring(rawStart, rawEnd)
+        if (quote.isEmpty() || slice == quote || slice.trim() == quote) {
+            return ReanchoredHighlightRange(rawStart, rawEnd, healed = false)
+        }
+    }
+
+    // 2. Exact substring search with contextPrefix/contextSuffix scoring
+    if (quote.isNotEmpty()) {
+        var bestStart = -1
+        var bestScore = Int.MIN_VALUE
+        var searchFrom = 0
+        while (searchFrom <= len - quote.length) {
+            val found = chapterText.indexOf(quote, searchFrom)
+            if (found < 0) break
+            val score = scoreContextMatch(
+                chapterText = chapterText,
+                candidateStart = found,
+                candidateEnd = found + quote.length,
+                contextPrefix = note.contextPrefix,
+                contextSuffix = note.contextSuffix,
+                originalStart = rawStart,
+            )
+            if (score > bestScore) {
+                bestScore = score
+                bestStart = found
+            }
+            searchFrom = found + 1
+        }
+        if (bestStart >= 0) {
+            val healed = bestStart != rawStart || (bestStart + quote.length) != rawEnd
+            return ReanchoredHighlightRange(bestStart, bestStart + quote.length, healed = healed)
+        }
+
+        // 3. Whitespace-normalized fuzzy match with index mapping back to chapterText
+        val normQuote = quote.replace(Regex("\\s+"), " ").trim()
+        if (normQuote.length >= 2) {
+            val normChars = StringBuilder(len)
+            val indexMap = IntArray(len)
+            var outLen = 0
+            var prevSpace = false
+            for (i in 0 until len) {
+                val ch = chapterText[i]
+                if (ch.isWhitespace()) {
+                    if (!prevSpace && outLen > 0) {
+                        normChars.append(' ')
+                        indexMap[outLen++] = i
+                        prevSpace = true
+                    }
+                } else {
+                    normChars.append(ch)
+                    indexMap[outLen++] = i
+                    prevSpace = false
+                }
+            }
+            val normChapter = normChars.toString()
+            var bestOrigStart = -1
+            var bestOrigEnd = -1
+            var bestNormScore = Int.MIN_VALUE
+            var normFrom = 0
+            while (normFrom <= normChapter.length - normQuote.length) {
+                val found = normChapter.indexOf(normQuote, normFrom)
+                if (found < 0) break
+                val origStart = indexMap[found]
+                val lastNormIdx = (found + normQuote.length - 1).coerceAtMost(outLen - 1)
+                val origEnd = (indexMap[lastNormIdx] + 1).coerceAtMost(len)
+                val score = scoreContextMatch(
+                    chapterText = chapterText,
+                    candidateStart = origStart,
+                    candidateEnd = origEnd,
+                    contextPrefix = note.contextPrefix,
+                    contextSuffix = note.contextSuffix,
+                    originalStart = rawStart,
+                )
+                if (score > bestNormScore) {
+                    bestNormScore = score
+                    bestOrigStart = origStart
+                    bestOrigEnd = origEnd
+                }
+                normFrom = found + 1
+            }
+            if (bestOrigStart >= 0 && bestOrigEnd > bestOrigStart) {
+                return ReanchoredHighlightRange(bestOrigStart, bestOrigEnd, healed = true)
+            }
+        }
+    }
+
+    // 4. Clamped fallback
+    val clampedStart = rawStart.coerceIn(0, (len - 1).coerceAtLeast(0))
+    val clampedEnd = rawEnd.coerceIn(clampedStart + 1, len)
+    return if (clampedEnd > clampedStart) ReanchoredHighlightRange(clampedStart, clampedEnd, healed = false) else null
+}
+
+/**
+ * Returns highlights with drifted offsets for [chapterIndex] transparently re-anchored against [chapterText].
+ */
+fun reanchorChapterHighlights(
+    chapterText: String,
+    highlights: List<com.omnireader.core.model.HighlightNoteRecord>,
+    chapterIndex: Int,
+): List<com.omnireader.core.model.HighlightNoteRecord> {
+    if (chapterText.isEmpty() || highlights.isEmpty()) return highlights
+    var anyChanged = false
+    val out = ArrayList<com.omnireader.core.model.HighlightNoteRecord>(highlights.size)
+    for (hl in highlights) {
+        if (!hl.deleted && hl.chapterIndex == chapterIndex) {
+            val resolved = resolveHighlightRangeInChapter(chapterText, hl)
+            if (resolved != null && resolved.healed) {
+                anyChanged = true
+                out.add(hl.copy(startCharOffset = resolved.startCharOffset, endCharOffset = resolved.endCharOffset))
+                continue
+            }
+        }
+        out.add(hl)
+    }
+    return if (anyChanged) out else highlights
+}
+
+/**
+ * Extends [target]'s end offset past the end of [snapshot] into the following page in the same chapter.
+ */
+fun extendSelectionToNextPage(
+    target: LongPressedParagraphTarget,
+    chapterText: String,
+    snapshot: PageSpreadSnapshot?,
+): LongPressedParagraphTarget {
+    if (chapterText.isEmpty()) return target
+    val spreadEnd = snapshot?.pages?.lastOrNull()?.endCharOffset ?: target.endCharOffset
+    val baseEnd = maxOf(target.endCharOffset, spreadEnd).coerceIn(target.startCharOffset + 1, chapterText.length)
+    if (baseEnd >= chapterText.length) return target
+    // Extend to next sentence boundary within 120 chars, or +40 chars
+    var newEnd = (baseEnd + 1).coerceAtMost(chapterText.length)
+    val searchLimit = (baseEnd + 120).coerceAtMost(chapterText.length)
+    var foundSentence = false
+    while (newEnd < searchLimit) {
+        if (isSentenceEndChar(chapterText[newEnd - 1])) {
+            foundSentence = true
+            break
+        }
+        newEnd++
+    }
+    if (!foundSentence) {
+        newEnd = (baseEnd + 40).coerceAtMost(chapterText.length)
+    }
+    while (newEnd > target.startCharOffset + 1 && chapterText[newEnd - 1].isWhitespace()) newEnd--
+    if (newEnd <= target.endCharOffset) return target
+    val quote = chapterText.substring(target.startCharOffset.coerceAtLeast(0), newEnd).trim()
+    if (quote.isEmpty()) return target
+    return target.copy(endCharOffset = newEnd, quoteText = quote)
+}
+
+/**
+ * Extends [target]'s start offset before the start of [snapshot] into the preceding page in the same chapter.
+ */
+fun extendSelectionToPrevPage(
+    target: LongPressedParagraphTarget,
+    chapterText: String,
+    snapshot: PageSpreadSnapshot?,
+): LongPressedParagraphTarget {
+    if (chapterText.isEmpty()) return target
+    val spreadStart = snapshot?.pages?.firstOrNull()?.startCharOffset ?: target.startCharOffset
+    val baseStart = minOf(target.startCharOffset, spreadStart).coerceIn(0, (target.endCharOffset - 1).coerceAtLeast(0))
+    if (baseStart <= 0) return target
+    var newStart = (baseStart - 1).coerceAtLeast(0)
+    val searchLimit = (baseStart - 120).coerceAtLeast(0)
+    var foundSentence = false
+    while (newStart > searchLimit) {
+        if (isSentenceEndChar(chapterText[newStart - 1])) {
+            foundSentence = true
+            break
+        }
+        newStart--
+    }
+    if (!foundSentence) {
+        newStart = (baseStart - 40).coerceAtLeast(0)
+    }
+    while (newStart < target.endCharOffset - 1 && chapterText[newStart].isWhitespace()) newStart++
+    if (newStart >= target.startCharOffset) return target
+    val quote = chapterText.substring(newStart, target.endCharOffset.coerceAtMost(chapterText.length)).trim()
+    if (quote.isEmpty()) return target
+    return target.copy(startCharOffset = newStart, quoteText = quote)
 }
 
 fun copyTextToClipboard(context: Context, label: String, text: String): Boolean {

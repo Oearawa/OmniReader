@@ -1,5 +1,6 @@
 import { curves } from '@kit.ArkUI';
-import { SegmentedPillOption } from './WeReadTheme';
+import { SegmentedPillOption, WEREAD_TOKENS, WeReadTonalPillButton } from './WeReadTheme';
+import { WeReadIconName, WeReadLineIcon } from './WeReadIcons';
 import {
   APP_THEME_STORAGE_KEY,
   OMNI_LIGHT_SURFACE_PALETTE,
@@ -102,6 +103,7 @@ export function resolveOmniGlassSheetOptions(
 @Component
 export struct OmniGlassSheetSurface {
   @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   @Prop radiusVp: number = OMNI_SHAPES.radiusSheet;
   @BuilderParam content: () => void = this.emptyContent;
 
@@ -110,7 +112,7 @@ export struct OmniGlassSheetSurface {
   }
 
   private pal(): OmniSurfacePalette {
-    return resolveOmniSurfacePalette(this.isDark);
+    return resolveOmniSurfacePalette(this.isDark, this.appThemeId);
   }
 
   build() {
@@ -145,6 +147,7 @@ export struct OmniGlassSheetSurface {
 @Component
 export struct OmniGlassDialogCard {
   @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   @Prop widthPercent: string = '88%';
   @Prop maxWidthVp: number = 440;
   @Prop paddingVp: number = 20;
@@ -155,7 +158,7 @@ export struct OmniGlassDialogCard {
   }
 
   private pal(): OmniSurfacePalette {
-    return resolveOmniSurfacePalette(this.isDark);
+    return resolveOmniSurfacePalette(this.isDark, this.appThemeId);
   }
 
   build() {
@@ -262,6 +265,7 @@ export struct OmniMorphingPillTabs {
   @Prop options: SegmentedPillOption[] = [];
   @Prop selectedKey: string = '';
   @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   @Prop reduceMotion: boolean = false;
   @StorageProp(OMNI_REDUCE_MOTION_STORAGE_KEY) globalReduceMotion: boolean = false;
   onSelect: (key: string) => void = () => {};
@@ -269,7 +273,7 @@ export struct OmniMorphingPillTabs {
   @State private trackInnerWidthVp: number = 0;
 
   private palette(): OmniSurfacePalette {
-    return resolveOmniSurfacePalette(this.isDark);
+    return resolveOmniSurfacePalette(this.isDark, this.appThemeId);
   }
 
   private trackBgColor(): string {
@@ -357,7 +361,7 @@ export struct OmniMorphingPillTabs {
             .onClick(() => {
               this.onSelect(opt.key);
             })
-          }, (opt: SegmentedPillOption) => `${opt.key}_${this.selectedKey === opt.key}_${this.isDark}`)
+          }, (opt: SegmentedPillOption) => `${opt.key}_${this.selectedKey === opt.key}_${this.isDark}_${this.appThemeId}`)
         }
         .width('100%')
         .height(PILL_ITEM_HEIGHT_VP)
@@ -511,5 +515,232 @@ export struct OmniShimmerBox {
       .borderRadius(this.radiusVp)
       .backgroundColor(this.isDark ? '#2C2F36' : '#E7E4DC')
       .opacity(this.effectiveReduceMotion() ? 0.65 : this.shimmerOpacity)
+  }
+}
+
+function accentAlphaHex(accentHex: string, alphaHex: string): string {
+  const raw: string = accentHex.startsWith('#') && accentHex.length === 7
+    ? accentHex.substring(1)
+    : '2F80ED';
+  return `#${alphaHex}${raw}`;
+}
+
+@Component
+export struct OmniSectionHeader {
+  @Prop title: string = '';
+  @Prop trailingText: string = '';
+  @Prop hasTrailingAction: boolean = false;
+  @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
+  onTrailingTap: () => void = () => {};
+
+  private palette(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.isDark, this.appThemeId);
+  }
+
+  build() {
+    Row() {
+      Text(this.title)
+        .fontSize(12)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.palette().inkSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+      if (this.trailingText.length > 0) {
+        Text(this.trailingText)
+          .fontSize(12)
+          .fontWeight(this.hasTrailingAction ? FontWeight.Medium : FontWeight.Regular)
+          .fontColor(this.hasTrailingAction ? this.palette().accent : this.palette().inkMuted)
+          .maxLines(1)
+          .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+          .onClick(() => {
+            if (this.hasTrailingAction) {
+              this.onTrailingTap();
+            }
+          })
+      }
+    }
+    .width('100%')
+    .padding({ left: 4, right: 4 })
+    .alignItems(VerticalAlign.Center)
+  }
+}
+
+@Component
+export struct OmniMetricCell {
+  @Prop label: string = '';
+  @Prop value: string = '';
+  @Prop subtitle: string = '';
+  @Prop highlight: boolean = false;
+  @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
+
+  private palette(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.isDark, this.appThemeId);
+  }
+
+  private resolveBgColor(): string {
+    const p: OmniSurfacePalette = this.palette();
+    if (this.highlight) {
+      return accentAlphaHex(p.accent, p.isDark ? '29' : '1A');
+    }
+    return p.isDark ? p.paperElevated : p.paperCanvas;
+  }
+
+  private resolveBorderColor(): string {
+    const p: OmniSurfacePalette = this.palette();
+    if (this.highlight) {
+      return accentAlphaHex(p.accent, p.isDark ? '66' : '47');
+    }
+    return p.inkHairline;
+  }
+
+  build() {
+    Column({ space: 3 }) {
+      Text(this.label)
+        .fontSize(11)
+        .fontColor(this.palette().inkSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      Text(this.value)
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.highlight ? this.palette().accent : this.palette().inkPrimary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      if (this.subtitle.length > 0) {
+        Text(this.subtitle)
+          .fontSize(10)
+          .fontColor(this.palette().inkMuted)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+    .borderRadius(OMNI_SHAPES.radiusControl)
+    .backgroundColor(this.resolveBgColor())
+    .border({
+      width: OMNI_SHAPES.borderWidth,
+      color: this.resolveBorderColor(),
+    })
+  }
+}
+
+@Component
+export struct OmniFilterPill {
+  @Prop label: string = '';
+  @Prop selected: boolean = false;
+  @Prop leadingDotColor: string = '';
+  @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
+  onTap: () => void = () => {};
+
+  private palette(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.isDark, this.appThemeId);
+  }
+
+  private bgColor(): string {
+    const p: OmniSurfacePalette = this.palette();
+    if (this.selected) {
+      return accentAlphaHex(p.accent, p.isDark ? '33' : '1F');
+    }
+    return p.isDark ? p.paperElevated : p.paperSurface;
+  }
+
+  build() {
+    Row({ space: 6 }) {
+      if (this.leadingDotColor.length > 0) {
+        Row()
+          .width(8)
+          .height(8)
+          .borderRadius(4)
+          .backgroundColor(this.leadingDotColor)
+      }
+      Text(this.label)
+        .fontSize(12)
+        .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Regular)
+        .fontColor(this.selected ? this.palette().accent : this.palette().inkSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+    .borderRadius(OMNI_SHAPES.radiusPill)
+    .backgroundColor(this.bgColor())
+    .border({
+      width: OMNI_SHAPES.borderWidth,
+      color: this.selected ? this.palette().accent : this.palette().inkHairline,
+    })
+    .onClick(() => {
+      this.onTap();
+    })
+  }
+}
+
+@Component
+export struct OmniEmptyStateCard {
+  @Prop title: string = '';
+  @Prop subtitle: string = '';
+  @Prop iconName: WeReadIconName | '' = '';
+  @Prop actionLabel: string = '';
+  @Prop isDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
+  onAction: () => void = () => {};
+
+  private palette(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.isDark, this.appThemeId);
+  }
+
+  build() {
+    OmniGroupedCard({ isDark: this.isDark, paddingVp: 24 }) {
+      Column({ space: 8 }) {
+        if (this.iconName !== '') {
+          Row() {
+            WeReadLineIcon({
+              iconName: this.iconName,
+              iconSize: 22,
+              iconColor: this.palette().accent,
+              strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+            })
+          }
+          .width(44)
+          .height(44)
+          .borderRadius(22)
+          .backgroundColor(accentAlphaHex(this.palette().accent, this.palette().isDark ? '29' : '1A'))
+          .justifyContent(FlexAlign.Center)
+          .alignItems(VerticalAlign.Center)
+        }
+        Text(this.title)
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.palette().inkPrimary)
+          .textAlign(TextAlign.Center)
+        if (this.subtitle.length > 0) {
+          Text(this.subtitle)
+            .fontSize(12)
+            .lineHeight(18)
+            .fontColor(this.palette().inkSecondary)
+            .textAlign(TextAlign.Center)
+        }
+        if (this.actionLabel.length > 0) {
+          Row() {
+            WeReadTonalPillButton({
+              label: this.actionLabel,
+              active: true,
+              isDark: this.isDark,
+              onTap: () => {
+                this.onAction();
+              },
+            })
+          }
+          .margin({ top: 4 })
+        }
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Center)
+    }
   }
 }

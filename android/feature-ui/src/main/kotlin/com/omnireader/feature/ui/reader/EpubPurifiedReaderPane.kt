@@ -43,10 +43,12 @@ internal fun EpubPurifiedReaderPane(
     onViewRefChanged: (NativePageTurnView) -> Unit,
     onDismissOverlayOnDragCallback: () -> Unit,
     onOpenLightbox: (RenderedImageBlock) -> Unit,
+    onTapHighlight: ((HighlightNoteRecord) -> Unit)? = null,
     onDismissOverlayTap: () -> Unit,
     onToggleHudTap: () -> Unit,
     onBoundaryHitCallback: (Boolean) -> Unit,
     onLongPressParagraph: (LongPressedParagraphTarget) -> Unit,
+    onLongPressDragStateChange: ((Boolean) -> Unit)? = null,
     onUserNavigated: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -107,6 +109,21 @@ internal fun EpubPurifiedReaderPane(
                     if (hit != null) {
                         onOpenLightbox(hit)
                         true
+                    } else if (onTapHighlight != null && latestHighlights.isNotEmpty()) {
+                        val hlHit = hitTestHighlightOnSpread(
+                            snapshot = curState.frameSlots.current,
+                            highlights = latestHighlights,
+                            typography = curState.typography,
+                            viewportWidthPx = width.toFloat(),
+                            tapXPx = xPx,
+                            tapYPx = yPx,
+                        )
+                        if (hlHit != null) {
+                            onTapHighlight(hlHit)
+                            true
+                        } else {
+                            false
+                        }
                     } else {
                         false
                     }
@@ -119,6 +136,7 @@ internal fun EpubPurifiedReaderPane(
                     }
                 }
                 this.onBoundaryHit = onBoundaryHitCallback
+                var selectionAnchorOffset = -1
                 onLongPressPoint = { xPx, yPx ->
                     val curState = purifiedEngine.state.value
                     val target = hitTestWordOrPhraseOnSpread(
@@ -130,8 +148,76 @@ internal fun EpubPurifiedReaderPane(
                         tapYPx = yPx,
                     )
                     if (target != null) {
+                        val anchorIdx = hitTestCharOffsetOnSpread(
+                            snapshot = curState.frameSlots.current,
+                            chapterText = curState.currentChapterText,
+                            typography = curState.typography,
+                            viewportWidthPx = width.toFloat(),
+                            tapXPx = xPx,
+                            tapYPx = yPx,
+                        )
+                        selectionAnchorOffset = if (anchorIdx >= 0) anchorIdx else target.startCharOffset
+                        onLongPressDragStateChange?.invoke(true)
                         onLongPressParagraph(target)
                     }
+                }
+                var lastAutoNextPageMs = 0L
+                onLongPressMovePoint = { xPx, yPx ->
+                    if (selectionAnchorOffset >= 0) {
+                        val curState = purifiedEngine.state.value
+                        val hitIdx = hitTestCharOffsetOnSpread(
+                            snapshot = curState.frameSlots.current,
+                            chapterText = curState.currentChapterText,
+                            typography = curState.typography,
+                            viewportWidthPx = width.toFloat(),
+                            tapXPx = xPx,
+                            tapYPx = yPx,
+                        )
+                        if (hitIdx >= 0) {
+                            val updated = buildSelectionTargetFromOffsets(
+                                snapshot = curState.frameSlots.current,
+                                chapterText = curState.currentChapterText,
+                                anchorOffset = selectionAnchorOffset,
+                                currentOffset = hitIdx,
+                                anchorXPx = xPx,
+                                anchorYPx = yPx,
+                            )
+                            if (updated != null) {
+                                val nowMs = System.currentTimeMillis()
+                                val edgeZonePx = 44f * resources.displayMetrics.density
+                                if (hitIdx >= selectionAnchorOffset &&
+                                    nowMs - lastAutoNextPageMs >= 750L &&
+                                    shouldAutoTurnNextPageForSelection(
+                                        snapshot = curState.frameSlots.current,
+                                        chapterText = curState.currentChapterText,
+                                        typography = curState.typography,
+                                        viewportWidthPx = width.toFloat(),
+                                        viewportHeightPx = height.toFloat(),
+                                        pointerXPx = xPx,
+                                        pointerYPx = yPx,
+                                        edgeZonePx = edgeZonePx,
+                                    )
+                                ) {
+                                    lastAutoNextPageMs = nowMs
+                                    onLongPressParagraph(
+                                        extendSelectionToNextPage(
+                                            updated,
+                                            curState.currentChapterText,
+                                            curState.frameSlots.current,
+                                        ),
+                                    )
+                                    scope.launch { purifiedEngine.nextPage() }
+                                } else {
+                                    onLongPressParagraph(updated)
+                                }
+                            }
+                        }
+                    }
+                }
+                onLongPressEnd = {
+                    lastAutoNextPageMs = 0L
+                    selectionAnchorOffset = -1
+                    onLongPressDragStateChange?.invoke(false)
                 }
                 onCommitTurnSync = { forward ->
                     onUserNavigated()

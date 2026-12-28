@@ -8,6 +8,7 @@ import {
   FeatureModuleConfig,
   HighlightNoteRecord,
   HighlightRecord,
+  HighlightStyle,
   Locator,
   ReaderPageTurnMode,
   ReadingJumpPoint,
@@ -99,6 +100,7 @@ export struct EpubReaderOverlaysHost {
   @Prop extractedDir: string = '';
   @Prop longPressedParagraph: LongPressedParagraphTarget | null = null;
   @Prop selectionRects: SelectionRectVp[] = [];
+  @Prop isDraggingSelection: boolean = false;
   @Prop activeFootnoteForSelection: EpubFootnoteEntry | null = null;
   @Prop activeFootnotePopup: EpubFootnoteEntry | null = null;
   @Prop creatingNoteTarget: LongPressedParagraphTarget | null = null;
@@ -125,6 +127,7 @@ export struct EpubReaderOverlaysHost {
   onDismissLightbox: () => void = () => {};
   onDismissMarkdown: () => void = () => {};
   onShowBoundaryHint: (msg: string) => void = () => {};
+  onDragSelectionHandle: ((isStartHandle: boolean, xVp: number, yVp: number) => void) | null = null;
 
   build() {
     Stack({ alignContent: Alignment.Center }) {
@@ -285,7 +288,9 @@ export struct EpubReaderOverlaysHost {
         extractedDir: this.extractedDir,
         longPressedParagraph: this.longPressedParagraph,
         selectionRects: this.selectionRects,
+        isDraggingSelection: this.isDraggingSelection,
         showRangeControls: this.longPressedParagraph !== null,
+        showExtendNextPage: this.periphery !== null && this.periphery.canExtendSelectionNextPage(),
         activeFootnote: this.activeFootnoteForSelection,
         activeFootnotePopup: this.activeFootnotePopup,
         showFootnoteJumpAction: this.activeFootnotePopup !== null && this.activeFootnotePopup.chapterIndex !== this.currentSpineIndex,
@@ -296,10 +301,13 @@ export struct EpubReaderOverlaysHost {
         lightboxImageAltText: this.lightboxImageAltText,
         markdownPreview: this.markdownPreview,
         onDismissLongPress: () => { this.periphery?.dismissLongPress(); },
+        onDragSelectionHandle: this.onDragSelectionHandle,
         onAdjustSelectionRange: (startDelta: number, endDelta: number) => { this.periphery?.adjustSelection(startDelta, endDelta); },
         onExpandSelectionSentence: () => { this.periphery?.expandSelectionSentence(); },
         onExpandSelectionParagraph: () => { this.periphery?.expandSelectionParagraph(); },
+        onExtendSelectionNextPage: () => { this.periphery?.extendSelectionNextPage(); },
         onPickHighlightColor: (color: AnnotationColor) => { void this.periphery?.pickHighlightColor(color); },
+        onPickHighlightColorWithStyle: (color: AnnotationColor, style: HighlightStyle) => { void this.periphery?.pickHighlightColor(color, style); },
         onOpenWriteNote: () => { this.periphery?.openWriteNote(); },
         onLookupLongPress: () => { void this.periphery?.lookupLongPress(); },
         onOpenFootnote: () => { this.periphery?.openFootnote(); },
@@ -308,8 +316,14 @@ export struct EpubReaderOverlaysHost {
         onCopyLongPress: () => { this.periphery?.copyLongPress(); },
         onDismissCreatingNote: () => this.onDismissCreatingNote(),
         onConfirmCreatingNote: (noteText: string, color: AnnotationColor) => { void this.periphery?.confirmCreatingNote(noteText, color); },
+        onConfirmCreatingNoteFull: (noteText: string, color: AnnotationColor, style: HighlightStyle, tags: string[]) => { void this.periphery?.confirmCreatingNote(noteText, color, style, tags); },
         onDismissEditingHighlight: () => this.onDismissEditingHighlight(),
         onConfirmEditingHighlight: (noteText: string, color: AnnotationColor) => { void this.periphery?.confirmEditingHighlight(noteText, color); },
+        onConfirmEditingHighlightFull: (noteText: string, color: AnnotationColor, style: HighlightStyle, tags: string[]) => { void this.periphery?.confirmEditingHighlight(noteText, color, style, tags); },
+        onDeleteEditingHighlight: (target: HighlightNoteRecord) => {
+          this.onDismissEditingHighlight();
+          void this.periphery?.deleteHighlightNote(target);
+        },
         onSaveLookupToNote: () => { void this.periphery?.saveLookupToNote(); },
         onCopyLookupDefinition: () => { this.periphery?.copyLookupDefinition(); },
         onDismissLookup: () => { this.periphery?.dismissLookup(); },

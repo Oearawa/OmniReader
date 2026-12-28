@@ -28,6 +28,7 @@ import {
   PagedTurnDirection,
   hitTestSpreadIllustration,
 } from './HarmonyPagedFsm';
+import { hitTestHighlightOnSpread } from './ReaderAnnotationSupport';
 import {
   HarmonyPageOffscreenRasterizer,
   PageRasterRequest,
@@ -120,6 +121,10 @@ export struct HarmonyDualColumnPageHost {
   onDidStepPage: (forward: boolean) => void = () => {};
   onBoundaryHit: (isFirstPage: boolean) => void = () => {};
   onOpenLightbox: (relPath: string, altText: string) => void = () => {};
+  onTapHighlight: ((record: HighlightNoteRecord) => void) | null = null;
+  onLongPressPoint: ((xVp: number, yVp: number) => void) | null = null;
+  onLongPressMovePoint: ((xVp: number, yVp: number) => void) | null = null;
+  onLongPressEnd: (() => void) | null = null;
 
   @StorageProp(AUDIT_SCRUB_SEQ_KEY) @Watch('onAuditScrubSeqChanged') private auditScrubSeq: number = 0;
   @StorageProp(AUDIT_DRAG_PATH_SEQ_KEY) @Watch('onAuditDragPathSeqChanged') private auditDragPathSeq: number = 0;
@@ -152,6 +157,7 @@ export struct HarmonyDualColumnPageHost {
   private lastPanMs: number = 0;
   private instantVelX: number = 0;
   private isPanDragging: boolean = false;
+  private isLongPressSelecting: boolean = false;
   private activeFromBuf: RasterizedPageBuffer | null = null;
   private activeToBuf: RasterizedPageBuffer | null = null;
   private activeRenderMode: DualColumnCompositeMode = 'IDLE';
@@ -1151,6 +1157,20 @@ export struct HarmonyDualColumnPageHost {
       this.onOpenLightbox(imgHit.relPath, imgHit.altText);
       return;
     }
+    if (this.onTapHighlight !== null && this.highlightNotes.length > 0) {
+      const hlHit = hitTestHighlightOnSpread(
+        currentSpread,
+        this.highlightNotes,
+        this.engine.getState().typography,
+        w,
+        localX,
+        localY,
+      );
+      if (hlHit !== null) {
+        this.onTapHighlight(hlHit);
+        return;
+      }
+    }
     const modeWire = this.pageTurnMode === 'simulation' ? 'simulation' : 'slide';
     const delegate = createPageDelegate(modeWire);
     const rawAction = delegate.onTapZone(localX / w, localY / h, false, false);
@@ -1175,7 +1195,7 @@ export struct HarmonyDualColumnPageHost {
   }
 
   private handlePanStartCoords(x: number, y: number): void {
-    if (this.hasOverlayOpen()) {
+    if (this.hasOverlayOpen() || this.isLongPressSelecting) {
       return;
     }
     this.syncTelemetrySessionBoundary();
@@ -1209,7 +1229,7 @@ export struct HarmonyDualColumnPageHost {
   }
 
   private handlePanUpdateCoords(curX: number, curY: number, dx: number): void {
-    if (this.hasOverlayOpen() || !this.isPanDragging) {
+    if (this.hasOverlayOpen() || !this.isPanDragging || this.isLongPressSelecting) {
       return;
     }
     const w = Math.max(1, this.hostWidthVp);
@@ -1428,10 +1448,41 @@ export struct HarmonyDualColumnPageHost {
       const h = typeof newVal.height === 'number' ? newVal.height : Number(newVal.height);
       this.handleContainerSized(w, h);
     })
+    .onTouch((event: TouchEvent) => {
+      if (!this.isLongPressSelecting) {
+        return;
+      }
+      if (event.type === TouchType.Move) {
+        if (event.touches.length > 0) {
+          const t = event.touches[0];
+          if (this.onLongPressMovePoint !== null) {
+            this.onLongPressMovePoint(t.x, t.y);
+          }
+        }
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+        this.isLongPressSelecting = false;
+        if (this.onLongPressEnd !== null) {
+          this.onLongPressEnd();
+        }
+      }
+    })
     .priorityGesture(
       GestureGroup(
         GestureMode.Exclusive,
-        PanGesture({ fingers: 1, direction: PanDirection.All, distance: 1 })
+        LongPressGesture({ repeat: false, duration: 400 })
+          .onAction((event: GestureEvent) => {
+            if (this.hasOverlayOpen() || this.onLongPressPoint === null) {
+              return;
+            }
+            const finger = event.fingerList.length > 0 ? event.fingerList[0] : null;
+            if (finger === null) {
+              return;
+            }
+            this.isPanDragging = false;
+            this.isLongPressSelecting = true;
+            this.onLongPressPoint(finger.localX, finger.localY);
+          }),
+        PanGesture({ fingers: 1, direction: PanDirection.All, distance: 8 })
           .onActionStart((event: GestureEvent) => {
             this.handlePanStart(event);
           })

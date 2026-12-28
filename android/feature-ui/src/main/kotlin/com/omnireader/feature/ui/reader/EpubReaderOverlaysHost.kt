@@ -428,6 +428,8 @@ internal fun BoxScope.EpubReaderOverlaysHost(
         }
     }
 
+    val lastAutoNextPageMs = remember { longArrayOf(0L) }
+
     EpubSelectionAndNoteOverlays(
         context = context,
         isDark = state.renderConfig.theme == EpubTheme.DARK,
@@ -437,6 +439,11 @@ internal fun BoxScope.EpubReaderOverlaysHost(
         onDismissLongPress = { holder.longPressedParagraph = null },
         onPickColor = { activeLongPress, colorWire ->
             holder.longPressedParagraph = null
+            val (ctxPrefix, ctxSuffix) = extractHighlightContext(
+                purifiedState.currentChapterText,
+                activeLongPress.startCharOffset,
+                activeLongPress.endCharOffset,
+            )
             val newRecord = buildEpubHighlightRecord(
                 bookId = book.bookId,
                 bookFingerprint = bookFingerprint,
@@ -444,6 +451,28 @@ internal fun BoxScope.EpubReaderOverlaysHost(
                 noteText = "",
                 colorWire = colorWire,
                 now = System.currentTimeMillis(),
+                contextPrefix = ctxPrefix,
+                contextSuffix = ctxSuffix,
+            )
+            saveNewEpubHighlight(newRecord, "已添加划线", restoreLegacy = false)
+        },
+        onPickColorWithStyle = { activeLongPress, colorWire, styleWire ->
+            holder.longPressedParagraph = null
+            val (ctxPrefix, ctxSuffix) = extractHighlightContext(
+                purifiedState.currentChapterText,
+                activeLongPress.startCharOffset,
+                activeLongPress.endCharOffset,
+            )
+            val newRecord = buildEpubHighlightRecord(
+                bookId = book.bookId,
+                bookFingerprint = bookFingerprint,
+                target = activeLongPress,
+                noteText = "",
+                colorWire = colorWire,
+                now = System.currentTimeMillis(),
+                styleWire = styleWire,
+                contextPrefix = ctxPrefix,
+                contextSuffix = ctxSuffix,
             )
             saveNewEpubHighlight(newRecord, "已添加划线", restoreLegacy = false)
         },
@@ -474,6 +503,11 @@ internal fun BoxScope.EpubReaderOverlaysHost(
         onDismissCreatingNote = { holder.creatingNoteTarget = null },
         onConfirmCreatingNote = { target, noteText, colorWire ->
             holder.creatingNoteTarget = null
+            val (ctxPrefix, ctxSuffix) = extractHighlightContext(
+                purifiedState.currentChapterText,
+                target.startCharOffset,
+                target.endCharOffset,
+            )
             val rec = buildEpubHighlightRecord(
                 bookId = book.bookId,
                 bookFingerprint = bookFingerprint,
@@ -481,12 +515,78 @@ internal fun BoxScope.EpubReaderOverlaysHost(
                 noteText = noteText,
                 colorWire = colorWire,
                 now = System.currentTimeMillis(),
+                contextPrefix = ctxPrefix,
+                contextSuffix = ctxSuffix,
+            )
+            saveNewEpubHighlight(rec, "已保存想法", restoreLegacy = false)
+        },
+        onConfirmCreatingNoteFull = { target, noteText, colorWire, styleWire, tags ->
+            holder.creatingNoteTarget = null
+            val (ctxPrefix, ctxSuffix) = extractHighlightContext(
+                purifiedState.currentChapterText,
+                target.startCharOffset,
+                target.endCharOffset,
+            )
+            val rec = buildEpubHighlightRecord(
+                bookId = book.bookId,
+                bookFingerprint = bookFingerprint,
+                target = target,
+                noteText = noteText,
+                colorWire = colorWire,
+                now = System.currentTimeMillis(),
+                styleWire = styleWire,
+                tags = tags,
+                contextPrefix = ctxPrefix,
+                contextSuffix = ctxSuffix,
             )
             saveNewEpubHighlight(rec, "已保存想法", restoreLegacy = false)
         },
         selectionRects = activeEpubSelectionRects,
+        isDraggingSelection = holder.isDraggingSelection,
+        onDragSelectionHandle = { isStartHandle: Boolean, xPx: Float, yPx: Float ->
+            val curSel = holder.longPressedParagraph
+            if (curSel != null && purifiedViewportSize.width > 0) {
+                val updated = updateSelectionEndpointFromPoint(
+                    target = curSel,
+                    isStartHandle = isStartHandle,
+                    snapshot = purifiedState.frameSlots.current,
+                    chapterText = purifiedState.currentChapterText,
+                    typography = purifiedState.typography,
+                    viewportWidthPx = purifiedViewportSize.width.toFloat(),
+                    tapXPx = xPx,
+                    tapYPx = yPx,
+                )
+                val nowMs = System.currentTimeMillis()
+                val edgeZonePx = 44f * context.resources.displayMetrics.density
+                if ((!isStartHandle || updated.endCharOffset > curSel.endCharOffset) &&
+                    nowMs - lastAutoNextPageMs[0] >= 750L &&
+                    shouldAutoTurnNextPageForSelection(
+                        snapshot = purifiedState.frameSlots.current,
+                        chapterText = purifiedState.currentChapterText,
+                        typography = purifiedState.typography,
+                        viewportWidthPx = purifiedViewportSize.width.toFloat(),
+                        viewportHeightPx = purifiedViewportSize.height.toFloat(),
+                        pointerXPx = xPx,
+                        pointerYPx = yPx,
+                        edgeZonePx = edgeZonePx,
+                    )
+                ) {
+                    lastAutoNextPageMs[0] = nowMs
+                    holder.longPressedParagraph = extendSelectionToNextPage(
+                        updated,
+                        purifiedState.currentChapterText,
+                        purifiedState.frameSlots.current,
+                    )
+                    scope.launch { purifiedEngine.nextPage() }
+                } else {
+                    holder.longPressedParagraph = updated
+                }
+            }
+        },
         chapterTextForSelection = purifiedState.currentChapterText,
         onUpdateLongPressedParagraph = { holder.longPressedParagraph = it },
+        currentSpreadSnapshot = purifiedState.frameSlots.current,
+        onStepNextPageForSelection = { scope.launch { purifiedEngine.nextPage() } },
     )
 
     EpubReaderAuxOverlays(
@@ -519,6 +619,42 @@ internal fun BoxScope.EpubReaderOverlaysHost(
                 holder.annotationRevision++
                 engine.restoreHighlights(toLegacyHighlights(holder.highlightNotes))
                 showNoticeHint("已更新笔记")
+            }
+        },
+        onSaveEditHighlightFull = { editingNote, noteText, colorWire, styleWire, tags ->
+            val now = System.currentTimeMillis()
+            holder.editingHighlightTarget = null
+            scope.launch {
+                if (persistenceCoordinator != null) {
+                    persistenceCoordinator.updateHighlightNoteAndColor(editingNote.id, noteText, colorWire, now, styleWire, tags)
+                    holder.highlightNotes = persistenceCoordinator.loadHighlights(book.bookId)
+                } else {
+                    holder.highlightNotes = holder.highlightNotes.map { item ->
+                        if (item.id == editingNote.id) {
+                            item.copy(noteText = noteText, color = colorWire, style = styleWire, tags = tags, updatedAt = now)
+                        } else {
+                            item
+                        }
+                    }
+                }
+                holder.annotationRevision++
+                engine.restoreHighlights(toLegacyHighlights(holder.highlightNotes))
+                showNoticeHint("已更新笔记")
+            }
+        },
+        onDeleteEditHighlight = { editingNote ->
+            val now = System.currentTimeMillis()
+            holder.editingHighlightTarget = null
+            scope.launch {
+                if (persistenceCoordinator != null) {
+                    persistenceCoordinator.deleteHighlight(editingNote.id, now)
+                    holder.highlightNotes = persistenceCoordinator.loadHighlights(book.bookId)
+                } else {
+                    holder.highlightNotes = holder.highlightNotes.filterNot { it.id == editingNote.id }
+                }
+                holder.annotationRevision++
+                engine.restoreHighlights(toLegacyHighlights(holder.highlightNotes))
+                showNoticeHint("已删除划线")
             }
         },
         onDismissLookup = { holder.lookupTarget = null },

@@ -1,14 +1,10 @@
 import { systemDateTime } from '@kit.BasicServicesKit';
 import { common2D, drawing, text } from '@kit.ArkGraphics2D';
 import { image } from '@kit.ImageKit';
-import { HighlightNoteRecord } from 'core_model';
-import { PageSpreadSnapshot, RenderedPage, RichTextAlign, TypographyConfig, resolvePagedColumnMetrics } from 'engine_reader';
+import { HighlightNoteRecord, normalizeAnnotationColor, normalizeHighlightStyle } from 'core_model';
+import { InlineTextSpan, PageSpreadSnapshot, RenderedImageBlock, RenderedLine, RenderedPage, TypographyConfig, resolvePagedColumnMetrics } from 'engine_reader';
 import {
   BOOK_SPINE_GUTTER_WIDTH_VP,
-  DualColumnAnnotationContext,
-  DualColumnRenderBlock,
-  DualColumnTextSpan,
-  buildDualColumnBlocks,
   computeCenterSpinePeakAlpha,
 } from './DualColumnSpreadModel';
 import { EpubIllustrationPixelMapCache } from './EpubIllustrationLightbox';
@@ -89,15 +85,6 @@ function argbBytes(alphaByte: number, r: number, g: number, b: number): number {
   return (((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF)) >>> 0;
 }
 
-function resolveTextAlignEnum(align: RichTextAlign, isBodyRun: boolean): text.TextAlign {
-  if (align === 'CENTER') {
-    return text.TextAlign.CENTER;
-  }
-  if (align === 'RIGHT') {
-    return text.TextAlign.RIGHT;
-  }
-  return isBodyRun ? text.TextAlign.JUSTIFY : text.TextAlign.LEFT;
-}
 
 function resolveFontFamilies(fontFamilyCss: string | undefined): string[] {
   if (fontFamilyCss === undefined || fontFamilyCss.trim().length === 0) {
@@ -115,10 +102,56 @@ function buildHighlightSignature(notes: HighlightNoteRecord[], chapterIndex: num
   for (let i = 0; i < notes.length; i++) {
     const n = notes[i];
     if (!n.deleted && n.chapterIndex === chapterIndex) {
-      sig += `${n.startCharOffset}-${n.endCharOffset}:${n.color};`;
+      const st = normalizeHighlightStyle(n.style);
+      const hasNote = n.noteText.trim().length > 0 ? 1 : 0;
+      sig += `${n.startCharOffset}-${n.endCharOffset}:${n.color}:${st}:${hasNote};`;
     }
   }
   return sig;
+}
+
+function resolveHighlightFillArgb(colorRaw: string, isDark: boolean): number {
+  const c = normalizeAnnotationColor(colorRaw);
+  if (c === 'blue') {
+    return isDark ? 0x4038BDF8 : 0x52BAE6FD;
+  }
+  if (c === 'green') {
+    return isDark ? 0x404ADE80 : 0x52BBF7D0;
+  }
+  if (c === 'pink') {
+    return isDark ? 0x40F472B6 : 0x52FBCFE8;
+  }
+  if (c === 'purple') {
+    return isDark ? 0x42A78BFA : 0x52DDD6FE;
+  }
+  return isDark ? 0x44EAB308 : 0x58FEF08A;
+}
+
+function resolveHighlightStrokeArgb(colorRaw: string): number {
+  const c = normalizeAnnotationColor(colorRaw);
+  if (c === 'blue') {
+    return 0xC81B88EE;
+  }
+  if (c === 'green') {
+    return 0xC822C55E;
+  }
+  if (c === 'pink') {
+    return 0xC8EC4899;
+  }
+  if (c === 'purple') {
+    return 0xD28B5CF6;
+  }
+  return 0xC8EAB308;
+}
+
+function charVisualWeightForRaster(ch: string): number {
+  if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\u3000') {
+    return 0.36;
+  }
+  if (ch.charCodeAt(0) < 0x0080) {
+    return 0.54;
+  }
+  return 1.0;
 }
 
 export function buildDeterministicPageKey(req: PageRasterRequest): string {
@@ -178,6 +211,7 @@ export class HarmonyPageOffscreenRasterizer {
 
   private readonly fillBrush: drawing.Brush = new drawing.Brush();
   private readonly textBrush: drawing.Brush = new drawing.Brush();
+  private readonly strokePen: drawing.Pen = new drawing.Pen();
   private readonly linearSampling: drawing.SamplingOptions = new drawing.SamplingOptions(drawing.FilterMode.FILTER_MODE_LINEAR);
 
   constructor() {
@@ -185,6 +219,9 @@ export class HarmonyPageOffscreenRasterizer {
     this.fillBrush.setAlpha(255);
     this.textBrush.setAntiAlias(true);
     this.textBrush.setAlpha(255);
+    this.strokePen.setAntiAlias(true);
+    this.strokePen.setCapStyle(drawing.CapStyle.ROUND_CAP);
+    this.strokePen.setJoinStyle(drawing.JoinStyle.ROUND_JOIN);
   }
 
   getCached(key: string): RasterizedPageBuffer | null {
@@ -437,27 +474,225 @@ export class HarmonyPageOffscreenRasterizer {
     return entry;
   }
 
-  private hasChapterHighlights(req: PageRasterRequest): boolean {
+  private computeLineSpanPx(
+    line: RenderedLine,
+    localStart: number,
+    localEnd: number,
+    colLeftPx: number,
+    colWidthPx: number,
+    dpr: number,
+    fontSizePx: number,
+  ): [number, number] {
+    const textStr: string = line.text;
+    const rawLineWVp: number | undefined = line.isParagraphLastLine === true
+      ? (line.contentWidthPx ?? line.targetWidthPx)
+      : (line.targetWidthPx ?? line.contentWidthPx);
+    const lineWPx: number = Math.max(fontSizePx * 0.6, Math.min(colWidthPx, (rawLineWVp !== undefined && rawLineWVp > 0 ? rawLineWVp : textStr.length * (fontSizePx / Math.max(0.5, dpr))) * dpr));
+    if (textStr.length === 0) {
+      const left = colLeftPx + line.x * dpr;
+      return [left, Math.min(colLeftPx + colWidthPx, left + lineWPx)];
+    }
+    const safeStart = Math.max(0, Math.min(textStr.length, localStart));
+    const safeEnd = Math.max(safeStart, Math.min(textStr.length, localEnd));
+    let totalW = 0;
+    let startW = 0;
+    let endW = 0;
+    for (let i = 0; i < textStr.length; i++) {
+      const w = charVisualWeightForRaster(textStr.charAt(i));
+      totalW += w;
+      if (i < safeStart) {
+        startW += w;
+      }
+      if (i < safeEnd) {
+        endW += w;
+      }
+    }
+    const safeTotal = Math.max(0.1, totalW);
+    const left = Math.min(colLeftPx + colWidthPx, colLeftPx + line.x * dpr + (startW / safeTotal) * lineWPx);
+    const right = Math.min(colLeftPx + colWidthPx, Math.max(left + 6, colLeftPx + line.x * dpr + (endW / safeTotal) * lineWPx));
+    return [left, right];
+  }
+
+  private collectChapterHighlights(req: PageRasterRequest): HighlightNoteRecord[] {
     const ch = req.spread.chapterIndex;
-    if (req.searchPulseChapter === ch && req.searchPulseEnd > req.searchPulseStart) {
-      return true;
-    }
-    if (req.ttsHighlightChapter === ch && req.ttsHighlightEnd > req.ttsHighlightStart) {
-      return true;
-    }
+    const chapterHls: HighlightNoteRecord[] = [];
     for (let i = 0; i < req.highlightNotes.length; i++) {
       const n = req.highlightNotes[i];
       if (!n.deleted && n.chapterIndex === ch && n.endCharOffset > n.startCharOffset) {
-        return true;
+        chapterHls.push(n);
       }
     }
-    return false;
+    return chapterHls;
+  }
+
+  private drawHighlightDecoration(
+    canvas: drawing.Canvas,
+    hl: HighlightNoteRecord,
+    isLastLineOfHighlight: boolean,
+    leftX: number,
+    rightX: number,
+    baselineY: number,
+    fontSizePx: number,
+    colLeftPx: number,
+    colWidthPx: number,
+    isDark: boolean,
+  ): void {
+    const topY = baselineY - fontSizePx * 0.90;
+    const bottomY = baselineY + fontSizePx * 0.22;
+    const style = normalizeHighlightStyle(hl.style);
+    if (style === 'marker') {
+      this.fillBrush.setShaderEffect(null);
+      this.fillBrush.setColor(resolveHighlightFillArgb(hl.color, isDark));
+      canvas.attachBrush(this.fillBrush);
+      const rr = new drawing.RoundRect(
+        { left: leftX - 1.5, top: topY, right: rightX + 1.5, bottom: bottomY },
+        6,
+        6,
+      );
+      canvas.drawRoundRect(rr);
+      canvas.detachBrush();
+    } else if (style === 'underline') {
+      const lineY = baselineY + fontSizePx * 0.21;
+      this.strokePen.setColor(resolveHighlightStrokeArgb(hl.color));
+      this.strokePen.setStrokeWidth(Math.max(2.2, fontSizePx * 0.085));
+      canvas.attachPen(this.strokePen);
+      canvas.drawLine(leftX, lineY, rightX, lineY);
+      canvas.detachPen();
+    } else {
+      const waveY = baselineY + fontSizePx * 0.22;
+      const halfWave = Math.max(6, fontSizePx * 0.26);
+      const amp = Math.max(1.8, fontSizePx * 0.088);
+      const wavePath = new drawing.Path();
+      wavePath.moveTo(leftX, waveY);
+      let x = leftX;
+      let up = true;
+      while (x < rightX) {
+        const nextX = Math.min(rightX, x + halfWave);
+        const midX = (x + nextX) * 0.5;
+        const ctrlY = up ? waveY - amp : waveY + amp;
+        wavePath.quadTo(midX, ctrlY, nextX, waveY);
+        x = nextX;
+        up = !up;
+      }
+      this.strokePen.setColor(resolveHighlightStrokeArgb(hl.color));
+      this.strokePen.setStrokeWidth(Math.max(1.8, fontSizePx * 0.075));
+      canvas.attachPen(this.strokePen);
+      canvas.drawPath(wavePath);
+      canvas.detachPen();
+    }
+    if (isLastLineOfHighlight && hl.noteText.trim().length > 0) {
+      const badgeR = Math.max(5.5, fontSizePx * 0.17);
+      const cx = Math.min(colLeftPx + colWidthPx - badgeR, rightX + badgeR + 2.5);
+      const cy = baselineY - fontSizePx * 0.58;
+      this.fillBrush.setShaderEffect(null);
+      this.fillBrush.setColor(resolveHighlightStrokeArgb(hl.color));
+      canvas.attachBrush(this.fillBrush);
+      canvas.drawCircle(cx, cy, badgeR);
+      this.fillBrush.setColor(0xFFFFFFFF);
+      canvas.attachBrush(this.fillBrush);
+      canvas.drawCircle(cx, cy, badgeR * 0.36);
+      canvas.detachBrush();
+    }
+  }
+
+  private resolveParagraphRangeSpanPx(
+    paragraph: text.Paragraph,
+    line: RenderedLine,
+    localStart: number,
+    localEnd: number,
+    drawX: number,
+    colLeftPx: number,
+    colWidthPx: number,
+    dpr: number,
+    fontSizePx: number,
+  ): [number, number] {
+    const textLen = line.text.length;
+    const safeStart = Math.max(0, Math.min(textLen, localStart));
+    const safeEnd = Math.max(safeStart, Math.min(textLen, localEnd));
+    if (safeEnd > safeStart) {
+      try {
+        const boxes = paragraph.getRectsForRange(
+          { start: safeStart, end: safeEnd },
+          text.RectWidthStyle.TIGHT,
+          text.RectHeightStyle.INCLUDE_LINE_SPACE_MIDDLE,
+        );
+        if (boxes.length > 0) {
+          let minL = boxes[0].rect.left;
+          let maxR = boxes[0].rect.right;
+          for (let i = 1; i < boxes.length; i++) {
+            const r = boxes[i].rect;
+            if (r.left < minL) {
+              minL = r.left;
+            }
+            if (r.right > maxR) {
+              maxR = r.right;
+            }
+          }
+          if (Number.isFinite(minL) && Number.isFinite(maxR) && maxR > minL) {
+            const left = Math.max(colLeftPx, Math.min(colLeftPx + colWidthPx, drawX + minL));
+            const right = Math.max(left + 4, Math.min(colLeftPx + colWidthPx, drawX + maxR));
+            return [left, right];
+          }
+        }
+      } catch {
+        // Fallback to approximate span below
+      }
+    }
+    return this.computeLineSpanPx(line, safeStart, safeEnd, colLeftPx, colWidthPx, dpr, fontSizePx);
+  }
+
+  private measureTextBlobSpanPx(
+    line: RenderedLine,
+    localStart: number,
+    localEnd: number,
+    colLeftPx: number,
+    colWidthPx: number,
+    dpr: number,
+    fontSizePx: number,
+    cached: CachedFontEntry,
+  ): [number, number] {
+    const textStr: string = line.text;
+    const safeStart = Math.max(0, Math.min(textStr.length, localStart));
+    const safeEnd = Math.max(safeStart, Math.min(textStr.length, localEnd));
+    if (textStr.length === 0) {
+      return this.computeLineSpanPx(line, safeStart, safeEnd, colLeftPx, colWidthPx, dpr, fontSizePx);
+    }
+    const font = cached.font;
+    const advCache = cached.charAdvanceCache;
+    const cjkAdv = cached.cjkAdvancePx;
+    let startOffsetPx = 0;
+    let endOffsetPx = 0;
+    for (let i = 0; i < safeEnd; i++) {
+      const code = textStr.charCodeAt(i);
+      let adv: number | undefined;
+      if (code >= 0x4E00 && code <= 0x9FFF) {
+        adv = cjkAdv;
+      } else {
+        adv = advCache.get(code);
+        if (adv === undefined) {
+          adv = font.measureSingleCharacter(textStr.charAt(i));
+          if (advCache.size < 2048) {
+            advCache.set(code, adv);
+          }
+        }
+      }
+      const step = adv > 0 ? adv : fontSizePx;
+      if (i < safeStart) {
+        startOffsetPx += step;
+      }
+      endOffsetPx += step;
+    }
+    const xPx = colLeftPx + line.x * dpr;
+    const left = Math.max(colLeftPx, Math.min(colLeftPx + colWidthPx, xPx + startOffsetPx));
+    const right = Math.max(left + 4, Math.min(colLeftPx + colWidthPx, xPx + endOffsetPx));
+    return [left, right];
   }
 
   private tryDrawColumnViaTextBlob(
     canvas: drawing.Canvas,
     fontCollection: text.FontCollection,
     page: RenderedPage,
+    req: PageRasterRequest,
     colLeftPx: number,
     colTopPx: number,
     colWidthPx: number,
@@ -469,14 +704,16 @@ export class HarmonyPageOffscreenRasterizer {
     metaColor: common2D.Color,
     fontFamilies: string[],
     hasCustomFont: boolean,
-    hasHighlights: boolean,
+    isDark: boolean,
   ): boolean {
     const hasImages = page.images !== undefined && page.images.length > 0;
-    if (hasCustomFont || hasHighlights || hasImages) {
+    if (hasCustomFont || hasImages) {
       return false;
     }
-    // Check eligibility: allow plain BODY/PARAGRAPH lines via TextBlob and plain H1/H2/H3/HR lines inline,
-    // while cleanly falling back to `drawColumnBlocks` for quotes, captions, or inline rich spans.
+    const baseLsPx = typo.letterSpacingVp * dpr;
+    // Check eligibility: only allow zero-extra-spacing plain BODY/PARAGRAPH lines via TextBlob.makeFromString
+    // (avoiding makeFromPosText UTF-8 byte-length divergence on justified CJK lines), so justified lines,
+    // custom fonts, quotes, captions, and inline rich spans all route cleanly to `drawColumnLinesViaParagraph`.
     for (let i = 0; i < page.lines.length; i++) {
       const ln = page.lines[i];
       const hasInline = ln.inlineSpans !== undefined && ln.inlineSpans.length > 0;
@@ -484,11 +721,12 @@ export class HarmonyPageOffscreenRasterizer {
         return false;
       }
       const kind = (ln.blockKind ?? 'BODY').trim().toUpperCase();
-      if (kind === 'HR') {
+      if (kind === 'HR' || kind === 'H1' || kind === 'H2' || kind === 'H3') {
         continue;
       }
-      if (kind === 'H1' || kind === 'H2' || kind === 'H3') {
-        continue;
+      const extraLsPx = (ln.extraLetterSpacingVp ?? 0) * dpr + baseLsPx;
+      if (Math.abs(extraLsPx) > 0.15 && ln.text.length > 1) {
+        return false;
       }
       if (!shouldUseTextBlobFastPath({
         blockKind: kind,
@@ -496,7 +734,7 @@ export class HarmonyPageOffscreenRasterizer {
         isBold: ln.isBold === true,
         isMetaColor: false,
         hasCustomFont,
-        hasHighlights,
+        hasHighlights: false,
         hasEllipsis: false,
         hasImages,
         fontScale: ln.fontScale ?? 1,
@@ -509,9 +747,11 @@ export class HarmonyPageOffscreenRasterizer {
       const fontSizePx = Math.max(1, typo.fontSizeVp * dpr);
       const cached = this.getOrCreateFont(fontSizePx);
       const font = cached.font;
-      const advCache = cached.charAdvanceCache;
       const descent = cached.metrics.descent;
-      const baseLineStepPx = Math.max(1, typo.fontSizeVp * 1.25 * typo.lineSpacingMultiplier) * dprY;
+      const ch = req.spread.chapterIndex;
+      const chapterHls = this.collectChapterHighlights(req);
+      const hasSearch = req.searchPulseChapter === ch && req.searchPulseEnd > req.searchPulseStart;
+      const hasTts = req.ttsHighlightChapter === ch && req.ttsHighlightEnd > req.ttsHighlightStart;
       this.textBrush.setShaderEffect(null);
       this.textBrush.setColor(common2DToArgbInt(textColor));
       this.textBrush.setAlpha(255);
@@ -526,13 +766,10 @@ export class HarmonyPageOffscreenRasterizer {
         drawing.ClipOp.INTERSECT,
         false,
       );
-      canvas.attachBrush(this.textBrush);
-      const baseLsPx = typo.letterSpacingVp * dpr;
       for (let i = 0; i < page.lines.length; i++) {
         const ln = page.lines[i];
         const kind = (ln.blockKind ?? 'BODY').trim().toUpperCase();
         if (kind === 'HR') {
-          canvas.detachBrush();
           const ruleW = colWidthPx * 0.44;
           const ruleLeft = colLeftPx + (colWidthPx - ruleW) * 0.5;
           const ruleH = Math.max(1, dpr);
@@ -547,14 +784,12 @@ export class HarmonyPageOffscreenRasterizer {
           canvas.attachBrush(this.fillBrush);
           canvas.drawRect(ruleLeft, ruleY, ruleLeft + ruleW, ruleY + ruleH);
           canvas.detachBrush();
-          canvas.attachBrush(this.textBrush);
           continue;
         }
         if (ln.text.length === 0) {
           continue;
         }
         if (kind === 'H1' || kind === 'H2' || kind === 'H3') {
-          canvas.detachBrush();
           const hScale = ln.fontScale ?? (kind === 'H1' ? 1.35 : (kind === 'H2' ? 1.2 : 1.1));
           const hFontPx = Math.max(1, typo.fontSizeVp * hScale * dpr);
           const hStyle: text.TextStyle = {
@@ -573,47 +808,65 @@ export class HarmonyPageOffscreenRasterizer {
           const hb = new text.ParagraphBuilder(hpStyle, fontCollection);
           hb.addText(ln.text);
           const hp = hb.build();
-          const availW = Math.max(1, colWidthPx - ln.x * dpr);
-          hp.layoutSync(availW);
-          const hpH = hp.getHeight();
-          const hTopY = colTopPx + ln.y * dprY - Math.min(hpH, baseLineStepPx * hScale) * 0.88;
-          hp.paint(canvas, colLeftPx + ln.x * dpr, hTopY);
-          canvas.attachBrush(this.textBrush);
+          const drawX = colLeftPx + ln.x * dpr;
+          hp.layoutSync(Math.max(colWidthPx * 2, (colWidthPx - ln.x * dpr) * 2));
+          const hTargetBaselineY = colTopPx + ln.y * dprY - hFontPx * 0.08;
+          const hAlphaBaseline = hp.getAlphabeticBaseline();
+          const hTopY = hAlphaBaseline > 0 ? (hTargetBaselineY - hAlphaBaseline) : (hTargetBaselineY - hp.getHeight() * 0.82);
+          for (let hi = 0; hi < chapterHls.length; hi++) {
+            const hl = chapterHls[hi];
+            if (hl.startCharOffset >= ln.endCharOffset || hl.endCharOffset <= ln.startCharOffset) {
+              continue;
+            }
+            const localStart = Math.max(0, Math.min(ln.text.length, hl.startCharOffset - ln.startCharOffset));
+            const localEnd = Math.max(localStart, Math.min(ln.text.length, hl.endCharOffset - ln.startCharOffset));
+            if (localEnd <= localStart) {
+              continue;
+            }
+            const span = this.resolveParagraphRangeSpanPx(hp, ln, localStart, localEnd, drawX, colLeftPx, colWidthPx, dpr, hFontPx);
+            this.drawHighlightDecoration(canvas, hl, hl.endCharOffset <= ln.endCharOffset, span[0], span[1], hTargetBaselineY, hFontPx, colLeftPx, colWidthPx, isDark);
+          }
+          hp.paint(canvas, drawX, hTopY);
           continue;
         }
         const xPx = colLeftPx + ln.x * dpr;
         const baselineY = colTopPx + ln.y * dprY - descent * 0.35;
-        const extraLsPx = (ln.extraLetterSpacingVp ?? 0) * dpr + baseLsPx;
-        if (Math.abs(extraLsPx) > 0.15 && ln.text.length > 1) {
-          const points: common2D.Point[] = [];
-          let cx = xPx;
-          const cjkAdv = cached.cjkAdvancePx;
-          for (let c = 0; c < ln.text.length; c++) {
-            points.push({ x: cx, y: baselineY });
-            const code = ln.text.charCodeAt(c);
-            let adv: number | undefined;
-            if (code >= 0x4E00 && code <= 0x9FFF) {
-              adv = cjkAdv;
-            } else {
-              adv = advCache.get(code);
-              if (adv === undefined) {
-                const ch = ln.text.charAt(c);
-                adv = font.measureSingleCharacter(ch);
-                if (advCache.size < 2048) {
-                  advCache.set(code, adv);
-                }
-              }
-            }
-            cx += (adv > 0 ? adv : fontSizePx) + extraLsPx;
+        const topY = baselineY - fontSizePx * 0.90;
+        const bottomY = baselineY + fontSizePx * 0.22;
+        for (let hi = 0; hi < chapterHls.length; hi++) {
+          const hl = chapterHls[hi];
+          if (hl.startCharOffset >= ln.endCharOffset || hl.endCharOffset <= ln.startCharOffset) {
+            continue;
           }
-          const blob = drawing.TextBlob.makeFromPosText(ln.text, points.length, points, font);
-          canvas.drawTextBlob(blob, 0, 0);
-        } else {
-          const blob = drawing.TextBlob.makeFromString(ln.text, font, drawing.TextEncoding.TEXT_ENCODING_UTF8);
-          canvas.drawTextBlob(blob, xPx, baselineY);
+          const localStart = Math.max(0, Math.min(ln.text.length, hl.startCharOffset - ln.startCharOffset));
+          const localEnd = Math.max(localStart, Math.min(ln.text.length, hl.endCharOffset - ln.startCharOffset));
+          if (localEnd <= localStart) {
+            continue;
+          }
+          const span = this.measureTextBlobSpanPx(ln, localStart, localEnd, colLeftPx, colWidthPx, dpr, fontSizePx, cached);
+          this.drawHighlightDecoration(canvas, hl, hl.endCharOffset <= ln.endCharOffset, span[0], span[1], baselineY, fontSizePx, colLeftPx, colWidthPx, isDark);
         }
+        if (hasTts && req.ttsHighlightStart < ln.endCharOffset && req.ttsHighlightEnd > ln.startCharOffset) {
+          const span = this.measureTextBlobSpanPx(ln, 0, ln.text.length, colLeftPx, colWidthPx, dpr, fontSizePx, cached);
+          this.fillBrush.setShaderEffect(null);
+          this.fillBrush.setColor(isDark ? 0x2A3B9EFF : 0x1A1B88EE);
+          canvas.attachBrush(this.fillBrush);
+          canvas.drawRect(span[0] - 2, topY, span[1] + 2, bottomY);
+          canvas.detachBrush();
+        }
+        if (hasSearch && req.searchPulseStart < ln.endCharOffset && req.searchPulseEnd > ln.startCharOffset) {
+          const span = this.measureTextBlobSpanPx(ln, 0, ln.text.length, colLeftPx, colWidthPx, dpr, fontSizePx, cached);
+          this.fillBrush.setShaderEffect(null);
+          this.fillBrush.setColor(0x421B88EE);
+          canvas.attachBrush(this.fillBrush);
+          canvas.drawRect(span[0] - 3, topY, span[1] + 3, bottomY);
+          canvas.detachBrush();
+        }
+        canvas.attachBrush(this.textBrush);
+        const blob = drawing.TextBlob.makeFromString(ln.text, font, drawing.TextEncoding.TEXT_ENCODING_UTF8);
+        canvas.drawTextBlob(blob, xPx, baselineY);
+        canvas.detachBrush();
       }
-      canvas.detachBrush();
       canvas.restore();
       return true;
     } catch {
@@ -779,27 +1032,19 @@ export class HarmonyPageOffscreenRasterizer {
       );
 
       // 3. Body columns (1-col full-width OR 2-col side-by-side)
-      const annCtx: DualColumnAnnotationContext = {
-        highlights: req.highlightNotes,
-        searchPulseChapter: req.searchPulseChapter,
-        searchPulseStart: req.searchPulseStart,
-        searchPulseEnd: req.searchPulseEnd,
-        ttsHighlightChapter: req.ttsHighlightChapter,
-        ttsHighlightStart: req.ttsHighlightStart,
-        ttsHighlightEnd: req.ttsHighlightEnd,
-        isDark,
-      };
+      // Both paths render each paginated `RenderedLine` at its exact `(ln.x, ln.y)` coordinate
+      // and draw highlights from the exact same line geometry, preventing paragraph-spacing
+      // or line-rewrap drift between text and annotations.
       const maxCols = Math.min(colCount, req.spread.pages.length);
       const hasCustomFont = fontFamilies.length > 0;
-      const hasHighlights = this.hasChapterHighlights(req);
       for (let colIdx = 0; colIdx < maxCols; colIdx++) {
         const page: RenderedPage = req.spread.pages[colIdx];
         const colLeftPx = colIdx === 1 ? rightColPx : leftColPx;
-        // Fast path: draw plain body lines directly via `drawing.TextBlob` (bypasses ParagraphBuilder relayout)
         if (this.tryDrawColumnViaTextBlob(
           canvas,
           fontCollection,
           page,
+          req,
           colLeftPx,
           bodyTopPx,
           colWidthPx,
@@ -811,15 +1056,15 @@ export class HarmonyPageOffscreenRasterizer {
           metaColor,
           fontFamilies,
           hasCustomFont,
-          hasHighlights,
+          isDark,
         )) {
           continue;
         }
-        const blocks = buildDualColumnBlocks(page, typo, annCtx);
-        this.drawColumnBlocks(
+        this.drawColumnLinesViaParagraph(
           canvas,
           fontCollection,
-          blocks,
+          page,
+          req,
           colLeftPx,
           bodyTopPx,
           colWidthPx,
@@ -987,10 +1232,11 @@ export class HarmonyPageOffscreenRasterizer {
     canvas.restore();
   }
 
-  private drawColumnBlocks(
+  private drawColumnLinesViaParagraph(
     canvas: drawing.Canvas,
     fontCollection: text.FontCollection,
-    blocks: DualColumnRenderBlock[],
+    page: RenderedPage,
+    req: PageRasterRequest,
     colLeftPx: number,
     colTopPx: number,
     colWidthPx: number,
@@ -1016,21 +1262,92 @@ export class HarmonyPageOffscreenRasterizer {
       false,
     );
 
-    const baseLineStepVp = Math.max(1, typo.fontSizeVp * 1.25 * typo.lineSpacingMultiplier);
-    const baseLineStepPx = baseLineStepVp * dprY;
-    const paraSpacingPx = typo.paragraphSpacingVp * dprY;
-    let cursorY = colTopPx;
-
-    for (let i = 0; i < blocks.length; i++) {
-      const block = blocks[i];
-      if (cursorY > colTopPx + colHeightPx + baseLineStepPx) {
-        break;
+    const images: RenderedImageBlock[] = page.images ?? [];
+    for (let ii = 0; ii < images.length; ii++) {
+      const img = images[ii];
+      const imgW = Math.max(1, Math.min(colWidthPx, img.width * dpr));
+      const imgH = Math.max(1, img.height * dprY);
+      const imgLeft = colLeftPx + (colWidthPx - imgW) * 0.5;
+      const imgTop = colTopPx + img.y * dprY;
+      const dstRect: common2D.Rect = {
+        left: imgLeft,
+        top: imgTop,
+        right: imgLeft + imgW,
+        bottom: imgTop + imgH,
+      };
+      const cachedPm =
+        illustrationCache !== null && img.relPath.length > 0
+          ? illustrationCache.getCachedPixelMap(img.relPath, img.width, img.height)
+          : null;
+      if (cachedPm !== null) {
+        let srcW = 1;
+        let srcH = 1;
+        try {
+          const info = cachedPm.getImageInfoSync();
+          srcW = Math.max(1, info.size.width);
+          srcH = Math.max(1, info.size.height);
+        } catch {
+          srcW = imgW;
+          srcH = imgH;
+        }
+        const roundRect = new drawing.RoundRect(dstRect, 6 * dpr, 6 * dpr);
+        canvas.save();
+        canvas.clipRoundRect(roundRect, drawing.ClipOp.INTERSECT, true);
+        canvas.drawImageRectWithSrc(
+          cachedPm,
+          { left: 0, top: 0, right: srcW, bottom: srcH },
+          dstRect,
+          this.linearSampling,
+        );
+        if (isDark) {
+          this.fillBrush.setShaderEffect(null);
+          this.fillBrush.setColor(argbBytes(32, 0, 0, 0));
+          canvas.attachBrush(this.fillBrush);
+          canvas.drawRect(dstRect);
+          canvas.detachBrush();
+        }
+        canvas.restore();
+      } else {
+        const roundRect = new drawing.RoundRect(dstRect, 6 * dpr, 6 * dpr);
+        this.fillBrush.setShaderEffect(null);
+        this.fillBrush.setColor(isDark ? argbBytes(20, 255, 255, 255) : argbBytes(13, 0, 0, 0));
+        canvas.attachBrush(this.fillBrush);
+        canvas.drawRoundRect(roundRect);
+        canvas.detachBrush();
+        const failed = illustrationCache !== null && img.relPath.length > 0
+          ? illustrationCache.isDecodeFailed(img.relPath, img.width, img.height)
+          : false;
+        const label = img.altText.length > 0 ? img.altText : (failed ? '插图暂不支持显示' : '插图加载中…');
+        this.drawSingleLineMeta(
+          canvas,
+          fontCollection,
+          label,
+          12 * dpr,
+          metaColor,
+          fontFamilies,
+          imgLeft + 8 * dpr,
+          imgTop,
+          Math.max(1, imgW - 16 * dpr),
+          imgH,
+          text.TextAlign.CENTER,
+        );
       }
-      if (block.kind === 'HR') {
+    }
+
+    const ch = req.spread.chapterIndex;
+    const chapterHls = this.collectChapterHighlights(req);
+    const hasSearch = req.searchPulseChapter === ch && req.searchPulseEnd > req.searchPulseStart;
+    const hasTts = req.ttsHighlightChapter === ch && req.ttsHighlightEnd > req.ttsHighlightStart;
+    const baseLsPx = typo.letterSpacingVp * dpr;
+
+    for (let li = 0; li < page.lines.length; li++) {
+      const ln = page.lines[li];
+      const kind = (ln.blockKind ?? 'BODY').trim().toUpperCase();
+      if (kind === 'HR') {
         const ruleW = colWidthPx * 0.44;
         const ruleLeft = colLeftPx + (colWidthPx - ruleW) * 0.5;
         const ruleH = Math.max(1, dpr);
-        const ruleY = cursorY + (baseLineStepPx - ruleH) * 0.5;
+        const ruleY = colTopPx + ln.y * dprY - ruleH * 0.5;
         this.fillBrush.setShaderEffect(null);
         this.fillBrush.setColor(common2DToArgbInt({
           alpha: Math.round(metaColor.alpha * 0.45),
@@ -1041,179 +1358,137 @@ export class HarmonyPageOffscreenRasterizer {
         canvas.attachBrush(this.fillBrush);
         canvas.drawRect(ruleLeft, ruleY, ruleLeft + ruleW, ruleY + ruleH);
         canvas.detachBrush();
-        cursorY += baseLineStepPx;
+        continue;
+      }
+      if (ln.text.length === 0) {
         continue;
       }
 
-      if (block.kind === 'IMAGE') {
-        const topMargin = Math.max(2, typo.paragraphSpacingVp * 0.35) * dprY;
-        const bottomMargin = Math.max(4, typo.paragraphSpacingVp * 0.7) * dprY;
-        const imgW = Math.max(1, Math.min(colWidthPx, block.imageWidthVp * dpr));
-        const imgH = Math.max(1, block.imageHeightVp * dprY);
-        const imgLeft = colLeftPx + (colWidthPx - imgW) * 0.5;
-        const imgTop = cursorY + topMargin;
-        const dstRect: common2D.Rect = {
-          left: imgLeft,
-          top: imgTop,
-          right: imgLeft + imgW,
-          bottom: imgTop + imgH,
-        };
-        const cachedPm =
-          illustrationCache !== null && block.imageRelPath.length > 0
-            ? illustrationCache.getCachedPixelMap(block.imageRelPath, block.imageWidthVp, block.imageHeightVp)
-            : null;
-        if (cachedPm !== null) {
-          let srcW = 1;
-          let srcH = 1;
-          try {
-            const info = cachedPm.getImageInfoSync();
-            srcW = Math.max(1, info.size.width);
-            srcH = Math.max(1, info.size.height);
-          } catch {
-            srcW = imgW;
-            srcH = imgH;
-          }
-          const roundRect = new drawing.RoundRect(dstRect, 6 * dpr, 6 * dpr);
-          canvas.save();
-          canvas.clipRoundRect(roundRect, drawing.ClipOp.INTERSECT, true);
-          canvas.drawImageRectWithSrc(
-            cachedPm,
-            { left: 0, top: 0, right: srcW, bottom: srcH },
-            dstRect,
-            this.linearSampling,
-          );
-          if (isDark) {
-            this.fillBrush.setShaderEffect(null);
-            this.fillBrush.setColor(argbBytes(32, 0, 0, 0));
-            canvas.attachBrush(this.fillBrush);
-            canvas.drawRect(dstRect);
-            canvas.detachBrush();
-          }
-          canvas.restore();
-        } else {
-          const roundRect = new drawing.RoundRect(dstRect, 6 * dpr, 6 * dpr);
-          this.fillBrush.setShaderEffect(null);
-          this.fillBrush.setColor(isDark ? argbBytes(20, 255, 255, 255) : argbBytes(13, 0, 0, 0));
-          canvas.attachBrush(this.fillBrush);
-          canvas.drawRoundRect(roundRect);
-          canvas.detachBrush();
-          const failed = illustrationCache !== null && block.imageRelPath.length > 0
-            ? illustrationCache.isDecodeFailed(block.imageRelPath, block.imageWidthVp, block.imageHeightVp)
-            : false;
-          const label = block.imageAltText.length > 0 ? block.imageAltText : (failed ? '插图暂不支持显示' : '插图加载中…');
-          this.drawSingleLineMeta(
-            canvas,
-            fontCollection,
-            label,
-            12 * dpr,
-            metaColor,
-            fontFamilies,
-            imgLeft + 8 * dpr,
-            imgTop,
-            Math.max(1, imgW - 16 * dpr),
-            imgH,
-            text.TextAlign.CENTER,
-          );
-        }
-        cursorY = imgTop + imgH + bottomMargin;
-        continue;
-      }
-
-      const isHeading = block.kind === 'HEADING';
-      const isQuote = block.kind === 'BLOCKQUOTE';
-      const isCaption = block.kind === 'CAPTION';
-      const topMargin = isHeading
-        ? Math.max(2, typo.paragraphSpacingVp * 0.4) * dprY
-        : (isQuote ? 4 * dprY : 0);
-      const bottomMargin = isHeading
-        ? Math.max(4, typo.paragraphSpacingVp * 0.8) * dprY
-        : (isQuote || isCaption ? Math.max(4, typo.paragraphSpacingVp * 0.6) * dprY : 0);
-      const quoteIndentPx = isQuote ? 10 * dpr : 0;
-      const drawX = colLeftPx + quoteIndentPx;
-      const drawW = Math.max(1, colWidthPx - quoteIndentPx);
-
-      const fontSizeVp = isHeading
-        ? typo.fontSizeVp * block.fontScale
-        : (isCaption ? typo.fontSizeVp * 0.86 : typo.fontSizeVp);
-      const lineHeightVp = isHeading
-        ? baseLineStepVp * block.fontScale
-        : (isCaption ? baseLineStepVp * 0.88 : baseLineStepVp);
-      const fontSizePx = Math.max(1, fontSizeVp * dpr);
-      const heightScale = Math.max(1.0, lineHeightVp / Math.max(1, fontSizeVp));
-      const letterSpacingPx = typo.letterSpacingVp * dpr;
-      const blockColor = isQuote || isCaption ? metaColor : textColor;
+      const isHeading = kind === 'H1' || kind === 'H2' || kind === 'H3';
+      const isQuote = kind === 'BLOCKQUOTE';
+      const isCaption = kind === 'CAPTION';
+      const fScale = ln.fontScale ?? (kind === 'H1' ? 1.35 : (kind === 'H2' ? 1.2 : (kind === 'H3' ? 1.1 : (isCaption ? 0.86 : 1))));
+      const lineFontPx = Math.max(1, typo.fontSizeVp * fScale * dpr);
+      const lineLsPx = (ln.extraLetterSpacingVp ?? 0) * dpr + baseLsPx;
+      const lineColor = (ln.isMetaColor === true || isQuote || isCaption) ? metaColor : textColor;
+      const defaultBold = isHeading ? ln.isBold !== false : ln.isBold === true;
 
       const baseStyle: text.TextStyle = {
-        color: blockColor,
-        fontSize: fontSizePx,
-        fontWeight: block.isBold ? text.FontWeight.W700 : text.FontWeight.W400,
+        color: lineColor,
+        fontSize: lineFontPx,
+        fontWeight: defaultBold ? text.FontWeight.W700 : text.FontWeight.W400,
         fontStyle: text.FontStyle.NORMAL,
         fontFamilies,
-        letterSpacing: letterSpacingPx,
-        heightScale,
-        heightOnly: true,
-        halfLeading: true,
+        letterSpacing: lineLsPx,
       };
       const pStyle: text.ParagraphStyle = {
         textStyle: baseStyle,
-        align: resolveTextAlignEnum(block.align, block.kind === 'TEXT_RUN'),
-        wordBreak: text.WordBreak.BREAK_WORD,
+        align: text.TextAlign.LEFT,
+        maxLines: 1,
       };
       const builder = new text.ParagraphBuilder(pStyle, fontCollection);
-      if (!block.hasRichSpans || block.spans.length === 0) {
-        builder.addText(block.plainText);
+      const inlineSpans: InlineTextSpan[] = ln.inlineSpans ?? [];
+      if (inlineSpans.length === 0) {
+        builder.addText(ln.text);
       } else {
-        for (let s = 0; s < block.spans.length; s++) {
-          const sp: DualColumnTextSpan = block.spans[s];
+        const textLen = ln.text.length;
+        const cuts: number[] = [0, textLen];
+        for (let si = 0; si < inlineSpans.length; si++) {
+          const s = Math.max(0, Math.min(textLen, inlineSpans[si].start));
+          const e = Math.max(0, Math.min(textLen, inlineSpans[si].end));
+          if (!cuts.includes(s)) {
+            cuts.push(s);
+          }
+          if (!cuts.includes(e)) {
+            cuts.push(e);
+          }
+        }
+        cuts.sort((a: number, b: number) => a - b);
+        for (let ci = 0; ci < cuts.length - 1; ci++) {
+          const segS = cuts[ci];
+          const segE = cuts[ci + 1];
+          if (segE <= segS) {
+            continue;
+          }
+          let segBold = defaultBold;
+          let segItalic = false;
+          for (let si = 0; si < inlineSpans.length; si++) {
+            const sp = inlineSpans[si];
+            if (sp.start <= segS && sp.end >= segE) {
+              if (sp.bold) {
+                segBold = true;
+              }
+              if (sp.italic) {
+                segItalic = true;
+              }
+            }
+          }
           const spanStyle: text.TextStyle = {
-            color: blockColor,
-            fontSize: fontSizePx,
-            fontWeight: sp.bold ? text.FontWeight.W700 : text.FontWeight.W400,
-            fontStyle: sp.italic ? text.FontStyle.ITALIC : text.FontStyle.NORMAL,
+            color: lineColor,
+            fontSize: lineFontPx,
+            fontWeight: segBold ? text.FontWeight.W700 : text.FontWeight.W400,
+            fontStyle: segItalic ? text.FontStyle.ITALIC : text.FontStyle.NORMAL,
             fontFamilies,
-            letterSpacing: letterSpacingPx,
-            heightScale,
-            heightOnly: true,
-            halfLeading: true,
+            letterSpacing: lineLsPx,
           };
-          if (sp.highlightBgHex.length > 0) {
-            spanStyle.backgroundRect = {
-              color: hexToCommon2DColor(sp.highlightBgHex),
-              leftTopRadius: 2 * dpr,
-              rightTopRadius: 2 * dpr,
-              rightBottomRadius: 2 * dpr,
-              leftBottomRadius: 2 * dpr,
-            };
-          }
-          if (sp.highlightUnderlineHex.length > 0) {
-            spanStyle.decoration = {
-              textDecoration: text.TextDecorationType.UNDERLINE,
-              color: hexToCommon2DColor(sp.highlightUnderlineHex),
-              decorationStyle: text.TextDecorationStyle.SOLID,
-              decorationThicknessScale: 1.5,
-            };
-          }
           builder.pushStyle(spanStyle);
-          builder.addText(sp.text);
+          builder.addText(ln.text.slice(segS, segE));
           builder.popStyle();
         }
       }
-      const paragraph = builder.build();
-      paragraph.layoutSync(drawW);
-      const pH = paragraph.getHeight();
-      const drawY = cursorY + topMargin;
 
-      if (isQuote && pH > 0) {
+      const paragraph = builder.build();
+      const drawX = colLeftPx + ln.x * dpr;
+      const availW = Math.max(1, colWidthPx - ln.x * dpr);
+      paragraph.layoutSync(Math.max(colWidthPx * 2, availW * 2));
+      const pH = paragraph.getHeight();
+      const targetBaselineY = colTopPx + ln.y * dprY - lineFontPx * 0.08;
+      const alphaBaseline = paragraph.getAlphabeticBaseline();
+      const paintTopY = alphaBaseline > 0 ? (targetBaselineY - alphaBaseline) : (targetBaselineY - pH * 0.82);
+      const topY = targetBaselineY - lineFontPx * 0.90;
+      const bottomY = targetBaselineY + lineFontPx * 0.22;
+
+      if (isQuote) {
         const barW = Math.max(1.5, 2.5 * dpr);
         this.fillBrush.setShaderEffect(null);
         this.fillBrush.setColor(common2DToArgbInt(metaColor));
         canvas.attachBrush(this.fillBrush);
-        canvas.drawRect(colLeftPx, drawY + 2 * dprY, colLeftPx + barW, drawY + pH - 2 * dprY);
+        canvas.drawRect(colLeftPx, paintTopY + 2 * dprY, colLeftPx + barW, paintTopY + Math.max(lineFontPx, pH) - 2 * dprY);
         canvas.detachBrush();
       }
 
-      paragraph.paint(canvas, drawX, drawY);
-      cursorY = drawY + pH + bottomMargin + (paraSpacingPx < 0 ? 0 : 0);
+      for (let hi = 0; hi < chapterHls.length; hi++) {
+        const hl = chapterHls[hi];
+        if (hl.startCharOffset >= ln.endCharOffset || hl.endCharOffset <= ln.startCharOffset) {
+          continue;
+        }
+        const textLen = ln.text.length;
+        const localStart = Math.max(0, Math.min(textLen, hl.startCharOffset - ln.startCharOffset));
+        const localEnd = Math.max(localStart, Math.min(textLen, hl.endCharOffset - ln.startCharOffset));
+        if (textLen > 0 && localEnd <= localStart) {
+          continue;
+        }
+        const span = this.resolveParagraphRangeSpanPx(paragraph, ln, localStart, localEnd, drawX, colLeftPx, colWidthPx, dpr, lineFontPx);
+        this.drawHighlightDecoration(canvas, hl, hl.endCharOffset <= ln.endCharOffset, span[0], span[1], targetBaselineY, lineFontPx, colLeftPx, colWidthPx, isDark);
+      }
+      if (hasTts && req.ttsHighlightStart < ln.endCharOffset && req.ttsHighlightEnd > ln.startCharOffset) {
+        const span = this.resolveParagraphRangeSpanPx(paragraph, ln, 0, ln.text.length, drawX, colLeftPx, colWidthPx, dpr, lineFontPx);
+        this.fillBrush.setShaderEffect(null);
+        this.fillBrush.setColor(isDark ? 0x2A3B9EFF : 0x1A1B88EE);
+        canvas.attachBrush(this.fillBrush);
+        canvas.drawRect(span[0] - 2, topY, span[1] + 2, bottomY);
+        canvas.detachBrush();
+      }
+      if (hasSearch && req.searchPulseStart < ln.endCharOffset && req.searchPulseEnd > ln.startCharOffset) {
+        const span = this.resolveParagraphRangeSpanPx(paragraph, ln, 0, ln.text.length, drawX, colLeftPx, colWidthPx, dpr, lineFontPx);
+        this.fillBrush.setShaderEffect(null);
+        this.fillBrush.setColor(0x421B88EE);
+        canvas.attachBrush(this.fillBrush);
+        canvas.drawRect(span[0] - 3, topY, span[1] + 3, bottomY);
+        canvas.detachBrush();
+      }
+
+      paragraph.paint(canvas, drawX, paintTopY);
     }
 
     canvas.restore();

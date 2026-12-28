@@ -4,7 +4,7 @@ import { ReplaceRuleDao, ReplaceRuleRecord } from './ReplaceRuleAndSourceCheckMo
 import { CustomThemeDao, CustomThemeRecord } from './CustomThemeAndHeatmapModels';
 import { ReadingSessionRecord, ReadingStatsDao } from './ReadingStatsAndSyncMerge';
 import { LocalPersistenceStore } from './LocalPersistenceStore';
-import { AnnotationColor, AnnotationDao, BookBookmarkRecord, BookDao, BookmarkDao, HighlightNoteDao, HighlightNoteRecord, PersistedAnnotationRecord, PersistedBookRecord, PersistedProgressRecord, ProgressDao, ReaderSettings, ReaderSettingsStore, createDefaultReaderSettings, normalizeAnnotationColor, sanitizeReaderSettings } from './PersistenceModels';
+import { AnnotationColor, AnnotationDao, BookBookmarkRecord, BookDao, BookmarkDao, HighlightNoteDao, HighlightNoteRecord, HighlightStyle, PersistedAnnotationRecord, PersistedBookRecord, PersistedProgressRecord, ProgressDao, ReaderSettings, ReaderSettingsStore, createDefaultReaderSettings, normalizeAnnotationColor, normalizeHighlightStyle, normalizeHighlightTags, sanitizeReaderSettings } from './PersistenceModels';
 
 class InMemoryBookDao implements BookDao {
   private readonly map: Map<string, PersistedBookRecord> = new Map<string, PersistedBookRecord>();
@@ -252,7 +252,14 @@ class InMemoryHighlightNoteDao implements HighlightNoteDao {
     return out;
   }
 
-  async updateNoteAndColor(id: string, noteText: string, color: AnnotationColor, updatedAt: number): Promise<void> {
+  async updateNoteAndColor(
+    id: string,
+    noteText: string,
+    color: AnnotationColor,
+    updatedAt: number,
+    style?: HighlightStyle,
+    tags?: string[],
+  ): Promise<void> {
     const existing = this.map.get(id);
     if (existing !== undefined) {
       this.map.set(id, {
@@ -267,6 +274,10 @@ class InMemoryHighlightNoteDao implements HighlightNoteDao {
         quoteText: existing.quoteText,
         noteText,
         color: normalizeAnnotationColor(color),
+        style: style !== undefined ? normalizeHighlightStyle(style) : normalizeHighlightStyle(existing.style),
+        tags: tags !== undefined ? normalizeHighlightTags(tags) : normalizeHighlightTags(existing.tags),
+        contextPrefix: existing.contextPrefix ?? '',
+        contextSuffix: existing.contextSuffix ?? '',
         createdAt: existing.createdAt,
         updatedAt,
         deleted: existing.deleted,

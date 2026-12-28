@@ -26,6 +26,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,10 +42,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -61,11 +65,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -618,4 +624,242 @@ fun OmniShimmerBox(
             .clip(shape)
             .background(brush),
     )
+}
+
+/**
+ * Standardized section header with optional trailing action, aligned to [OmniSurfacePalette].
+ */
+@Composable
+fun OmniSectionHeader(
+    title: String,
+    surfacePalette: OmniSurfacePalette,
+    modifier: Modifier = Modifier,
+    trailingText: String? = null,
+    onTrailingClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            color = surfacePalette.inkSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (!trailingText.isNullOrBlank()) {
+            Text(
+                text = trailingText,
+                color = if (onTrailingClick != null) surfacePalette.accent else surfacePalette.inkMuted,
+                fontSize = 12.sp,
+                fontWeight = if (onTrailingClick != null) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1,
+                modifier = if (onTrailingClick != null) {
+                    Modifier
+                        .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL))
+                        .clickable(role = Role.Button, onClick = onTrailingClick)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                } else {
+                    Modifier
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Reusable KPI / metric cell for stats, notes overview, and settings summary cards.
+ */
+@Composable
+fun OmniMetricCell(
+    label: String,
+    value: String,
+    surfacePalette: OmniSurfacePalette,
+    modifier: Modifier = Modifier,
+    highlight: Boolean = false,
+    subtitle: String? = null,
+) {
+    val shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL)
+    val bgColor = when {
+        highlight -> surfacePalette.accent.copy(alpha = if (surfacePalette.isDark) 0.16f else 0.10f)
+        surfacePalette.isDark -> surfacePalette.paperElevated
+        else -> surfacePalette.paperCanvas
+    }
+    val borderColor = if (highlight) {
+        surfacePalette.accent.copy(alpha = if (surfacePalette.isDark) 0.40f else 0.28f)
+    } else {
+        surfacePalette.inkHairline
+    }
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(bgColor)
+            .border(OmniShapeTokens.BORDER_WIDTH, borderColor, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            text = label,
+            color = surfacePalette.inkSecondary,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            color = if (highlight) surfacePalette.accent else surfacePalette.inkPrimary,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                text = subtitle,
+                color = surfacePalette.inkMuted,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Reusable filter pill chip for notes, stats, and bookshelf filters.
+ */
+@Composable
+fun OmniFilterPill(
+    label: String,
+    selected: Boolean,
+    surfacePalette: OmniSurfacePalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingDotColor: Color? = null,
+) {
+    val shape = CircleShape
+    val bgColor = if (selected) {
+        surfacePalette.accent.copy(alpha = if (surfacePalette.isDark) 0.20f else 0.12f)
+    } else if (surfacePalette.isDark) {
+        surfacePalette.paperElevated
+    } else {
+        surfacePalette.paperSurface
+    }
+    val borderColor = if (selected) surfacePalette.accent else surfacePalette.inkHairline
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(bgColor)
+            .border(OmniShapeTokens.BORDER_WIDTH, borderColor, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (leadingDotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(leadingDotColor),
+            )
+        }
+        Text(
+            text = label,
+            color = if (selected) surfacePalette.accent else surfacePalette.inkSecondary,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * Unified empty-state card aligned to [OmniGroupedCard] and [OmniSurfacePalette].
+ */
+@Composable
+fun OmniEmptyStateCard(
+    title: String,
+    surfacePalette: OmniSurfacePalette,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    OmniGroupedCard(
+        surfacePalette = surfacePalette,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (icon != null) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(surfacePalette.accent.copy(alpha = if (surfacePalette.isDark) 0.16f else 0.10f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = surfacePalette.accent,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+            }
+            Text(
+                text = title,
+                color = surfacePalette.inkPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    color = surfacePalette.inkSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (!actionLabel.isNullOrBlank() && onAction != null) {
+                Spacer(Modifier.height(4.dp))
+                val pal = remember(surfacePalette) {
+                    WeReadPalette(
+                        isDark = surfacePalette.isDark,
+                        canvas = surfacePalette.paperCanvas,
+                        surface = surfacePalette.paperSurface,
+                        primaryText = surfacePalette.inkPrimary,
+                        secondaryText = surfacePalette.inkSecondary,
+                        hairline = surfacePalette.inkHairline,
+                        accent = surfacePalette.accent,
+                        controlBg = if (surfacePalette.isDark) surfacePalette.paperElevated else surfacePalette.paperCanvas,
+                        thumbBg = if (surfacePalette.isDark) Color(0xFF3A3D43) else Color.White,
+                        danger = surfacePalette.danger,
+                    )
+                }
+                WeReadTonalPillButton(
+                    text = actionLabel,
+                    palette = pal,
+                    active = true,
+                    onClick = onAction,
+                )
+            }
+        }
+    }
 }

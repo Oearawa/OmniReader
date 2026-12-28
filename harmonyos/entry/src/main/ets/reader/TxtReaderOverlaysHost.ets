@@ -6,6 +6,7 @@ import {
   CustomThemeRecord,
   FeatureModuleConfig,
   HighlightNoteRecord,
+  HighlightStyle,
   Locator,
   ReaderDualColumnMode,
   ReaderPageTurnMode,
@@ -105,6 +106,7 @@ export struct TxtReaderOverlaysHost {
   @Prop autoTurnPaused: boolean = false;
   @Prop longPressedParagraph: LongPressedParagraphTarget | null = null;
   @Prop selectionRects: SelectionRectVp[] = [];
+  @Prop isDraggingSelection: boolean = false;
   @Prop creatingNoteTarget: LongPressedParagraphTarget | null = null;
   @Prop editingHighlightTarget: HighlightNoteRecord | null = null;
   @Prop lookupResult: LookupResult | null = null;
@@ -125,6 +127,7 @@ export struct TxtReaderOverlaysHost {
   onDismissTrialShelf: () => void = () => {};
   onBackWithoutPromote: () => void = () => {};
   onPromoteAndBack: () => void = () => {};
+  onDragSelectionHandle: ((isStartHandle: boolean, xVp: number, yVp: number) => void) | null = null;
 
   build() {
     Stack({ alignContent: Alignment.Center }) {
@@ -335,20 +338,27 @@ export struct TxtReaderOverlaysHost {
         bookTitle: this.book.title,
         longPressedParagraph: this.longPressedParagraph,
         selectionRects: this.selectionRects,
+        isDraggingSelection: this.isDraggingSelection,
         showRangeControls: this.longPressedParagraph !== null,
+        showExtendNextPage: this.periphery !== null && this.periphery.canExtendSelectionNextPage(),
         creatingNoteTarget: this.creatingNoteTarget,
         editingHighlightTarget: this.editingHighlightTarget,
         lookupResult: this.lookupResult,
         showTrialShelfDialog: this.showTrialShelfDialog,
         markdownPreview: this.markdownPreview,
         onDismissLongPress: () => { this.periphery?.dismissLongPress(); },
+        onDragSelectionHandle: this.onDragSelectionHandle,
         onAdjustSelectionRange: (startDelta: number, endDelta: number) => {
           this.periphery?.adjustSelection(startDelta, endDelta);
         },
         onExpandSelectionSentence: () => { this.periphery?.expandSelectionSentence(); },
         onExpandSelectionParagraph: () => { this.periphery?.expandSelectionParagraph(); },
+        onExtendSelectionNextPage: () => { this.periphery?.extendSelectionNextPage(); },
         onPickHighlightColor: (target: LongPressedParagraphTarget, color: AnnotationColor) => {
           void this.periphery?.pickHighlightColor(target, color);
+        },
+        onPickHighlightColorWithStyle: (target: LongPressedParagraphTarget, color: AnnotationColor, style: HighlightStyle) => {
+          void this.periphery?.pickHighlightColor(target, color, style);
         },
         onStartWriteNote: (target: LongPressedParagraphTarget) => { this.periphery?.startWriteNote(target); },
         onStartLookup: (target: LongPressedParagraphTarget) => { void this.periphery?.startLookup(target); },
@@ -357,10 +367,21 @@ export struct TxtReaderOverlaysHost {
         onConfirmCreatingNote: (target: LongPressedParagraphTarget, noteText: string, color: AnnotationColor) => {
           void this.periphery?.confirmCreatingNote(target, noteText, color);
         },
+        onConfirmCreatingNoteFull: (target: LongPressedParagraphTarget, noteText: string, color: AnnotationColor, style: HighlightStyle, tags: string[]) => {
+          void this.periphery?.confirmCreatingNote(target, noteText, color, style, tags);
+        },
         onDismissEditingHighlight: () => { this.periphery?.dismissEditingHighlight(); },
         onConfirmEditingHighlight: (target: HighlightNoteRecord, noteText: string, color: AnnotationColor) => {
           this.periphery?.dismissEditingHighlight();
           void this.periphery?.updateExistingHighlightRecord(target.id, noteText, color);
+        },
+        onConfirmEditingHighlightFull: (target: HighlightNoteRecord, noteText: string, color: AnnotationColor, style: HighlightStyle, tags: string[]) => {
+          this.periphery?.dismissEditingHighlight();
+          void this.periphery?.updateExistingHighlightRecord(target.id, noteText, color, style, tags);
+        },
+        onDeleteEditingHighlight: (target: HighlightNoteRecord) => {
+          this.periphery?.dismissEditingHighlight();
+          void this.periphery?.deleteHighlightNote(target);
         },
         onSaveLookupToNote: (res: LookupResult) => { void this.periphery?.saveLookupToNote(res); },
         onCopyLookupDefinition: () => { this.periphery?.dismissLookup(); },

@@ -372,4 +372,102 @@ class WebDavSyncTest {
         val futureOutcome = coordinator.syncBook(local)
         assertTrue("Future unknown keys must decode cleanly, got $futureOutcome", futureOutcome is SyncOutcome.PromptRemoteJump)
     }
+
+    @Test
+    fun webDavClient_retriesMkcolWithTrailingSlash_andFallsBackToPropfindOn403ExistingDir() = runBlocking {
+        val slashRequiredTransport = object : WebDavTransport {
+            override suspend fun execute(request: WebDavHttpRequest): WebDavHttpResponse {
+                if (request.method == "MKCOL") {
+                    return if (request.url.endsWith("/")) WebDavHttpResponse(201) else WebDavHttpResponse(409)
+                }
+                return WebDavHttpResponse(207)
+            }
+        }
+        val client1 = StandardWebDavClient(sampleConfig(), slashRequiredTransport)
+        assertTrue("MKCOL must retry with trailing slash", client1.ensureDirectories())
+
+        val existingDir403Transport = object : WebDavTransport {
+            override suspend fun execute(request: WebDavHttpRequest): WebDavHttpResponse = when (request.method) {
+                "MKCOL" -> WebDavHttpResponse(403)
+                "PROPFIND" -> WebDavHttpResponse(207, """<D:multistatus xmlns:D="DAV:"><D:response><D:href>/dav/omni-reader/</D:href></D:response></D:multistatus>""".toByteArray())
+                else -> WebDavHttpResponse(200)
+            }
+        }
+        val client2 = StandardWebDavClient(sampleConfig(), existingDir403Transport)
+        assertTrue("403 on already-existing collection must verify via PROPFIND Depth:0", client2.mkcol("omni-reader"))
+    }
+
+    @Test
+    fun webDavClient_diagnosesNasRoot403WithDiscoveredSharedFolders() = runBlocking {
+        val nasRootTransport = object : WebDavTransport {
+            override suspend fun execute(request: WebDavHttpRequest): WebDavHttpResponse = when (request.method) {
+                "MKCOL" -> WebDavHttpResponse(403)
+                "PROPFIND" -> {
+                    if (request.headers["Depth"] == "1") {
+                        val xml = """<D:multistatus xmlns:D="DAV:"><D:response><D:href>/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response><D:response><D:href>/home/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response><D:response><D:href>/%E4%B9%A6%E7%B1%8D/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response><D:response><D:href>/readme.txt</D:href><D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat></D:response></D:multistatus>"""
+                        WebDavHttpResponse(207, xml.toByteArray(Charsets.UTF_8))
+                    } else if (request.url.trimEnd('/').endsWith("/omni-reader")) {
+                        WebDavHttpResponse(404)
+                    } else {
+                        WebDavHttpResponse(207)
+                    }
+                }
+                else -> WebDavHttpResponse(404)
+            }
+        }
+        val nasConfig = WebDavConfig(
+            baseUrl = "http://198.51.100.10:5005",
+            username = "nasuser",
+            password = "secret",
+            deviceId = "android-test",
+            deviceName = "Android Test",
+        )
+        val client = StandardWebDavClient(nasConfig, nasRootTransport)
+        val ok = client.ensureDirectories()
+        assertTrue("NAS root MKCOL 403 must return false", !ok)
+        val err = client.lastErrorMessage().orEmpty()
+        assertTrue("Diagnostic must mention HTTP 403 and decoded folders, got: $err", err.contains("403") && err.contains("/home") && err.contains("/书籍"))
+
+        val probe = client.probeConnection()
+        assertTrue("Probe must report connected", probe.connected)
+        assertTrue("Probe must report needsSubpath", probe.needsSubpath)
+        assertTrue("Probe must report not writable", !probe.writable)
+        assertEquals(listOf("home", "书籍"), probe.folders)
+    }
+
+    @Test
+    fun webDavClient_doesNotTreat301OrNasRoot405AsMkcolSuccess_andChecksSameOrigin() = runBlocking {
+        val status405Transport = object : WebDavTransport {
+            override suspend fun execute(request: WebDavHttpRequest): WebDavHttpResponse = when (request.method) {
+                "MKCOL" -> WebDavHttpResponse(405)
+                "PROPFIND" -> {
+                    if (request.headers["Depth"] == "1") {
+                        WebDavHttpResponse(207, """<D:multistatus xmlns:D="DAV:"><D:response><D:href>/books/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response></D:multistatus>""".toByteArray(Charsets.UTF_8))
+                    } else {
+                        WebDavHttpResponse(404)
+                    }
+                }
+                else -> WebDavHttpResponse(404)
+            }
+        }
+        val nasConfig = WebDavConfig("http://198.51.100.10:5005", "u", "p", "d1", "Test")
+        val client405 = StandardWebDavClient(nasConfig, status405Transport)
+        assertTrue("NAS root MKCOL 405 without existing dir must return false", !client405.mkcol("omni-reader"))
+        assertTrue("Diagnostic must mention 405", client405.lastErrorMessage().orEmpty().contains("405"))
+
+        val status301Transport = object : WebDavTransport {
+            override suspend fun execute(request: WebDavHttpRequest): WebDavHttpResponse = WebDavHttpResponse(301)
+        }
+        val client301 = StandardWebDavClient(sampleConfig(), status301Transport)
+        assertTrue("MKCOL 301 must return false", !client301.mkcol("omni-reader"))
+
+        assertTrue(HttpUrlConnectionWebDavTransport.isSameOrigin("https://dav.example.com/a", "https://dav.example.com:443/b"))
+        assertTrue(!HttpUrlConnectionWebDavTransport.isSameOrigin("https://dav.example.com/a", "http://dav.example.com/b"))
+        assertTrue(!HttpUrlConnectionWebDavTransport.isSameOrigin("https://dav.example.com/a", "https://evil.example.com/b"))
+
+        // Error message must propagate into syncReaderSettings too
+        val failCoord = SyncCoordinator(client405)
+        val settingsRes = failCoord.syncReaderSettings(com.omnireader.core.model.ReaderSettings())
+        assertTrue("syncReaderSettings error must include client detail, got: ${settingsRes.error}", settingsRes.error.orEmpty().contains("405"))
+    }
 }

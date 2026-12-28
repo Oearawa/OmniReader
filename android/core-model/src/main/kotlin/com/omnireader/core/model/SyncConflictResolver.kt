@@ -33,8 +33,15 @@ object SyncConflictResolver {
                     a.chapterTitle == b.chapterTitle &&
                     a.charOffset == b.charOffset
 
-            BookFormat.EPUB, BookFormat.MOBI, BookFormat.AZW3, BookFormat.FB2 ->
-                a.epubCfi == b.epubCfi
+            BookFormat.EPUB, BookFormat.MOBI, BookFormat.AZW3, BookFormat.FB2 -> {
+                val cfiA = a.epubCfi?.takeIf { it.isNotBlank() }
+                val cfiB = b.epubCfi?.takeIf { it.isNotBlank() }
+                if (cfiA != null && cfiB != null) {
+                    cfiA == cfiB
+                } else {
+                    a.chapterIndex == b.chapterIndex && a.charOffset == b.charOffset
+                }
+            }
 
             BookFormat.PDF ->
                 a.pageIndex == b.pageIndex &&

@@ -39,6 +39,8 @@ internal class TxtReaderPeripheryState(
     var searchPulseChapter by mutableStateOf(-1)
     var searchPulseRange by mutableStateOf<IntRange?>(null)
     var longPressedParagraph by mutableStateOf<LongPressedParagraphTarget?>(null)
+    var isDraggingSelection by mutableStateOf(false)
+    var selectionAnchorOffset by mutableStateOf(-1)
     var lookupTarget by mutableStateOf<Pair<LongPressedParagraphTarget, LookupResult>?>(null)
     var editingHighlightTarget by mutableStateOf<HighlightNoteRecord?>(null)
     var creatingNoteTarget by mutableStateOf<Pair<LongPressedParagraphTarget, String>?>(null)

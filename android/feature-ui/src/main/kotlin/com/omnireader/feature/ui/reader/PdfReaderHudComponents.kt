@@ -25,14 +25,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -67,6 +71,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.omnireader.core.model.HighlightNoteRecord
+import com.omnireader.core.model.normalizeHighlightTags
 import com.omnireader.engine.reader.pdf.PdfPageLayoutMode
 import com.omnireader.feature.ui.theme.WeReadBottomSheetContainer
 import com.omnireader.feature.ui.theme.WeReadCapsuleSlider
@@ -87,6 +93,7 @@ internal enum class PdfHudPanel {
     PROGRESS,
     LAYOUT,
     DISPLAY,
+    NOTES,
 }
 
 internal enum class PdfDisplayFilter(
@@ -302,6 +309,12 @@ internal fun PdfReaderBottomDock(
     onSelectDisplayFilter: (PdfDisplayFilter) -> Unit,
     onTogglePanel: (PdfHudPanel) -> Unit,
     modifier: Modifier = Modifier,
+    pdfNotes: List<HighlightNoteRecord> = emptyList(),
+    currentPageIndex: Int = 0,
+    onAddNoteForCurrentPage: () -> Unit = {},
+    onJumpToNotePage: (Int) -> Unit = {},
+    onEditPdfNote: (HighlightNoteRecord) -> Unit = {},
+    onDeletePdfNote: (HighlightNoteRecord) -> Unit = {},
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -477,6 +490,168 @@ internal fun PdfReaderBottomDock(
                     }
                 }
 
+                PdfHudPanel.NOTES -> {
+                    var currentPageOnly by remember { mutableStateOf(false) }
+                    val activeNotes = remember(pdfNotes) { pdfNotes.filter { !it.deleted }.sortedBy { it.chapterIndex } }
+                    val pageNotes = remember(activeNotes, currentPageIndex) { activeNotes.filter { it.chapterIndex == currentPageIndex } }
+                    val shownNotes = if (currentPageOnly) pageNotes else activeNotes
+                    WeReadBottomSheetContainer(palette = hudPalette) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "PDF 批注 (${activeNotes.size})",
+                                    color = hudPalette.primaryText,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(modifier = Modifier.weight(1f))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(WeReadDesignTokens.RADIUS_PILL))
+                                        .background(hudPalette.accent)
+                                        .clickable(role = Role.Button, onClick = onAddNoteForCurrentPage)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        text = "+ 批注第 ${currentPageIndex + 1} 页",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                PdfCapsuleOptionButton(
+                                    label = "全部 (${activeNotes.size})",
+                                    selected = !currentPageOnly,
+                                    palette = hudPalette,
+                                    onClick = { currentPageOnly = false },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                PdfCapsuleOptionButton(
+                                    label = "当前页 (${pageNotes.size})",
+                                    selected = currentPageOnly,
+                                    palette = hudPalette,
+                                    onClick = { currentPageOnly = true },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (shownNotes.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 22.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = if (currentPageOnly) "当前页暂无批注，点击右上角添加" else "暂无 PDF 批注，点击右上角记录本页想法",
+                                        color = hudPalette.secondaryText,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 260.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    items(shownNotes, key = { it.id }) { note ->
+                                        val colorOpt = resolveAnnotationColorOption(note.color)
+                                        val noteTags = normalizeHighlightTags(note.tags)
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(hudPalette.controlBg)
+                                                .border(0.5.dp, weReadSubtleBorder(hudPalette), RoundedCornerShape(10.dp))
+                                                .clickable { onJumpToNotePage(note.chapterIndex) }
+                                                .padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .clip(CircleShape)
+                                                        .background(colorOpt.swatchColor),
+                                                )
+                                                Text(
+                                                    text = "第 ${note.chapterIndex + 1} 页",
+                                                    color = hudPalette.accent,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                                if (noteTags.isNotEmpty()) {
+                                                    Text(
+                                                        text = noteTags.joinToString(" ") { "#$it" },
+                                                        color = hudPalette.secondaryText,
+                                                        fontSize = 10.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                } else {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                                Text(
+                                                    text = "编辑",
+                                                    color = hudPalette.secondaryText,
+                                                    fontSize = 11.sp,
+                                                    modifier = Modifier
+                                                        .clickable { onEditPdfNote(note) }
+                                                        .padding(horizontal = 4.dp),
+                                                )
+                                                Text(
+                                                    text = "删除",
+                                                    color = Color(0xFFD9534F),
+                                                    fontSize = 11.sp,
+                                                    modifier = Modifier
+                                                        .clickable { onDeletePdfNote(note) }
+                                                        .padding(horizontal = 4.dp),
+                                                )
+                                            }
+                                            if (note.noteText.isNotBlank()) {
+                                                Text(
+                                                    text = note.noteText,
+                                                    color = hudPalette.primaryText,
+                                                    fontSize = 13.sp,
+                                                    maxLines = 3,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            } else if (note.quoteText.isNotBlank()) {
+                                                Text(
+                                                    text = note.quoteText,
+                                                    color = hudPalette.primaryText,
+                                                    fontSize = 13.sp,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 PdfHudPanel.NONE -> Unit
             }
 
@@ -523,6 +698,13 @@ internal fun PdfReaderBottomDock(
                             selected = activePanel == PdfHudPanel.DISPLAY,
                             palette = hudPalette,
                             onClick = { onTogglePanel(PdfHudPanel.DISPLAY) },
+                        )
+                        PdfHudBottomAction(
+                            icon = WeReadIconName.HIGHLIGHT_NOTE,
+                            label = "批注",
+                            selected = activePanel == PdfHudPanel.NOTES,
+                            palette = hudPalette,
+                            onClick = { onTogglePanel(PdfHudPanel.NOTES) },
                         )
                     }
                 }

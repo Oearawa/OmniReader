@@ -22,18 +22,22 @@ import kotlinx.coroutines.launch
 
 internal fun resolveVisibleTopLevelDestinations(
     featureModules: FeatureModuleConfig,
-): List<TopLevelDestination> =
-    listOf(TopLevelDestination.BOOKSHELF, TopLevelDestination.SETTINGS)
+): List<TopLevelDestination> = buildList {
+    add(TopLevelDestination.BOOKSHELF)
+    if (featureModules.statsAndCustomStylingEnabled) {
+        add(TopLevelDestination.STATS)
+    }
+    add(TopLevelDestination.SETTINGS)
+}
 
 internal fun reconcileActiveDestination(
     current: TopLevelDestination,
     featureModules: FeatureModuleConfig,
-): TopLevelDestination =
-    if (current == TopLevelDestination.EXPLORE) {
-        TopLevelDestination.BOOKSHELF
-    } else {
-        current
-    }
+): TopLevelDestination = when {
+    current == TopLevelDestination.EXPLORE -> TopLevelDestination.BOOKSHELF
+    !featureModules.statsAndCustomStylingEnabled && current == TopLevelDestination.STATS -> TopLevelDestination.BOOKSHELF
+    else -> current
+}
 
 internal fun shouldBlockWebBookOpen(
     book: Book,

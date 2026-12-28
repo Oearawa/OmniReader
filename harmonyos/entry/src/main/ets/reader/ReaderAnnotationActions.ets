@@ -7,6 +7,7 @@ import {
   ChineseConversionMode,
   HighlightNoteRecord,
   HighlightRecord,
+  HighlightStyle,
   Locator,
   ReaderPageTurnMode,
   ReplaceRuleContext,
@@ -153,9 +154,11 @@ export async function updateReaderHighlight(
   noteText: string,
   color: AnnotationColor,
   now: number,
+  style?: HighlightStyle,
+  tags?: string[],
 ): Promise<HighlightNoteRecord[]> {
   if (coordinator !== null) {
-    await coordinator.updateHighlightNoteAndColor(targetId, noteText, color, now);
+    await coordinator.updateHighlightNoteAndColor(targetId, noteText, color, now, style, tags);
     return coordinator.loadHighlights(bookId);
   }
   return currentHighlights.map((item: HighlightNoteRecord) => {
@@ -172,6 +175,10 @@ export async function updateReaderHighlight(
         quoteText: item.quoteText,
         noteText,
         color,
+        style: style ?? item.style,
+        tags: tags ?? item.tags,
+        contextPrefix: item.contextPrefix,
+        contextSuffix: item.contextSuffix,
         createdAt: item.createdAt,
         updatedAt: now,
         deleted: item.deleted,

@@ -82,6 +82,12 @@ export default function settingsAndExplorePhase3Test(): void {
       expect(resolveSettingsPaneLayout(1080).isSplitPane).assertTrue();
       expect(currentSubPage).assertEqual('APPEARANCE_LAYOUT');
 
+      currentSubPage = 'TRANSFER_LIBRARY';
+      expect(resolveSettingsPaneLayout(639).isSplitPane).assertFalse();
+      expect(currentSubPage).assertEqual('TRANSFER_LIBRARY');
+      expect(resolveSettingsPaneLayout(640).isSplitPane).assertTrue();
+      expect(currentSubPage).assertEqual('TRANSFER_LIBRARY');
+
       currentSubPage = 'WEBDAV_SYNC';
       expect(resolveSettingsPaneLayout(639).isSplitPane).assertFalse();
       expect(currentSubPage).assertEqual('WEBDAV_SYNC');

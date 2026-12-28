@@ -2,6 +2,7 @@ export {
   WebDavConfig,
   WebDavHttpRequest,
   WebDavHttpResponse,
+  WebDavProbeResult,
   WebDavTransport,
   WebDavClient,
   WEBDAV_DIRECTORY_SEGMENTS,
@@ -30,7 +31,10 @@ export {
 export {
   HarmonyHttpWebDavTransport,
   StandardWebDavClient,
+  isSameWebDavOrigin,
+  resolveRedirectLocation,
   parsePropfindHrefs,
+  parsePropfindCollections,
 } from './src/main/ets/StandardWebDavClient';
 
 export {

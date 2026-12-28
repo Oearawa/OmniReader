@@ -1,5 +1,5 @@
 import { relationalStore } from '@kit.ArkData';
-import { AnnotationColor, BookBookmarkRecord, BookGroupDao, BookGroupRecord, BookmarkDao, HighlightNoteDao, HighlightNoteRecord, ReadingSessionRecord, ReadingStatsDao, normalizeAnnotationColor } from 'core_model';
+import { AnnotationColor, BookBookmarkRecord, BookGroupDao, BookGroupRecord, BookmarkDao, HighlightNoteDao, HighlightNoteRecord, HighlightStyle, ReadingSessionRecord, ReadingStatsDao, normalizeAnnotationColor, normalizeHighlightStyle, normalizeHighlightTags } from 'core_model';
 import { RdbHolder } from './HarmonyRdbHolder';
 
 export class ArkDataBookmarkDao implements BookmarkDao {
@@ -97,6 +97,28 @@ export class ArkDataHighlightNoteDao implements HighlightNoteDao {
     this.holder = holder;
   }
 
+  private decodeTagsJson(raw: string): string[] {
+    if (raw.length === 0) {
+      return [];
+    }
+    try {
+      const parsed: Object = JSON.parse(raw) as Object;
+      if (Array.isArray(parsed)) {
+        const arr = parsed as string[];
+        const items: string[] = [];
+        for (let i = 0; i < arr.length; i++) {
+          if (typeof arr[i] === 'string') {
+            items.push(arr[i]);
+          }
+        }
+        return normalizeHighlightTags(items);
+      }
+    } catch {
+      // Ignore malformed legacy tags JSON
+    }
+    return [];
+  }
+
   async upsert(record: HighlightNoteRecord): Promise<void> {
     const db = await this.holder.getStore();
     const bucket: relationalStore.ValuesBucket = {
@@ -111,6 +133,10 @@ export class ArkDataHighlightNoteDao implements HighlightNoteDao {
       'quote_text': record.quoteText,
       'note_text': record.noteText,
       'color': normalizeAnnotationColor(record.color),
+      'style': normalizeHighlightStyle(record.style),
+      'tags_json': JSON.stringify(normalizeHighlightTags(record.tags)),
+      'context_prefix': record.contextPrefix ?? '',
+      'context_suffix': record.contextSuffix ?? '',
       'created_at': record.createdAt,
       'updated_at': record.updatedAt,
       'deleted': record.deleted ? 1 : 0,
@@ -123,6 +149,10 @@ export class ArkDataHighlightNoteDao implements HighlightNoteDao {
     const rs = await db.query(predicates);
     const out: HighlightNoteRecord[] = [];
     try {
+      const styleIdx = rs.getColumnIndex('style');
+      const tagsIdx = rs.getColumnIndex('tags_json');
+      const prefixIdx = rs.getColumnIndex('context_prefix');
+      const suffixIdx = rs.getColumnIndex('context_suffix');
       while (rs.goToNextRow()) {
         const cfiIdx = rs.getColumnIndex('cfi_range');
         out.push({
@@ -137,6 +167,10 @@ export class ArkDataHighlightNoteDao implements HighlightNoteDao {
           quoteText: rs.getString(rs.getColumnIndex('quote_text')),
           noteText: rs.getString(rs.getColumnIndex('note_text')),
           color: normalizeAnnotationColor(rs.getString(rs.getColumnIndex('color'))),
+          style: styleIdx >= 0 && !rs.isColumnNull(styleIdx) ? normalizeHighlightStyle(rs.getString(styleIdx)) : 'marker',
+          tags: tagsIdx >= 0 && !rs.isColumnNull(tagsIdx) ? this.decodeTagsJson(rs.getString(tagsIdx)) : [],
+          contextPrefix: prefixIdx >= 0 && !rs.isColumnNull(prefixIdx) ? rs.getString(prefixIdx) : '',
+          contextSuffix: suffixIdx >= 0 && !rs.isColumnNull(suffixIdx) ? rs.getString(suffixIdx) : '',
           createdAt: rs.getLong(rs.getColumnIndex('created_at')),
           updatedAt: rs.getLong(rs.getColumnIndex('updated_at')),
           deleted: rs.getLong(rs.getColumnIndex('deleted')) !== 0,
@@ -165,7 +199,14 @@ export class ArkDataHighlightNoteDao implements HighlightNoteDao {
     return this.queryByPredicates(predicates);
   }
 
-  async updateNoteAndColor(id: string, noteText: string, color: AnnotationColor, updatedAt: number): Promise<void> {
+  async updateNoteAndColor(
+    id: string,
+    noteText: string,
+    color: AnnotationColor,
+    updatedAt: number,
+    style?: HighlightStyle,
+    tags?: string[],
+  ): Promise<void> {
     const db = await this.holder.getStore();
     const predicates = new relationalStore.RdbPredicates('highlight_notes');
     predicates.equalTo('id', id);
@@ -174,6 +215,12 @@ export class ArkDataHighlightNoteDao implements HighlightNoteDao {
       'color': normalizeAnnotationColor(color),
       'updated_at': updatedAt,
     };
+    if (style !== undefined) {
+      bucket['style'] = normalizeHighlightStyle(style);
+    }
+    if (tags !== undefined) {
+      bucket['tags_json'] = JSON.stringify(normalizeHighlightTags(tags));
+    }
     await db.update(bucket, predicates);
   }
 

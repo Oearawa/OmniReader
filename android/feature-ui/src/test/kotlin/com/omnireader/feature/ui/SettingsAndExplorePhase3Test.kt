@@ -88,6 +88,13 @@ class SettingsAndExplorePhase3Test {
         assertTrue(resolveSettingsPaneLayout(1280f).isSplitPane)
         assertEquals(SettingsSubPage.READING_INTERACTION, activeSubPage)
 
+        // Switch to Transfer & Library and verify narrow/wide preservation
+        activeSubPage = SettingsSubPage.TRANSFER_LIBRARY
+        assertFalse(resolveSettingsPaneLayout(639f).isSplitPane)
+        assertEquals(SettingsSubPage.TRANSFER_LIBRARY, activeSubPage)
+        assertTrue(resolveSettingsPaneLayout(640f).isSplitPane)
+        assertEquals(SettingsSubPage.TRANSFER_LIBRARY, activeSubPage)
+
         // Switch to WebDAV Sync and resize narrow -> landscape phone
         activeSubPage = SettingsSubPage.WEBDAV_SYNC
         assertFalse(resolveSettingsPaneLayout(639f).isSplitPane)

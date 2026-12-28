@@ -271,7 +271,7 @@ export class IndexBookshelfController {
     if (fm.statsAndCustomStylingEnabled || this.ui.getReaderSettings().theme.startsWith('custom:')) {
       this.settingsCtrl.ensureCustomThemesLoaded().catch(() => {});
     }
-    this.lastKnownLocator = restoredLoc;
+    this.lastKnownLocator = null;
     this.ui.setSelectedBook(hydratedBook);
     if (this.ui.getReplaceRulesState().bookEnabledMap[hydratedBook.bookId] === undefined) {
       this.persistence.isBookReplaceEnabled(hydratedBook.bookId).then((on: boolean) => {
@@ -334,11 +334,7 @@ export class IndexBookshelfController {
   }
 
   flushActiveProgressNow(): void {
-    const flushed = this.progressCoalescer.flushNow();
-    const sel = this.ui.getSelectedBook();
-    if (!flushed && sel !== null && this.lastKnownLocator !== null) {
-      this.persistProgressForBook(sel, this.lastKnownLocator);
-    }
+    this.progressCoalescer.flushNow();
   }
 
   persistProgressForBook(
@@ -589,7 +585,15 @@ export class IndexBookshelfController {
       this.ui.setSelectedTabIndex(0);
       return;
     }
+    if (index === 3 && !fm.statsAndCustomStylingEnabled) {
+      this.ui.setSelectedTabIndex(0);
+      return;
+    }
     this.ui.setSelectedTabIndex(index);
+    if (index === 3) {
+      this.settingsCtrl.refreshReadingStatsSnapshot().catch(() => {});
+      return;
+    }
     if (index === 2) {
       this.ui.setSettingsSubPage('NONE');
       this.settingsCtrl.refreshCacheSize();
@@ -631,6 +635,9 @@ export class IndexBookshelfController {
 
   private activeTabName(): string {
     const tab = this.ui.getSelectedTabIndex();
+    if (tab === 3 && this.ui.getFeatureModules().statsAndCustomStylingEnabled) {
+      return 'STATS';
+    }
     if (tab === 2) {
       return 'SETTINGS';
     }

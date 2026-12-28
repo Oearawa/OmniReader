@@ -108,11 +108,11 @@ class BookshelfPhase2Test {
     @Test
     fun buildBookshelfOverflowMenuItems_preservesExpectedEntriesAndCheckState() {
         val recentLocal = buildBookshelfOverflowMenuItems(sortBy = "recent")
-        assertEquals(3, recentLocal.size)
-        assertEquals(listOf("group_manage", "batch_manage", "all_notes"), recentLocal.map { it.id })
+        assertEquals(2, recentLocal.size)
+        assertEquals(listOf("group_manage", "batch_manage"), recentLocal.map { it.id })
 
         val titleSort = buildBookshelfOverflowMenuItems(sortBy = "title")
-        assertEquals(3, titleSort.size)
-        assertEquals(listOf("group_manage", "batch_manage", "all_notes"), titleSort.map { it.id })
+        assertEquals(2, titleSort.size)
+        assertEquals(listOf("group_manage", "batch_manage"), titleSort.map { it.id })
     }
 }

@@ -189,7 +189,6 @@ internal fun OmniReaderAppEffects(
         }
         if (!fm.transferAndOpdsEnabled) {
             appState.showLanTransfer = false
-            appState.showOpdsCatalog = false
         }
         if (!fm.statsAndCustomStylingEnabled) {
             appState.showReadingStatsSheet = false

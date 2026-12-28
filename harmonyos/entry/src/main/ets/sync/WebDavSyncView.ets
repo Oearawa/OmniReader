@@ -6,6 +6,7 @@ import {
 } from 'core_sync';
 import { LocalBackupCard } from '../common/BookshelfEnhancements';
 import {
+  APP_THEME_STORAGE_KEY,
   OMNI_SHAPES,
   OMNI_SPACING,
   OmniSurfacePalette,
@@ -31,6 +32,7 @@ export struct WebDavSyncView {
   @StorageProp(TOP_SAFE_AREA_VP_KEY) topSafeAreaVp: number = 0;
   @StorageProp(BOTTOM_SAFE_AREA_VP_KEY) bottomSafeAreaVp: number = 0;
   @StorageProp(APP_IS_DARK_STORAGE_KEY) appIsDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
 
   @Prop headerLeftInsetVp: number = 0;
   @Prop showHeader: boolean = true;
@@ -64,9 +66,11 @@ export struct WebDavSyncView {
   @State lastSyncSummary: string = '';
   @State isBusy: boolean = false;
   @State lastTestSucceeded: boolean = false;
+  @State suggestedFolders: string[] = [];
+  @State showHelpDialog: boolean = false;
 
   private surfacePal(): OmniSurfacePalette {
-    return resolveOmniSurfacePalette(this.appIsDark);
+    return resolveOmniSurfacePalette(this.appIsDark, this.appThemeId);
   }
 
   aboutToAppear(): void {
@@ -194,6 +198,7 @@ export struct WebDavSyncView {
   }
 
   build() {
+    Stack({ alignContent: Alignment.Center }) {
     Column() {
       if (this.showHeader) {
         Row() {
@@ -279,7 +284,33 @@ export struct WebDavSyncView {
           }
 
           // 2. Server Configuration Card (clean inline-label rows)
-          this.GroupLabel('WebDAV 服务器')
+          Row({ space: 6 }) {
+            Text('WebDAV 服务器')
+              .fontSize(12)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.surfacePal().inkSecondary)
+            Column() {
+              Text('?')
+                .fontSize(12)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.surfacePal().inkSecondary)
+            }
+            .width(20)
+            .height(20)
+            .borderRadius(10)
+            .border({
+              width: OMNI_SHAPES.hairlineWidth,
+              color: this.surfacePal().inkSecondary,
+            })
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .onClick(() => {
+              this.showHelpDialog = true;
+            })
+          }
+          .width('100%')
+          .padding({ left: 4, top: 4 })
+          .alignItems(VerticalAlign.Center)
           OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
             Column() {
               Row({ space: OMNI_SPACING.inlineDefault }) {
@@ -298,11 +329,54 @@ export struct WebDavSyncView {
                   .padding({ left: 4, right: 4 })
                   .onChange((val: string) => {
                     this.baseUrl = val;
+                    if (this.suggestedFolders.length > 0) {
+                      this.suggestedFolders = [];
+                    }
                   })
               }
               .width('100%')
               .padding({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetCompact, top: 2, bottom: 2 })
               .alignItems(VerticalAlign.Center)
+
+              if (this.suggestedFolders.length > 0) {
+                Column({ space: 6 }) {
+                  Text('检测到共享文件夹，点击自动填入：')
+                    .fontSize(12)
+                    .fontColor(this.surfacePal().inkSecondary)
+                    .width('100%')
+                  Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+                    ForEach(this.suggestedFolders, (folder: string) => {
+                      Text(`/${folder}`)
+                        .fontSize(12)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor(this.surfacePal().accent)
+                        .padding({ left: 12, right: 12, top: 5, bottom: 5 })
+                        .margin({ right: 8, bottom: 6 })
+                        .borderRadius(OMNI_SHAPES.radiusPill)
+                        .backgroundColor(this.surfacePal().paperElevated)
+                        .border({
+                          width: OMNI_SHAPES.hairlineWidth,
+                          color: this.surfacePal().accent,
+                        })
+                        .onClick(async () => {
+                          const cleanBase = this.baseUrl.trim().replace(/\/+$/, '');
+                          this.baseUrl = `${cleanBase}/${folder}/`;
+                          this.suggestedFolders = [];
+                          await this.saveConfig();
+                          this.statusMessage = `已选择 /${folder}/，点击「测试连接」验证写入权限`;
+                        })
+                    }, (folder: string) => folder)
+                  }
+                  .width('100%')
+                }
+                .width('100%')
+                .padding({
+                  left: OMNI_SPACING.insetDefault,
+                  right: OMNI_SPACING.insetDefault,
+                  bottom: OMNI_SPACING.space100,
+                })
+                .alignItems(HorizontalAlign.Start)
+              }
 
               Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
                 .margin({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault })
@@ -413,14 +487,12 @@ export struct WebDavSyncView {
                           this.statusMessage = '请先填写有效的 WebDAV 服务器地址';
                         } else {
                           const client = new StandardWebDavClient(cfg);
-                          const ok = await client.testConnection();
-                          this.lastTestSucceeded = ok;
-                          if (ok) {
-                            await client.ensureDirectories();
-                            this.statusMessage = '连接成功';
-                          } else {
-                            this.statusMessage = '连接失败，请检查地址与账号';
-                          }
+                          const probe = await client.probeConnection();
+                          this.lastTestSucceeded = probe.connected && probe.writable;
+                          this.suggestedFolders = probe.needsSubpath ? probe.folders : [];
+                          this.statusMessage = probe.message.length > 0
+                            ? probe.message
+                            : (probe.connected ? '连接成功' : '连接失败，请检查地址与账号');
                         }
                       } catch {
                         this.lastTestSucceeded = false;
@@ -488,32 +560,13 @@ export struct WebDavSyncView {
             },
           })
 
-          // 5. Transfer & Notes Section (in SplitPane, replaces cluttered header pills)
-          if (this.showTransferAndNotesSection) {
-            this.GroupLabel('传书与笔记')
+          // 5. Transfer Tools Section (legacy optional hook; kept Wi-Fi only)
+          if (this.showTransferAndNotesSection && this.showLanTransferAction) {
+            this.GroupLabel('传书与书库')
             OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
               Column() {
-                if (this.showLanTransferAction) {
-                  this.NavActionRow('wifiTransfer', 'Wi-Fi 传书', '', () => {
-                    this.onOpenLanTransfer();
-                  })
-                  Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                    .margin({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault })
-                }
-                if (this.showOpdsAction) {
-                  this.NavActionRow('opdsCatalog', 'OPDS 书库', '', () => {
-                    this.onOpenOpdsCatalog();
-                  })
-                  Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                    .margin({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault })
-                }
-                this.NavActionRow('highlightNote', '全部划线笔记', `${this.notesCount} 条`, () => {
-                  this.onOpenAllNotes();
-                })
-                Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                  .margin({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault })
-                this.NavActionRow('exportMd', '导出全部笔记', 'Markdown', () => {
-                  this.onExportAllNotes();
+                this.NavActionRow('wifiTransfer', 'Wi-Fi 传书', '', () => {
+                  this.onOpenLanTransfer();
                 })
               }
               .width('100%')
@@ -538,5 +591,66 @@ export struct WebDavSyncView {
     .height('100%')
     .alignItems(HorizontalAlign.Center)
     .backgroundColor(this.surfacePal().paperCanvas)
+
+    if (this.showHelpDialog) {
+      Stack({ alignContent: Alignment.Center }) {
+        Column()
+          .width('100%')
+          .height('100%')
+          .backgroundColor('#66000000')
+          .onClick(() => {
+            this.showHelpDialog = false;
+          })
+
+        Column({ space: 12 }) {
+          Text('WebDAV 连接教程')
+            .fontSize(17)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.surfacePal().inkPrimary)
+            .width('100%')
+
+          Text('1. 坚果云等网盘\n地址填 https://dav.jianguoyun.com/dav/，账号填注册邮箱，密码必须在网页端「账户信息 → 安全选项」生成应用专用密码（非登录密码）。')
+            .fontSize(13)
+            .lineHeight(19)
+            .fontColor(this.surfacePal().inkSecondary)
+            .width('100%')
+
+          Text('2. 群晖 / 飞牛 / QNAP 等 NAS\n根目录通常不可直接创建文件夹。可先填 http://NAS地址:5005 后点「测试连接」，自动选择下方探测到的共享文件夹（如 /home/ 或 /books/）。')
+            .fontSize(13)
+            .lineHeight(19)
+            .fontColor(this.surfacePal().inkSecondary)
+            .width('100%')
+
+          Text('3. 权限与网络\n确保该账号拥有对应共享文件夹的读写权限；局域网地址需保证设备与 NAS 在同一网络。')
+            .fontSize(13)
+            .lineHeight(19)
+            .fontColor(this.surfacePal().inkSecondary)
+            .width('100%')
+
+          Row() {
+            Blank()
+            Text('知道了')
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.surfacePal().accent)
+              .padding({ left: 16, right: 8, top: 8, bottom: 4 })
+              .onClick(() => {
+                this.showHelpDialog = false;
+              })
+          }
+          .width('100%')
+        }
+        .width('86%')
+        .constraintSize({ maxWidth: 400 })
+        .padding(20)
+        .borderRadius(16)
+        .backgroundColor(this.surfacePal().paperSurface)
+      }
+      .width('100%')
+      .height('100%')
+    }
+    }
+    .width('100%')
+    .height('100%')
   }
 }

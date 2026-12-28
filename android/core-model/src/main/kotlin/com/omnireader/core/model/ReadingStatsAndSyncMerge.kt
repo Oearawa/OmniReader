@@ -115,6 +115,8 @@ private fun compareHighlightNoteTie(a: HighlightNoteRecord, b: HighlightNoteReco
     if (a.noteText.length != b.noteText.length) return a.noteText.length.compareTo(b.noteText.length)
     if (a.noteText != b.noteText) return a.noteText.compareTo(b.noteText)
     if (a.color != b.color) return a.color.compareTo(b.color)
+    if (a.style != b.style) return a.style.compareTo(b.style)
+    if (a.tags.size != b.tags.size) return a.tags.size.compareTo(b.tags.size)
     return 0
 }
 

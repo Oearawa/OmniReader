@@ -340,6 +340,7 @@ internal tailrec fun findHostActivity(ctx: Context): Activity? = when (ctx) {
 
 private fun destinationIcon(destination: TopLevelDestination): WeReadIconName = when (destination) {
     TopLevelDestination.BOOKSHELF -> WeReadIconName.BOOKSHELF
+    TopLevelDestination.STATS -> WeReadIconName.STATS
     TopLevelDestination.EXPLORE -> WeReadIconName.EXPLORE
     TopLevelDestination.SETTINGS -> WeReadIconName.SETTINGS
 }

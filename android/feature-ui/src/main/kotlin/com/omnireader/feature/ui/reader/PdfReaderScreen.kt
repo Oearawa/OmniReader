@@ -3,8 +3,10 @@ package com.omnireader.feature.ui.reader
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -38,18 +40,27 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.pdf.viewer.fragment.PdfViewerFragment
+import com.omnireader.core.model.AnnotationColor
+import com.omnireader.core.model.AppStatePersistenceCoordinator
 import com.omnireader.core.model.Book
 import com.omnireader.core.model.BookFormat
+import com.omnireader.core.model.HighlightNoteRecord
+import com.omnireader.core.model.HighlightStyle
 import com.omnireader.core.model.Locator
 import com.omnireader.core.model.ReaderSettings
 import com.omnireader.core.model.SyncPlatform
 import com.omnireader.core.model.SyncRecord
+import com.omnireader.core.model.normalizeHighlightTags
 import com.omnireader.core.sync.DebouncedSyncUploader
 import com.omnireader.core.sync.SyncCoordinator
 import com.omnireader.core.sync.SyncOutcome
@@ -68,6 +79,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -172,6 +184,7 @@ fun PdfReaderScreen(
     onUpdateReaderSettings: (ReaderSettings) -> Unit = {},
     syncCoordinator: SyncCoordinator? = null,
     webDavConfig: WebDavConfig? = null,
+    persistenceCoordinator: AppStatePersistenceCoordinator? = null,
     onSaveProgress: (Locator) -> Unit = {},
     onFlushProgress: (Locator) -> Unit = {},
     onRegisterOverlayDismiss: ((() -> Boolean)?) -> Unit = {},
@@ -198,6 +211,9 @@ fun PdfReaderScreen(
     var isScrubbingPage by remember { mutableStateOf(false) }
     var conflictPrompt by remember { mutableStateOf<SyncOutcome.PromptRemoteJump?>(null) }
     var pdfFragmentRef by remember { mutableStateOf<PdfViewerFragment?>(null) }
+    var pdfNotes by remember(book.bookId) { mutableStateOf<List<HighlightNoteRecord>>(emptyList()) }
+    var creatingPdfNote by remember(book.bookId) { mutableStateOf(false) }
+    var editingPdfNote by remember(book.bookId) { mutableStateOf<HighlightNoteRecord?>(null) }
     var initialSyncDone by remember(book.bookId) { mutableStateOf(syncCoordinator == null || webDavConfig == null) }
     var hasUserNavigated by remember(book.bookId) { mutableStateOf(false) }
     var settledInitialPage by remember(book.bookId) { mutableStateOf<Int?>(null) }
@@ -233,6 +249,12 @@ fun PdfReaderScreen(
 
     LaunchedEffect(defaultDoublePage) {
         engine.setLayoutMode(if (defaultDoublePage) PdfPageLayoutMode.DOUBLE else PdfPageLayoutMode.SINGLE)
+    }
+
+    LaunchedEffect(book.bookId, persistenceCoordinator) {
+        if (persistenceCoordinator != null) {
+            pdfNotes = persistenceCoordinator.loadHighlights(book.bookId)
+        }
     }
 
     LaunchedEffect(book.bookId, book.localPath) {
@@ -284,6 +306,14 @@ fun PdfReaderScreen(
     DisposableEffect(Unit) {
         onRegisterOverlayDismiss {
             when {
+                editingPdfNote != null -> {
+                    editingPdfNote = null
+                    true
+                }
+                creatingPdfNote -> {
+                    creatingPdfNote = false
+                    true
+                }
                 showSearchBar -> {
                     showSearchBar = false
                     searchInput = ""
@@ -680,7 +710,178 @@ fun PdfReaderScreen(
             onTogglePanel = { panel ->
                 activePanel = if (activePanel == panel) PdfHudPanel.NONE else panel
             },
+            pdfNotes = pdfNotes,
+            currentPageIndex = state.currentPageIndex,
+            onAddNoteForCurrentPage = {
+                creatingPdfNote = true
+            },
+            onJumpToNotePage = { targetPageIdx ->
+                val clamped = targetPageIdx.coerceIn(0, (state.totalPages - 1).coerceAtLeast(0))
+                val ratio = if (state.totalPages <= 1) 1.0 else (clamped.toDouble() / (state.totalPages - 1).toDouble()).coerceIn(0.0, 1.0)
+                hasUserNavigated = true
+                activePanel = PdfHudPanel.NONE
+                hudVisible = false
+                scope.launch {
+                    engine.goTo(Locator(format = BookFormat.PDF, progressRatio = ratio, pageIndex = clamped, scrollYRatio = 0.0))
+                }
+            },
+            onEditPdfNote = { note -> editingPdfNote = note },
+            onDeletePdfNote = { note ->
+                val now = System.currentTimeMillis()
+                scope.launch {
+                    if (persistenceCoordinator != null) {
+                        persistenceCoordinator.deleteHighlight(note.id, now)
+                        pdfNotes = persistenceCoordinator.loadHighlights(book.bookId)
+                    } else {
+                        pdfNotes = pdfNotes.filterNot { it.id == note.id }
+                    }
+                }
+            },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+
+        val currentPageNotesCount = remember(pdfNotes, state.currentPageIndex) {
+            pdfNotes.count { !it.deleted && it.chapterIndex == state.currentPageIndex }
+        }
+        if (!hudVisible && activePanel == PdfHudPanel.NONE && currentPageNotesCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 12.dp, end = 14.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(hudPalette.surface.copy(alpha = 0.92f))
+                    .clickable {
+                        hudVisible = true
+                        activePanel = PdfHudPanel.NOTES
+                    }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    text = "本页 $currentPageNotesCount 条批注",
+                    color = hudPalette.accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
+        if (creatingPdfNote) {
+            val pageLabel = "第 ${state.currentPageIndex + 1} 页"
+            WeReadAnnotationNoteDialog(
+                isDark = displayFilter == PdfDisplayFilter.NIGHT,
+                quoteText = "《${book.title}》 · $pageLabel",
+                initialNoteText = "",
+                initialColorWire = AnnotationColor.YELLOW.wireValue,
+                initialStyleWire = HighlightStyle.MARKER.wireValue,
+                onDismiss = { creatingPdfNote = false },
+                onConfirm = { noteText, colorWire ->
+                    val now = System.currentTimeMillis()
+                    val rec = HighlightNoteRecord(
+                        id = UUID.randomUUID().toString(),
+                        bookId = book.bookId,
+                        bookFingerprint = book.partialHash?.takeIf { it.isNotBlank() } ?: book.bookId,
+                        chapterIndex = state.currentPageIndex,
+                        chapterTitle = pageLabel,
+                        startCharOffset = 0,
+                        endCharOffset = 0,
+                        cfiRange = "pdf:page=${state.currentPageIndex + 1}",
+                        quoteText = noteText.trim().ifBlank { "${pageLabel}批注" }.take(120),
+                        noteText = noteText.trim(),
+                        color = AnnotationColor.fromWireValue(colorWire).wireValue,
+                        style = HighlightStyle.MARKER.wireValue,
+                        createdAt = now,
+                        updatedAt = now,
+                    )
+                    creatingPdfNote = false
+                    scope.launch {
+                        if (persistenceCoordinator != null) {
+                            persistenceCoordinator.upsertHighlight(rec)
+                            pdfNotes = persistenceCoordinator.loadHighlights(book.bookId)
+                        } else {
+                            pdfNotes = pdfNotes + rec
+                        }
+                    }
+                },
+                onConfirmFull = { noteText, colorWire, styleWire, tags ->
+                    val now = System.currentTimeMillis()
+                    val rec = HighlightNoteRecord(
+                        id = UUID.randomUUID().toString(),
+                        bookId = book.bookId,
+                        bookFingerprint = book.partialHash?.takeIf { it.isNotBlank() } ?: book.bookId,
+                        chapterIndex = state.currentPageIndex,
+                        chapterTitle = pageLabel,
+                        startCharOffset = 0,
+                        endCharOffset = 0,
+                        cfiRange = "pdf:page=${state.currentPageIndex + 1}",
+                        quoteText = noteText.trim().ifBlank { "${pageLabel}批注" }.take(120),
+                        noteText = noteText.trim(),
+                        color = AnnotationColor.fromWireValue(colorWire).wireValue,
+                        style = HighlightStyle.fromWireValue(styleWire).wireValue,
+                        tags = normalizeHighlightTags(tags),
+                        createdAt = now,
+                        updatedAt = now,
+                    )
+                    creatingPdfNote = false
+                    scope.launch {
+                        if (persistenceCoordinator != null) {
+                            persistenceCoordinator.upsertHighlight(rec)
+                            pdfNotes = persistenceCoordinator.loadHighlights(book.bookId)
+                        } else {
+                            pdfNotes = pdfNotes + rec
+                        }
+                    }
+                },
+            )
+        }
+
+        val targetEditNote = editingPdfNote
+        if (targetEditNote != null) {
+            WeReadAnnotationNoteDialog(
+                isDark = displayFilter == PdfDisplayFilter.NIGHT,
+                quoteText = targetEditNote.quoteText,
+                initialNoteText = targetEditNote.noteText,
+                initialColorWire = targetEditNote.color,
+                initialStyleWire = targetEditNote.style,
+                initialTags = targetEditNote.tags,
+                onDismiss = { editingPdfNote = null },
+                onConfirm = { noteText, colorWire ->
+                    val now = System.currentTimeMillis()
+                    editingPdfNote = null
+                    scope.launch {
+                        if (persistenceCoordinator != null) {
+                            persistenceCoordinator.updateHighlightNoteAndColor(targetEditNote.id, noteText.trim(), colorWire, now)
+                            pdfNotes = persistenceCoordinator.loadHighlights(book.bookId)
+                        } else {
+                            pdfNotes = pdfNotes.map { if (it.id == targetEditNote.id) it.copy(noteText = noteText.trim(), color = colorWire, updatedAt = now) else it }
+                        }
+                    }
+                },
+                onConfirmFull = { noteText, colorWire, styleWire, tags ->
+                    val now = System.currentTimeMillis()
+                    editingPdfNote = null
+                    scope.launch {
+                        if (persistenceCoordinator != null) {
+                            persistenceCoordinator.updateHighlightNoteAndColor(targetEditNote.id, noteText.trim(), colorWire, now, styleWire, tags)
+                            pdfNotes = persistenceCoordinator.loadHighlights(book.bookId)
+                        } else {
+                            pdfNotes = pdfNotes.map { if (it.id == targetEditNote.id) it.copy(noteText = noteText.trim(), color = colorWire, style = styleWire, tags = normalizeHighlightTags(tags), updatedAt = now) else it }
+                        }
+                    }
+                },
+                onDelete = {
+                    val now = System.currentTimeMillis()
+                    editingPdfNote = null
+                    scope.launch {
+                        if (persistenceCoordinator != null) {
+                            persistenceCoordinator.deleteHighlight(targetEditNote.id, now)
+                            pdfNotes = persistenceCoordinator.loadHighlights(book.bookId)
+                        } else {
+                            pdfNotes = pdfNotes.filterNot { it.id == targetEditNote.id }
+                        }
+                    }
+                },
+            )
+        }
     }
 }

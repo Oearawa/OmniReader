@@ -174,6 +174,7 @@ export struct ReaderSessionHost {
         PdfReaderView({
           book: this.book,
           webDavConfig: this.webDavConfig,
+          persistenceCoordinator: this.persistenceCoordinator,
           initialReaderSettings: this.readerSettings,
           onBack: () => {
             this.onCloseBook();
