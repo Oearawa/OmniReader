@@ -11,7 +11,6 @@ import {
 } from '../common/OmniDesignTokens';
 import {
   OmniGlassSurface,
-  OmniGroupedCard,
   OmniMorphingPillTabs,
   OmniPressable,
   OmniSlidingNumber,
@@ -83,7 +82,184 @@ const FONT_FAMILY_OPTIONS: FontFamilyOption[] = [
   { wire: 'book', label: '原书' },
 ];
 
-const PARAGRAPH_SPACING_VALUES: number[] = [0.3, 0.5, 0.8];
+interface ParagraphSpacingOption {
+  value: number;
+  label: string;
+}
+
+const PARAGRAPH_SPACING_OPTIONS: ParagraphSpacingOption[] = [
+  { value: 0.3, label: '紧凑' },
+  { value: 0.5, label: '适中' },
+  { value: 0.8, label: '宽松' },
+];
+
+@Component
+struct TypographyCompactStepper {
+  @Prop label: string = '';
+  @Prop valueText: string = '';
+  @Prop value: number = 0;
+  @Prop minValue: number = 0;
+  @Prop maxValue: number = 1;
+  @Prop stepValue: number = 1;
+  @Prop leftLabel: string = '';
+  @Prop rightLabel: string = '';
+  @Prop leftId: string = '';
+  @Prop rightId: string = '';
+  @Prop isHudDark: boolean = false;
+  @Prop accentColor: string = '#2F80ED';
+  @Prop primaryTextColor: string = '#1A1918';
+  @Prop secondaryTextColor: string = '#63605A';
+  @Prop trackBgColor: string = '#ECEAE4';
+  @Prop strokeColor: string = '#1A000000';
+  onChange: (nextVal: number) => void = () => {};
+
+  private clampedRatio(): number {
+    const span: number = this.maxValue - this.minValue;
+    if (span <= 0) {
+      return 0;
+    }
+    return Math.max(0, Math.min(1, (this.value - this.minValue) / span));
+  }
+
+  build() {
+    Column({ space: 6 }) {
+      Row() {
+        Text(this.label)
+          .fontSize(12)
+          .fontColor(this.secondaryTextColor)
+        Blank()
+        OmniSlidingNumber({
+          valueText: this.valueText,
+          textColor: this.primaryTextColor,
+          fontSizeVp: 12,
+          weight: FontWeight.Medium,
+        })
+      }
+      .width('100%')
+      .padding({ left: 2, right: 2 })
+
+      Row({ space: 2 }) {
+        Text(this.leftLabel)
+          .id(this.leftId)
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.value <= this.minValue + 0.001 ? this.secondaryTextColor : this.primaryTextColor)
+          .opacity(this.value <= this.minValue + 0.001 ? 0.4 : 1)
+          .width(34)
+          .height(34)
+          .textAlign(TextAlign.Center)
+          .onClick(() => {
+            if (this.value > this.minValue + 0.001) {
+              this.onChange(Math.max(this.minValue, this.value - this.stepValue));
+            }
+          })
+
+        Stack({ alignContent: Alignment.Start }) {
+          Slider({
+            value: Math.max(this.minValue, Math.min(this.maxValue, this.value)),
+            min: this.minValue,
+            max: this.maxValue,
+            step: this.stepValue,
+            style: SliderStyle.OutSet,
+          })
+            .width('100%')
+            .height(30)
+            .trackThickness(3)
+            .blockSize({ width: 14, height: 14 })
+            .blockColor(this.isHudDark ? '#EAECEF' : '#FFFFFF')
+            .selectedColor(this.accentColor)
+            .trackColor(this.isHudDark ? '#2EFFFFFF' : '#1F000000')
+            .onChange((val: number) => {
+              this.onChange(val);
+            })
+        }
+        .layoutWeight(1)
+        .height(34)
+
+        Text(this.rightLabel)
+          .id(this.rightId)
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.value >= this.maxValue - 0.001 ? this.secondaryTextColor : this.primaryTextColor)
+          .opacity(this.value >= this.maxValue - 0.001 ? 0.4 : 1)
+          .width(34)
+          .height(34)
+          .textAlign(TextAlign.Center)
+          .onClick(() => {
+            if (this.value < this.maxValue - 0.001) {
+              this.onChange(Math.min(this.maxValue, this.value + this.stepValue));
+            }
+          })
+      }
+      .width('100%')
+      .height(34)
+      .borderRadius(OMNI_SHAPES.radiusPill)
+      .backgroundColor(this.trackBgColor)
+      .border({
+        width: WEREAD_TOKENS.hairlineBorderWidth,
+        color: this.strokeColor,
+      })
+      .alignItems(VerticalAlign.Center)
+    }
+    .width('100%')
+  }
+}
+
+@Component
+struct TypographySectionTrigger {
+  @Prop title: string = '';
+  @Prop summary: string = '';
+  @Prop active: boolean = false;
+  @Prop isTriggerEnabled: boolean = true;
+  @Prop accentColor: string = '#2F80ED';
+  @Prop activeBgColor: string = '#142F80ED';
+  @Prop bgColor: string = '#ECEAE4';
+  @Prop primaryTextColor: string = '#1A1918';
+  @Prop secondaryTextColor: string = '#63605A';
+  @Prop strokeColor: string = '#1A000000';
+  onTap: () => void = () => {};
+
+  build() {
+    Row({ space: 6 }) {
+      Text(this.title)
+        .fontSize(12)
+        .fontColor(this.active ? this.accentColor : this.secondaryTextColor)
+        .flexShrink(0)
+      Text(this.summary)
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.active ? this.accentColor : this.primaryTextColor)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .textAlign(TextAlign.End)
+        .layoutWeight(1)
+      WeReadLineIcon({
+        iconName: 'chevronRight',
+        iconSize: 13,
+        iconColor: this.active ? this.accentColor : this.secondaryTextColor,
+        strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+      })
+    }
+    .width('100%')
+    .height(38)
+    .padding({ left: 12, right: 10 })
+    .borderRadius(OMNI_SHAPES.radiusControl)
+    .backgroundColor(this.active ? this.activeBgColor : this.bgColor)
+    .border({
+      width: this.active ? 1 : WEREAD_TOKENS.hairlineBorderWidth,
+      color: this.active ? this.accentColor : this.strokeColor,
+    })
+    .opacity(this.isTriggerEnabled ? 1 : 0.45)
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => {
+      if (this.isTriggerEnabled) {
+        this.onTap();
+      }
+    })
+  }
+}
+
+const AUTO_TURN_SPEED_STOPS: number[] = [25, 15, 10, 5];
 
 @Component
 export struct HudProgressSheet {
@@ -97,10 +273,14 @@ export struct HudProgressSheet {
   @Prop canPrevChapter: boolean = false;
   @Prop canNextChapter: boolean = false;
   @Prop tocItems: ReaderHudTocItem[] = [];
+  @Prop autoTurnIntervalSec: number = 0;
+  @Prop autoTurnPaused: boolean = false;
 
   onPrevChapter: () => void = () => {};
   onNextChapter: () => void = () => {};
   onScrubProgressFraction: (fraction: number) => void = () => {};
+  onAutoTurnIntervalChange: ((sec: number) => void) | null = null;
+  onToggleAutoTurnPause: (() => void) | null = null;
 
   @State private draftProgressFraction: number = 0;
   @State private isScrubbingProgress: boolean = false;
@@ -119,6 +299,14 @@ export struct HudProgressSheet {
     return this.glassStyle !== null
       ? this.glassStyle
       : resolveReaderGlassStyle(this.isHudDark ? '#1B1C20' : '#F5EFE4', this.isHudDark);
+  }
+
+  private quietControlBg(): string {
+    return this.pal().isDark ? '#1AFFFFFF' : '#0A000000';
+  }
+
+  private subtleDividerColor(): string {
+    return this.pal().isDark ? '#1FFFFFFF' : '#14000000';
   }
 
   private onProgressChanged(): void {
@@ -148,124 +336,276 @@ export struct HudProgressSheet {
       enableBlur: true,
       shadowRadius: 14,
     }) {
-      Column({ space: OMNI_SPACING.stackCard }) {
+      Column({ space: 0 }) {
         if (!this.isSidePane) {
           WeReadSheetDragHandle({ isDark: this.isHudDark })
         }
 
-        if (this.isScrubbingProgress) {
-          Row({ space: OMNI_SPACING.inlineDefault }) {
-            Text(this.previewChapterTitle.length > 0 ? this.previewChapterTitle : (this.chapterTitle.length > 0 ? this.chapterTitle : '阅读进度'))
-              .fontSize(12)
-              .fontWeight(FontWeight.Medium)
-              .fontColor('#FFFFFF')
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .constraintSize({ maxWidth: 220 })
-            OmniSlidingNumber({
-              valueText: `${Math.round(this.draftProgressFraction * 100)}%`,
-              textColor: '#E6FFFFFF',
-              fontSizeVp: 12,
-              weight: FontWeight.Bold,
-            })
-          }
-          .padding({ left: 14, right: 14, top: 7, bottom: 7 })
-          .backgroundColor(this.pal().accent)
-          .borderRadius(14)
-          .shadow({ radius: 8, color: '#33000000', offsetX: 0, offsetY: 2 })
-        }
-
-        Row({ space: OMNI_SPACING.inlineDefault }) {
-          Text(
-            this.isScrubbingProgress && this.previewChapterTitle.length > 0
-              ? this.previewChapterTitle
-              : (this.chapterTitle.length > 0 ? this.chapterTitle : '阅读进度')
-          )
-            .fontSize(14)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.resolvedGlassStyle().inkPrimaryHex)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .layoutWeight(1)
+        // Section 1: 章节进度
+        Column({ space: 12 }) {
           if (this.isScrubbingProgress) {
-            OmniSlidingNumber({
-              valueText: `${Math.round(this.draftProgressFraction * 100)}%`,
-              textColor: this.resolvedGlassStyle().inkSecondaryHex,
-              fontSizeVp: 12,
-              weight: FontWeight.Medium,
-            })
-          } else {
-            Row({ space: OMNI_SPACING.inlineTight }) {
-              if (this.pageIndicatorText.length > 0) {
-                Text(this.pageIndicatorText)
-                  .fontSize(12)
-                  .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
-              }
+            Row({ space: OMNI_SPACING.inlineDefault }) {
+              Text(this.previewChapterTitle.length > 0 ? this.previewChapterTitle : (this.chapterTitle.length > 0 ? this.chapterTitle : '阅读进度'))
+                .fontSize(12)
+                .fontWeight(FontWeight.Medium)
+                .fontColor('#FFFFFF')
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .constraintSize({ maxWidth: 220 })
               OmniSlidingNumber({
                 valueText: `${Math.round(this.draftProgressFraction * 100)}%`,
-                textColor: this.resolvedGlassStyle().inkPrimaryHex,
-                fontSizeVp: 13,
+                textColor: '#E6FFFFFF',
+                fontSizeVp: 12,
+                weight: FontWeight.Bold,
+              })
+            }
+            .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+            .backgroundColor(this.pal().accent)
+            .borderRadius(14)
+            .shadow({ radius: 8, color: '#29000000', offsetX: 0, offsetY: 2 })
+          }
+
+          Row({ space: OMNI_SPACING.inlineDefault }) {
+            Text(
+              this.isScrubbingProgress && this.previewChapterTitle.length > 0
+                ? this.previewChapterTitle
+                : (this.chapterTitle.length > 0 ? this.chapterTitle : '阅读进度')
+            )
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.resolvedGlassStyle().inkPrimaryHex)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1)
+
+            if (this.isScrubbingProgress) {
+              OmniSlidingNumber({
+                valueText: `${Math.round(this.draftProgressFraction * 100)}%`,
+                textColor: this.resolvedGlassStyle().inkSecondaryHex,
+                fontSizeVp: 12,
                 weight: FontWeight.Medium,
               })
+            } else {
+              Row({ space: 6 }) {
+                if (this.pageIndicatorText.length > 0) {
+                  Text(this.pageIndicatorText)
+                    .fontSize(12)
+                    .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+                }
+                OmniSlidingNumber({
+                  valueText: `${Math.round(this.draftProgressFraction * 100)}%`,
+                  textColor: this.resolvedGlassStyle().inkPrimaryHex,
+                  fontSizeVp: 13,
+                  weight: FontWeight.Medium,
+                })
+              }
             }
-          }
-        }
-        .width('100%')
-
-        OmniGroupedCard({
-          isDark: this.isHudDark,
-          paddingVp: OMNI_SPACING.insetCompact,
-        }) {
-          Column({ space: OMNI_SPACING.stackCard }) {
-            WeReadCapsuleSlider({
-              value: this.draftProgressFraction,
-              minValue: 0,
-              maxValue: 1,
-              centerPillText: `${Math.round(this.draftProgressFraction * 100)}%`,
-              isDark: this.pal().isDark,
-              onChange: (nextVal: number) => {
-                this.isScrubbingProgress = true;
-                this.draftProgressFraction = nextVal;
-                this.updateProgressPreview(nextVal);
-              },
-              onCommit: (finalVal: number) => {
-                this.isScrubbingProgress = false;
-                this.onScrubProgressFraction(finalVal);
-              },
-            })
-
-            Row() {
-              WeReadTonalPillButton({
-                label: '上一章',
-                isEnabled: this.canPrevChapter,
-                isDark: this.isHudDark,
-                onTap: () => {
-                  this.onPrevChapter();
-                },
-              })
-
-              Blank()
-
-              WeReadTonalPillButton({
-                label: '下一章',
-                isEnabled: this.canNextChapter,
-                isDark: this.isHudDark,
-                onTap: () => {
-                  this.onNextChapter();
-                },
-              })
-            }
-            .width('100%')
           }
           .width('100%')
+
+          Row({ space: 10 }) {
+            Text('上一章')
+              .fontSize(12)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.canPrevChapter ? this.resolvedGlassStyle().inkPrimaryHex : this.resolvedGlassStyle().inkSecondaryHex)
+              .opacity(this.canPrevChapter ? 1 : 0.4)
+              .height(32)
+              .padding({ left: 12, right: 12 })
+              .textAlign(TextAlign.Center)
+              .borderRadius(OMNI_SHAPES.radiusPill)
+              .backgroundColor(this.quietControlBg())
+              .border({
+                width: WEREAD_TOKENS.hairlineBorderWidth,
+                color: this.subtleDividerColor(),
+              })
+              .onClick(() => {
+                if (this.canPrevChapter) {
+                  this.onPrevChapter();
+                }
+              })
+
+            Slider({
+              value: Math.max(0, Math.min(1, this.draftProgressFraction)),
+              min: 0,
+              max: 1,
+              step: 0.005,
+              style: SliderStyle.OutSet,
+            })
+              .layoutWeight(1)
+              .height(32)
+              .trackThickness(3.5)
+              .blockSize({ width: 16, height: 16 })
+              .blockColor(this.pal().isDark ? '#EAECEF' : '#FFFFFF')
+              .selectedColor(this.pal().accent)
+              .trackColor(this.pal().isDark ? '#2EFFFFFF' : '#1F000000')
+              .onChange((nextVal: number, mode: SliderChangeMode) => {
+                this.draftProgressFraction = Math.max(0, Math.min(1, nextVal));
+                this.updateProgressPreview(this.draftProgressFraction);
+                if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
+                  this.isScrubbingProgress = false;
+                  this.onScrubProgressFraction(this.draftProgressFraction);
+                } else {
+                  this.isScrubbingProgress = true;
+                }
+              })
+
+            Text('下一章')
+              .fontSize(12)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.canNextChapter ? this.resolvedGlassStyle().inkPrimaryHex : this.resolvedGlassStyle().inkSecondaryHex)
+              .opacity(this.canNextChapter ? 1 : 0.4)
+              .height(32)
+              .padding({ left: 12, right: 12 })
+              .textAlign(TextAlign.Center)
+              .borderRadius(OMNI_SHAPES.radiusPill)
+              .backgroundColor(this.quietControlBg())
+              .border({
+                width: WEREAD_TOKENS.hairlineBorderWidth,
+                color: this.subtleDividerColor(),
+              })
+              .onClick(() => {
+                if (this.canNextChapter) {
+                  this.onNextChapter();
+                }
+              })
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center)
+        }
+        .width('100%')
+        .padding({ top: 4, bottom: this.onAutoTurnIntervalChange !== null ? 14 : 6 })
+
+        // Section 2: 自动翻页（微信读书式集成）
+        if (this.onAutoTurnIntervalChange !== null) {
+          Divider()
+            .strokeWidth(OMNI_SHAPES.hairlineWidth)
+            .color(this.subtleDividerColor())
+
+          Column({ space: 10 }) {
+            Row({ space: 8 }) {
+              Text('自动翻页')
+                .fontSize(13)
+                .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+                .layoutWeight(1)
+
+              if (this.autoTurnIntervalSec > 0) {
+                if (this.onToggleAutoTurnPause !== null) {
+                  Text(this.autoTurnPaused ? '继续' : '暂停')
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.resolvedGlassStyle().inkPrimaryHex)
+                    .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                    .borderRadius(OMNI_SHAPES.radiusPill)
+                    .backgroundColor(this.quietControlBg())
+                    .border({
+                      width: WEREAD_TOKENS.hairlineBorderWidth,
+                      color: this.subtleDividerColor(),
+                    })
+                    .onClick(() => {
+                      if (this.onToggleAutoTurnPause !== null) {
+                        this.onToggleAutoTurnPause();
+                      }
+                    })
+                }
+                Text('关闭自动翻页')
+                  .fontSize(12)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.pal().accent)
+                  .padding({ left: 6, right: 2, top: 4, bottom: 4 })
+                  .onClick(() => {
+                    if (this.onAutoTurnIntervalChange !== null) {
+                      this.onAutoTurnIntervalChange(0);
+                    }
+                  })
+              } else {
+                Text('开启')
+                  .fontSize(12)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.resolvedGlassStyle().inkPrimaryHex)
+                  .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+                  .borderRadius(OMNI_SHAPES.radiusPill)
+                  .backgroundColor(this.quietControlBg())
+                  .border({
+                    width: WEREAD_TOKENS.hairlineBorderWidth,
+                    color: this.subtleDividerColor(),
+                  })
+                  .onClick(() => {
+                    if (this.onAutoTurnIntervalChange !== null) {
+                      this.onAutoTurnIntervalChange(10);
+                    }
+                  })
+              }
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Center)
+
+            Row({ space: 2 }) {
+              Text('慢')
+                .fontSize(11)
+                .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+                .width(28)
+                .textAlign(TextAlign.Center)
+
+              Row({ space: 4 }) {
+                ForEach(AUTO_TURN_SPEED_STOPS, (sec: number) => {
+                  Text(`${sec}s`)
+                    .fontSize(12)
+                    .fontWeight(this.autoTurnIntervalSec === sec ? FontWeight.Medium : FontWeight.Regular)
+                    .fontColor(
+                      this.autoTurnIntervalSec === sec
+                        ? this.pal().accent
+                        : this.resolvedGlassStyle().inkPrimaryHex,
+                    )
+                    .layoutWeight(1)
+                    .height(28)
+                    .textAlign(TextAlign.Center)
+                    .borderRadius(OMNI_SHAPES.radiusPill)
+                    .backgroundColor(
+                      this.autoTurnIntervalSec === sec
+                        ? (this.pal().isDark ? '#3A3D43' : '#FFFFFF')
+                        : Color.Transparent,
+                    )
+                    .shadow(
+                      this.autoTurnIntervalSec === sec
+                        ? { radius: 4, color: this.pal().isDark ? '#33000000' : '#14000000', offsetX: 0, offsetY: 1 }
+                        : { radius: 0, color: '#00000000', offsetX: 0, offsetY: 0 },
+                    )
+                    .onClick(() => {
+                      if (this.onAutoTurnIntervalChange !== null) {
+                        this.onAutoTurnIntervalChange(sec);
+                      }
+                    })
+                }, (sec: number) => `auto_${sec}_${this.autoTurnIntervalSec === sec}_${this.isHudDark}`)
+              }
+              .layoutWeight(1)
+
+              Text('快')
+                .fontSize(11)
+                .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+                .width(28)
+                .textAlign(TextAlign.Center)
+            }
+            .width('100%')
+            .height(36)
+            .padding({ left: 6, right: 6 })
+            .borderRadius(OMNI_SHAPES.radiusPill)
+            .backgroundColor(this.quietControlBg())
+            .border({
+              width: WEREAD_TOKENS.hairlineBorderWidth,
+              color: this.subtleDividerColor(),
+            })
+            .alignItems(VerticalAlign.Center)
+          }
+          .width('100%')
+          .padding({ top: 12, bottom: 4 })
         }
       }
       .width('100%')
       .padding({
-        left: OMNI_SPACING.insetDefault,
-        right: OMNI_SPACING.insetDefault,
-        top: this.isSidePane ? OMNI_SPACING.insetDefault : OMNI_SPACING.space050,
-        bottom: OMNI_SPACING.insetDefault,
+        left: 18,
+        right: 18,
+        top: this.isSidePane ? 14 : 6,
+        bottom: 14,
       })
       .onClick(() => {})
     }
@@ -342,6 +682,14 @@ export struct HudThemeAndBrightnessSheet {
     return 'auto';
   }
 
+  private quietControlBg(): string {
+    return this.pal().isDark ? '#1AFFFFFF' : '#0A000000';
+  }
+
+  private subtleDividerColor(): string {
+    return this.pal().isDark ? '#1FFFFFFF' : '#14000000';
+  }
+
   build() {
     OmniGlassSurface({
       glassStyle: this.resolvedGlassStyle(),
@@ -350,237 +698,309 @@ export struct HudThemeAndBrightnessSheet {
       shadowRadius: 14,
     }) {
       Scroll() {
-        Column({ space: OMNI_SPACING.stackCard }) {
+        Column({ space: 0 }) {
           if (!this.isSidePane) {
             WeReadSheetDragHandle({ isDark: this.isHudDark })
           }
 
-          WeReadCapsuleSlider({
-            value: this.windowBrightness,
-            minValue: 0.1,
-            maxValue: 1.0,
-            leftLabel: '暗',
-            rightLabel: '亮',
-            leftIcon: 'sunDim',
-            rightIcon: 'sun',
-            leftId: 'hud_brightness_dec',
-            rightId: 'hud_brightness_inc',
-            leftAccessibility: '降低亮度',
-            rightAccessibility: '提高亮度',
-            isDark: this.pal().isDark,
-            onChange: (nextVal: number) => {
-              this.onBrightnessChange(nextVal);
-            },
-            onLeftClick: () => {
-              this.onBrightnessChange(Math.max(0.1, this.windowBrightness - 0.12));
-            },
-            onRightClick: () => {
-              this.onBrightnessChange(Math.min(1.0, this.windowBrightness + 0.12));
-            },
-          })
-
-          OmniGroupedCard({
-            isDark: this.isHudDark,
-            paddingVp: OMNI_SPACING.insetCompact,
-          }) {
-            Column({ space: OMNI_SPACING.stackCard }) {
-              Text('阅读主题')
-                .fontSize(12)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(this.pal().secondaryText)
-                .width('100%')
-
-              Row({ space: OMNI_SPACING.inlineDefault }) {
-                ForEach(THEME_SWATCH_OPTIONS, (opt: ThemeSwatchOption) => {
-                  Column() {
-                    OmniPressable({
-                      onTap: () => {
-                        this.onSelectThemeWire(opt.wire);
-                      },
-                    }) {
-                      Row() {
-                        Text(opt.label)
-                          .fontColor(opt.textHex)
-                          .fontSize(12)
-                          .fontWeight(this.activeThemeWire === opt.wire ? FontWeight.Medium : FontWeight.Normal)
-                          .maxLines(1)
-                      }
-                      .id(`hud_theme_${opt.wire}`)
-                      .accessibilityText(opt.label)
-                      .accessibilityDescription(opt.label)
-                      .width('100%')
-                      .height(40)
-                      .justifyContent(FlexAlign.Center)
-                      .alignItems(VerticalAlign.Center)
-                      .borderRadius(OMNI_SHAPES.radiusControl)
-                      .backgroundColor(opt.fillHex)
-                      .border({
-                        width: this.activeThemeWire === opt.wire ? 2 : WEREAD_TOKENS.hairlineBorderWidth,
-                        color: this.activeThemeWire === opt.wire ? this.pal().accent : weReadSubtleBorder(this.pal()),
-                      })
-                    }
-                  }
-                  .layoutWeight(1)
-                }, (opt: ThemeSwatchOption) => `${opt.wire}_${this.activeThemeWire === opt.wire}_${this.isHudDark}`)
-              }
-              .width('100%')
-
-              Row({ space: OMNI_SPACING.inlineDefault }) {
-                ForEach(this.buildEditorialSwatchOptions(), (opt: ThemeSwatchOption) => {
-                  Column() {
-                    OmniPressable({
-                      onTap: () => {
-                        this.onSelectThemeWire(opt.wire);
-                      },
-                    }) {
-                      Row() {
-                        Text(opt.label)
-                          .fontColor(opt.textHex)
-                          .fontSize(12)
-                          .fontWeight(this.activeThemeWire === opt.wire ? FontWeight.Medium : FontWeight.Normal)
-                          .maxLines(1)
-                      }
-                      .id(`hud_theme_${opt.wire}`)
-                      .accessibilityText(opt.label)
-                      .accessibilityDescription(opt.label)
-                      .width('100%')
-                      .height(40)
-                      .justifyContent(FlexAlign.Center)
-                      .alignItems(VerticalAlign.Center)
-                      .borderRadius(OMNI_SHAPES.radiusControl)
-                      .backgroundColor(opt.fillHex)
-                      .border({
-                        width: this.activeThemeWire === opt.wire ? 2 : WEREAD_TOKENS.hairlineBorderWidth,
-                        color: this.activeThemeWire === opt.wire ? this.pal().accent : weReadSubtleBorder(this.pal()),
-                      })
-                    }
-                  }
-                  .layoutWeight(1)
-                }, (opt: ThemeSwatchOption) => `${opt.wire}_${this.activeThemeWire === opt.wire}_${this.isHudDark}`)
-              }
-              .width('100%')
-
-              if (this.userOnlyCustomThemes().length > 0 || this.canEditCustomThemes) {
-                Scroll() {
-                  Row({ space: OMNI_SPACING.inlineDefault }) {
-                    ForEach(this.userOnlyCustomThemes(), (ct: CustomThemeRecord) => {
-                      Row({ space: 6 }) {
-                        OmniPressable({
-                          onTap: () => {
-                            this.onSelectThemeWire(`custom:${ct.themeId}`);
-                          },
-                        }) {
-                          Text(ct.name)
-                            .fontSize(12)
-                            .fontWeight(this.activeThemeWire === `custom:${ct.themeId}` ? FontWeight.Medium : FontWeight.Normal)
-                            .fontColor(ct.textHex)
-                            .maxLines(1)
-                            .textOverflow({ overflow: TextOverflow.Ellipsis })
-                            .height(30)
-                        }
-                        if (this.canEditCustomThemes) {
-                          Row() {
-                            WeReadLineIcon({
-                              iconName: 'edit',
-                              iconSize: 13,
-                              iconColor: ct.textHex,
-                              strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-                            })
-                          }
-                          .padding(2)
-                          .onClick(() => {
-                            this.onEditCustomTheme(ct);
-                          })
-                        }
-                      }
-                      .height(36)
-                      .padding({ left: 10, right: 10 })
-                      .borderRadius(OMNI_SHAPES.radiusControl)
-                      .backgroundColor(ct.backgroundHex)
-                      .alignItems(VerticalAlign.Center)
-                      .border({
-                        width: this.activeThemeWire === `custom:${ct.themeId}` ? 2 : WEREAD_TOKENS.hairlineBorderWidth,
-                        color: this.activeThemeWire === `custom:${ct.themeId}` ? this.pal().accent : weReadSubtleBorder(this.pal()),
-                      })
-                    }, (ct: CustomThemeRecord) => `${ct.themeId}_${ct.updatedAt}_${this.activeThemeWire === `custom:${ct.themeId}`}`)
-
-                    if (this.canEditCustomThemes) {
-                      WeReadTonalPillButton({
-                        label: '自定义',
-                        leadingIcon: 'plus',
-                        active: true,
-                        isDark: this.isHudDark,
-                        buttonId: 'hud_theme_add_custom',
-                        onTap: () => {
-                          this.onEditCustomTheme(null);
-                        },
-                      })
-                    }
-                  }
-                  .constraintSize({ minWidth: '100%' })
-                  .justifyContent(FlexAlign.Start)
-                  .alignItems(VerticalAlign.Center)
-                }
-                .scrollable(ScrollDirection.Horizontal)
-                .scrollBar(BarState.Off)
-                .align(Alignment.Start)
-                .width('100%')
-              }
+          // Section 1: 亮度
+          Row({ space: 10 }) {
+            Row() {
+              WeReadLineIcon({
+                iconName: 'sunDim',
+                iconSize: 16,
+                iconColor: this.resolvedGlassStyle().inkSecondaryHex,
+                strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+              })
             }
-            .width('100%')
+            .id('hud_brightness_dec')
+            .accessibilityText('降低亮度')
+            .width(32)
+            .height(32)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(VerticalAlign.Center)
+            .borderRadius(OMNI_SHAPES.radiusControl)
+            .backgroundColor(this.quietControlBg())
+            .onClick(() => {
+              this.onBrightnessChange(Math.max(0.1, this.windowBrightness - 0.12));
+            })
+
+            Slider({
+              value: Math.max(0.1, Math.min(1.0, this.windowBrightness)),
+              min: 0.1,
+              max: 1.0,
+              step: 0.02,
+              style: SliderStyle.OutSet,
+            })
+              .layoutWeight(1)
+              .height(32)
+              .trackThickness(3.5)
+              .blockSize({ width: 16, height: 16 })
+              .blockColor(this.pal().isDark ? '#EAECEF' : '#FFFFFF')
+              .selectedColor(this.pal().accent)
+              .trackColor(this.pal().isDark ? '#2EFFFFFF' : '#1F000000')
+              .onChange((nextVal: number) => {
+                this.onBrightnessChange(nextVal);
+              })
+
+            Row() {
+              WeReadLineIcon({
+                iconName: 'sun',
+                iconSize: 16,
+                iconColor: this.resolvedGlassStyle().inkSecondaryHex,
+                strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+              })
+            }
+            .id('hud_brightness_inc')
+            .accessibilityText('提高亮度')
+            .width(32)
+            .height(32)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(VerticalAlign.Center)
+            .borderRadius(OMNI_SHAPES.radiusControl)
+            .backgroundColor(this.quietControlBg())
+            .onClick(() => {
+              this.onBrightnessChange(Math.min(1.0, this.windowBrightness + 0.12));
+            })
           }
+          .width('100%')
+          .padding({ top: 4, bottom: 12 })
+          .alignItems(VerticalAlign.Center)
 
-          OmniGroupedCard({
-            isDark: this.isHudDark,
-            paddingVp: OMNI_SPACING.insetCompact,
-          }) {
-            Row({ space: OMNI_SPACING.inlineRelaxed }) {
-              Text('分栏')
-                .fontSize(13)
-                .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+          Divider()
+            .strokeWidth(OMNI_SHAPES.hairlineWidth)
+            .color(this.subtleDividerColor())
 
-              if (this.canUseDualColumn) {
+          // Section 2: 阅读主题
+          Column({ space: 10 }) {
+            Text('阅读主题')
+              .fontSize(12)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+              .width('100%')
+
+            Row({ space: OMNI_SPACING.inlineDefault }) {
+              ForEach(THEME_SWATCH_OPTIONS, (opt: ThemeSwatchOption) => {
                 Column() {
-                  OmniMorphingPillTabs({
-                    options: this.buildColumnOptions(),
-                    selectedKey: this.normalizedDualColumnKey(),
-                    isDark: this.isHudDark,
-                    onSelect: (key: string) => {
-                      const nextCols: number = key === 'double' ? 2 : (key === 'single' ? 1 : 0);
-                      this.onSelectColumnCount(nextCols);
+                  OmniPressable({
+                    onTap: () => {
+                      this.onSelectThemeWire(opt.wire);
                     },
-                  })
+                  }) {
+                    Row() {
+                      Text(opt.label)
+                        .fontColor(opt.textHex)
+                        .fontSize(12)
+                        .fontWeight(this.activeThemeWire === opt.wire ? FontWeight.Medium : FontWeight.Normal)
+                        .maxLines(1)
+                    }
+                    .id(`hud_theme_${opt.wire}`)
+                    .accessibilityText(opt.label)
+                    .accessibilityDescription(opt.label)
+                    .width('100%')
+                    .height(40)
+                    .justifyContent(FlexAlign.Center)
+                    .alignItems(VerticalAlign.Center)
+                    .borderRadius(OMNI_SHAPES.radiusControl)
+                    .backgroundColor(opt.fillHex)
+                    .border({
+                      width: this.activeThemeWire === opt.wire ? 2 : WEREAD_TOKENS.hairlineBorderWidth,
+                      color: this.activeThemeWire === opt.wire ? this.pal().accent : this.subtleDividerColor(),
+                    })
+                  }
                 }
                 .layoutWeight(1)
-              } else {
-                WeReadTonalPillButton({
-                  label: '单栏',
-                  active: this.columnCount === 1,
-                  isDark: this.isHudDark,
-                  onTap: () => {
-                    this.onSelectColumnCount(1);
-                  },
-                })
-
-                WeReadTonalPillButton({
-                  label: '双栏(横屏可用)',
-                  active: false,
-                  isEnabled: false,
-                  isDark: this.isHudDark,
-                  onTap: () => {},
-                })
-              }
+              }, (opt: ThemeSwatchOption) => `${opt.wire}_${this.activeThemeWire === opt.wire}_${this.isHudDark}`)
             }
             .width('100%')
-            .alignItems(VerticalAlign.Center)
+
+            Row({ space: OMNI_SPACING.inlineDefault }) {
+              ForEach(this.buildEditorialSwatchOptions(), (opt: ThemeSwatchOption) => {
+                Column() {
+                  OmniPressable({
+                    onTap: () => {
+                      this.onSelectThemeWire(opt.wire);
+                    },
+                  }) {
+                    Row() {
+                      Text(opt.label)
+                        .fontColor(opt.textHex)
+                        .fontSize(12)
+                        .fontWeight(this.activeThemeWire === opt.wire ? FontWeight.Medium : FontWeight.Normal)
+                        .maxLines(1)
+                    }
+                    .id(`hud_theme_${opt.wire}`)
+                    .accessibilityText(opt.label)
+                    .accessibilityDescription(opt.label)
+                    .width('100%')
+                    .height(40)
+                    .justifyContent(FlexAlign.Center)
+                    .alignItems(VerticalAlign.Center)
+                    .borderRadius(OMNI_SHAPES.radiusControl)
+                    .backgroundColor(opt.fillHex)
+                    .border({
+                      width: this.activeThemeWire === opt.wire ? 2 : WEREAD_TOKENS.hairlineBorderWidth,
+                      color: this.activeThemeWire === opt.wire ? this.pal().accent : this.subtleDividerColor(),
+                    })
+                  }
+                }
+                .layoutWeight(1)
+              }, (opt: ThemeSwatchOption) => `${opt.wire}_${this.activeThemeWire === opt.wire}_${this.isHudDark}`)
+            }
+            .width('100%')
+
+            if (this.userOnlyCustomThemes().length > 0 || this.canEditCustomThemes) {
+              Scroll() {
+                Row({ space: OMNI_SPACING.inlineDefault }) {
+                  ForEach(this.userOnlyCustomThemes(), (ct: CustomThemeRecord) => {
+                    Row({ space: 6 }) {
+                      OmniPressable({
+                        onTap: () => {
+                          this.onSelectThemeWire(`custom:${ct.themeId}`);
+                        },
+                      }) {
+                        Text(ct.name)
+                          .fontSize(12)
+                          .fontWeight(this.activeThemeWire === `custom:${ct.themeId}` ? FontWeight.Medium : FontWeight.Normal)
+                          .fontColor(ct.textHex)
+                          .maxLines(1)
+                          .textOverflow({ overflow: TextOverflow.Ellipsis })
+                          .height(30)
+                      }
+                      if (this.canEditCustomThemes) {
+                        Row() {
+                          WeReadLineIcon({
+                            iconName: 'edit',
+                            iconSize: 13,
+                            iconColor: ct.textHex,
+                            strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+                          })
+                        }
+                        .padding(2)
+                        .onClick(() => {
+                          this.onEditCustomTheme(ct);
+                        })
+                      }
+                    }
+                    .height(34)
+                    .padding({ left: 10, right: 10 })
+                    .borderRadius(OMNI_SHAPES.radiusControl)
+                    .backgroundColor(ct.backgroundHex)
+                    .alignItems(VerticalAlign.Center)
+                    .border({
+                      width: this.activeThemeWire === `custom:${ct.themeId}` ? 2 : WEREAD_TOKENS.hairlineBorderWidth,
+                      color: this.activeThemeWire === `custom:${ct.themeId}` ? this.pal().accent : this.subtleDividerColor(),
+                    })
+                  }, (ct: CustomThemeRecord) => `${ct.themeId}_${ct.updatedAt}_${this.activeThemeWire === `custom:${ct.themeId}`}`)
+
+                  if (this.canEditCustomThemes) {
+                    Row({ space: 4 }) {
+                      WeReadLineIcon({
+                        iconName: 'plus',
+                        iconSize: 13,
+                        iconColor: this.resolvedGlassStyle().inkPrimaryHex,
+                        strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+                      })
+                      Text('自定义')
+                        .fontSize(12)
+                        .fontColor(this.resolvedGlassStyle().inkPrimaryHex)
+                    }
+                    .id('hud_theme_add_custom')
+                    .height(34)
+                    .padding({ left: 11, right: 13 })
+                    .borderRadius(OMNI_SHAPES.radiusPill)
+                    .backgroundColor(this.quietControlBg())
+                    .border({
+                      width: WEREAD_TOKENS.hairlineBorderWidth,
+                      color: this.subtleDividerColor(),
+                    })
+                    .alignItems(VerticalAlign.Center)
+                    .onClick(() => {
+                      this.onEditCustomTheme(null);
+                    })
+                  }
+                }
+                .constraintSize({ minWidth: '100%' })
+                .justifyContent(FlexAlign.Start)
+                .alignItems(VerticalAlign.Center)
+              }
+              .scrollable(ScrollDirection.Horizontal)
+              .scrollBar(BarState.Off)
+              .align(Alignment.Start)
+              .width('100%')
+            }
           }
+          .width('100%')
+          .padding({ top: 12, bottom: 14 })
+
+          Divider()
+            .strokeWidth(OMNI_SHAPES.hairlineWidth)
+            .color(this.subtleDividerColor())
+
+          // Section 3: 分栏
+          Row({ space: 12 }) {
+            Text('分栏')
+              .fontSize(13)
+              .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+              .flexShrink(0)
+
+            if (this.canUseDualColumn) {
+              Column() {
+                OmniMorphingPillTabs({
+                  options: this.buildColumnOptions(),
+                  selectedKey: this.normalizedDualColumnKey(),
+                  isDark: this.isHudDark,
+                  glassMode: true,
+                  onSelect: (key: string) => {
+                    const nextCols: number = key === 'double' ? 2 : (key === 'single' ? 1 : 0);
+                    this.onSelectColumnCount(nextCols);
+                  },
+                })
+              }
+              .layoutWeight(1)
+            } else {
+              Text('单栏')
+                .fontSize(12)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.columnCount === 1 ? this.pal().accent : this.resolvedGlassStyle().inkPrimaryHex)
+                .height(32)
+                .padding({ left: 14, right: 14 })
+                .textAlign(TextAlign.Center)
+                .borderRadius(OMNI_SHAPES.radiusPill)
+                .backgroundColor(this.columnCount === 1 ? weReadAccentSoftBg(this.pal()) : this.quietControlBg())
+                .border({
+                  width: WEREAD_TOKENS.hairlineBorderWidth,
+                  color: this.columnCount === 1 ? this.pal().accent : this.subtleDividerColor(),
+                })
+                .onClick(() => {
+                  this.onSelectColumnCount(1);
+                })
+
+              Text('双栏（横屏可用）')
+                .fontSize(12)
+                .fontColor(this.resolvedGlassStyle().inkSecondaryHex)
+                .opacity(0.45)
+                .height(32)
+                .padding({ left: 14, right: 14 })
+                .textAlign(TextAlign.Center)
+                .borderRadius(OMNI_SHAPES.radiusPill)
+                .backgroundColor(this.quietControlBg())
+                .border({
+                  width: WEREAD_TOKENS.hairlineBorderWidth,
+                  color: this.subtleDividerColor(),
+                })
+            }
+          }
+          .width('100%')
+          .padding({ top: 12, bottom: 4 })
+          .alignItems(VerticalAlign.Center)
         }
         .width('100%')
         .padding({
-          left: OMNI_SPACING.insetDefault,
-          right: OMNI_SPACING.insetDefault,
-          top: this.isSidePane ? OMNI_SPACING.insetDefault : OMNI_SPACING.space050,
-          bottom: OMNI_SPACING.insetDefault,
+          left: 18,
+          right: 18,
+          top: this.isSidePane ? 14 : 6,
+          bottom: 14,
         })
       }
       .scrollBar(BarState.Off)
@@ -669,6 +1089,33 @@ export struct HudTypographySheet {
     return `${Math.max(1, Math.round(sizeBytes / 1024))} KB`;
   }
 
+  private paragraphSummaryLabel(): string {
+    if (!this.supportsEditorialTypography) {
+      return '默认';
+    }
+    const indentText: string = this.firstLineIndent ? '缩进' : '无缩进';
+    let spacingText: string = '适中';
+    if (this.paragraphSpacingEm < 0.4) {
+      spacingText = '紧凑';
+    } else if (this.paragraphSpacingEm > 0.65) {
+      spacingText = '宽松';
+    }
+    return `${indentText} · ${spacingText}`;
+  }
+
+  private quietControlBg(): string {
+    return this.pal().isDark ? '#1AFFFFFF' : '#0A000000';
+  }
+
+  private subtleDividerColor(): string {
+    return this.pal().isDark ? '#1FFFFFFF' : '#14000000';
+  }
+
+  private formattedLineHeight(): string {
+    const val: number = Math.round(this.lineHeightMultiplier * 10) / 10;
+    return val.toFixed(1);
+  }
+
   build() {
     OmniGlassSurface({
       glassStyle: this.resolvedGlassStyle(),
@@ -677,224 +1124,276 @@ export struct HudTypographySheet {
       shadowRadius: 14,
     }) {
       Scroll() {
-        Column({ space: OMNI_SPACING.stackCard }) {
+        Column({ space: 0 }) {
           if (!this.isSidePane) {
             WeReadSheetDragHandle({ isDark: this.isHudDark })
           }
 
-          OmniGroupedCard({
-            isDark: this.isHudDark,
-            paddingVp: OMNI_SPACING.insetCompact,
-          }) {
-            Column({ space: OMNI_SPACING.stackCard }) {
-              Row({ space: OMNI_SPACING.inlineDefault }) {
-                Text('字号与排版')
-                  .fontSize(12)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(this.pal().secondaryText)
-                  .layoutWeight(1)
+          // Section 1: 字号 (primary row)
+          Row({ space: 10 }) {
+            Row({ space: 6 }) {
+              Text('字号')
+                .fontSize(13)
+                .fontColor(this.pal().secondaryText)
+              OmniSlidingNumber({
+                valueText: `${this.fontSizePx}`,
+                textColor: this.pal().primaryText,
+                fontSizeVp: 14,
+                weight: FontWeight.Bold,
+              })
+            }
+            .width(56)
+            .alignItems(VerticalAlign.Center)
 
-                Row({ space: OMNI_SPACING.inlineTight }) {
-                  Text('字号')
-                    .fontSize(11)
-                    .fontColor(this.pal().secondaryText)
-                  OmniSlidingNumber({
-                    valueText: `${this.fontSizePx}`,
-                    textColor: this.pal().primaryText,
-                    fontSizeVp: 13,
-                    weight: FontWeight.Bold,
-                  })
-                }
-              }
-              .width('100%')
-
-              WeReadCapsuleSlider({
-                value: this.fontSizePx,
-                minValue: 12,
-                maxValue: 36,
-                leftIcon: 'minus',
-                rightIcon: 'plus',
-                centerPillText: `字号 ${this.fontSizePx}`,
-                leftId: 'hud_font_dec',
-                rightId: 'hud_font_inc',
-                leftAccessibility: 'A-',
-                rightAccessibility: 'A+',
-                isDark: this.pal().isDark,
-                onChange: (raw: number) => {
-                  const snapped = Math.max(12, Math.min(36, Math.round(raw)));
-                  if (snapped !== this.fontSizePx) {
-                    this.onFontSizeChange(snapped);
-                  }
-                },
-                onLeftClick: () => {
-                  this.onFontSizeChange(Math.max(12, this.fontSizePx - 2));
-                },
-                onRightClick: () => {
-                  this.onFontSizeChange(Math.min(36, this.fontSizePx + 2));
-                },
+            Text('A−')
+              .id('hud_font_dec')
+              .accessibilityText('A-')
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.fontSizePx <= 12 ? this.pal().secondaryText : this.pal().primaryText)
+              .opacity(this.fontSizePx <= 12 ? 0.4 : 1)
+              .width(34)
+              .height(32)
+              .textAlign(TextAlign.Center)
+              .borderRadius(OMNI_SHAPES.radiusControl)
+              .backgroundColor(this.quietControlBg())
+              .border({
+                width: WEREAD_TOKENS.hairlineBorderWidth,
+                color: this.subtleDividerColor(),
+              })
+              .onClick(() => {
+                this.onFontSizeChange(Math.max(12, this.fontSizePx - 1));
               })
 
-              Row({ space: OMNI_SPACING.inlineDefault }) {
-                Column({ space: OMNI_SPACING.space050 }) {
-                  Row() {
-                    Text('边距')
-                      .fontSize(11)
-                      .fontColor(this.pal().secondaryText)
-                    Blank()
-                    OmniSlidingNumber({
-                      valueText: `${this.horizontalMarginDp}`,
-                      textColor: this.pal().primaryText,
-                      fontSizeVp: 12,
-                      weight: FontWeight.Medium,
-                    })
+            Slider({
+              value: Math.max(12, Math.min(36, this.fontSizePx)),
+              min: 12,
+              max: 36,
+              step: 1,
+              style: SliderStyle.OutSet,
+            })
+              .layoutWeight(1)
+              .height(32)
+              .trackThickness(3.5)
+              .blockSize({ width: 16, height: 16 })
+              .blockColor(this.pal().isDark ? '#EAECEF' : '#FFFFFF')
+              .selectedColor(this.pal().accent)
+              .trackColor(this.pal().isDark ? '#2EFFFFFF' : '#1F000000')
+              .onChange((raw: number) => {
+                const snapped = Math.max(12, Math.min(36, Math.round(raw)));
+                if (snapped !== this.fontSizePx) {
+                  this.onFontSizeChange(snapped);
+                }
+              })
+
+            Text('A+')
+              .id('hud_font_inc')
+              .accessibilityText('A+')
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.fontSizePx >= 36 ? this.pal().secondaryText : this.pal().primaryText)
+              .opacity(this.fontSizePx >= 36 ? 0.4 : 1)
+              .width(34)
+              .height(32)
+              .textAlign(TextAlign.Center)
+              .borderRadius(OMNI_SHAPES.radiusControl)
+              .backgroundColor(this.quietControlBg())
+              .border({
+                width: WEREAD_TOKENS.hairlineBorderWidth,
+                color: this.subtleDividerColor(),
+              })
+              .onClick(() => {
+                this.onFontSizeChange(Math.min(36, this.fontSizePx + 1));
+              })
+          }
+          .width('100%')
+          .height(44)
+          .alignItems(VerticalAlign.Center)
+          .padding({ top: 4, bottom: 8 })
+
+          Divider()
+            .strokeWidth(OMNI_SHAPES.hairlineWidth)
+            .color(this.subtleDividerColor())
+
+          // Section 2: 行距 & 边距 (compact 2-column stepper-scrubbers)
+          Row({ space: 14 }) {
+            Column() {
+              TypographyCompactStepper({
+                label: '行距',
+                valueText: this.formattedLineHeight(),
+                value: this.lineHeightMultiplier,
+                minValue: 1.3,
+                maxValue: 2.2,
+                stepValue: 0.1,
+                leftLabel: '紧',
+                rightLabel: '松',
+                leftId: 'hud_lh_dec',
+                rightId: 'hud_lh_inc',
+                isHudDark: this.pal().isDark,
+                accentColor: this.pal().accent,
+                primaryTextColor: this.pal().primaryText,
+                secondaryTextColor: this.pal().secondaryText,
+                trackBgColor: this.quietControlBg(),
+                strokeColor: this.subtleDividerColor(),
+                onChange: (raw: number) => {
+                  const snapped = Math.max(1.3, Math.min(2.2, Math.round(raw * 10) / 10));
+                  if (Math.abs(snapped - this.lineHeightMultiplier) >= 0.05) {
+                    this.onLineHeightChange(snapped);
                   }
-                  .width('100%')
-                  .padding({ left: OMNI_SPACING.space050, right: OMNI_SPACING.space050 })
+                },
+              })
+            }
+            .layoutWeight(1)
 
-                  WeReadCapsuleSlider({
-                    value: this.horizontalMarginDp,
-                    minValue: 12,
-                    maxValue: 40,
-                    leftLabel: '小',
-                    rightLabel: '大',
-                    centerPillText: `边距 ${this.horizontalMarginDp}`,
-                    leftId: 'hud_margin_dec',
-                    rightId: 'hud_margin_inc',
-                    leftAccessibility: '减小边距',
-                    rightAccessibility: '增大边距',
-                    isDark: this.pal().isDark,
-                    onChange: (raw: number) => {
-                      const snapped = Math.max(12, Math.min(40, Math.round(raw)));
-                      if (snapped !== this.horizontalMarginDp) {
-                        this.onHorizontalMarginChange(snapped);
-                      }
-                    },
-                    onLeftClick: () => {
-                      this.onHorizontalMarginChange(Math.max(12, this.horizontalMarginDp - 4));
-                    },
-                    onRightClick: () => {
-                      this.onHorizontalMarginChange(Math.min(40, this.horizontalMarginDp + 4));
-                    },
-                  })
-                }
-                .layoutWeight(1)
-
-                Column({ space: OMNI_SPACING.space050 }) {
-                  Row() {
-                    Text('行距')
-                      .fontSize(11)
-                      .fontColor(this.pal().secondaryText)
-                    Blank()
-                    OmniSlidingNumber({
-                      valueText: `${Math.round(this.lineHeightMultiplier * 10) / 10}`,
-                      textColor: this.pal().primaryText,
-                      fontSizeVp: 12,
-                      weight: FontWeight.Medium,
-                    })
+            Column() {
+              TypographyCompactStepper({
+                label: '边距',
+                valueText: `${this.horizontalMarginDp}`,
+                value: this.horizontalMarginDp,
+                minValue: 12,
+                maxValue: 40,
+                stepValue: 4,
+                leftLabel: '小',
+                rightLabel: '大',
+                leftId: 'hud_margin_dec',
+                rightId: 'hud_margin_inc',
+                isHudDark: this.pal().isDark,
+                accentColor: this.pal().accent,
+                primaryTextColor: this.pal().primaryText,
+                secondaryTextColor: this.pal().secondaryText,
+                trackBgColor: this.quietControlBg(),
+                strokeColor: this.subtleDividerColor(),
+                onChange: (raw: number) => {
+                  const snapped = Math.max(12, Math.min(40, Math.round(raw)));
+                  if (snapped !== this.horizontalMarginDp) {
+                    this.onHorizontalMarginChange(snapped);
                   }
-                  .width('100%')
-                  .padding({ left: OMNI_SPACING.space050, right: OMNI_SPACING.space050 })
+                },
+              })
+            }
+            .layoutWeight(1)
+          }
+          .width('100%')
+          .padding({ top: 12, bottom: 14 })
 
-                  WeReadCapsuleSlider({
-                    value: this.lineHeightMultiplier,
-                    minValue: 1.3,
-                    maxValue: 2.2,
-                    leftLabel: '紧',
-                    rightLabel: '松',
-                    centerPillText: `行距 ${Math.round(this.lineHeightMultiplier * 10) / 10}`,
-                    leftId: 'hud_lh_dec',
-                    rightId: 'hud_lh_inc',
-                    leftAccessibility: '紧',
-                    rightAccessibility: '松',
-                    isDark: this.pal().isDark,
-                    onChange: (raw: number) => {
-                      const snapped = Math.max(1.3, Math.min(2.2, Math.round(raw * 10) / 10));
-                      if (Math.abs(snapped - this.lineHeightMultiplier) >= 0.05) {
-                        this.onLineHeightChange(snapped);
-                      }
-                    },
-                    onLeftClick: () => {
-                      const next = Math.max(1.3, Math.round((this.lineHeightMultiplier - 0.2) * 10) / 10);
-                      this.onLineHeightChange(next);
-                    },
-                    onRightClick: () => {
-                      const next = Math.min(2.2, Math.round((this.lineHeightMultiplier + 0.2) * 10) / 10);
-                      this.onLineHeightChange(next);
-                    },
-                  })
-                }
-                .layoutWeight(1)
+          Divider()
+            .strokeWidth(OMNI_SHAPES.hairlineWidth)
+            .color(this.subtleDividerColor())
+
+          // Section 3: 字体 & 段落 (restrained 2-column triggers + compact inline drawer)
+          Column({ space: 10 }) {
+            Row({ space: 10 }) {
+              Column() {
+                TypographySectionTrigger({
+                  title: '字体',
+                  summary: this.fontFamilyLabel(),
+                  active: this.subPanel === 'FONT_FAMILY',
+                  isTriggerEnabled: true,
+                  accentColor: this.pal().accent,
+                  activeBgColor: weReadAccentSoftBg(this.pal()),
+                  bgColor: this.quietControlBg(),
+                  primaryTextColor: this.pal().primaryText,
+                  secondaryTextColor: this.pal().secondaryText,
+                  strokeColor: this.subtleDividerColor(),
+                  onTap: () => {
+                    this.subPanel = this.subPanel === 'FONT_FAMILY' ? 'NONE' : 'FONT_FAMILY';
+                  },
+                })
               }
-              .width('100%')
+              .layoutWeight(1)
 
-              Row({ space: OMNI_SPACING.inlineDefault }) {
-                Column() {
-                  WeReadTonalPillButton({
-                    label: `字体 ${this.fontFamilyLabel()}`,
-                    trailingIcon: 'chevronRight',
-                    active: this.subPanel === 'FONT_FAMILY',
-                    fullWidth: true,
-                    isDark: this.isHudDark,
-                    onTap: () => {
-                      this.subPanel = this.subPanel === 'FONT_FAMILY' ? 'NONE' : 'FONT_FAMILY';
-                    },
-                  })
-                }
-                .layoutWeight(1)
-
-                Column() {
-                  WeReadTonalPillButton({
-                    label: this.supportsEditorialTypography ? '缩进段距' : '行段间距',
-                    trailingIcon: this.supportsEditorialTypography ? 'chevronRight' : '',
-                    active: this.subPanel === 'INDENT_AND_SPACING',
-                    isEnabled: this.supportsEditorialTypography,
-                    fullWidth: true,
-                    isDark: this.isHudDark,
-                    onTap: () => {
-                      this.subPanel = this.subPanel === 'INDENT_AND_SPACING' ? 'NONE' : 'INDENT_AND_SPACING';
-                    },
-                  })
-                }
-                .layoutWeight(1)
+              Column() {
+                TypographySectionTrigger({
+                  title: '段落',
+                  summary: this.paragraphSummaryLabel(),
+                  active: this.subPanel === 'INDENT_AND_SPACING',
+                  isTriggerEnabled: this.supportsEditorialTypography,
+                  accentColor: this.pal().accent,
+                  activeBgColor: weReadAccentSoftBg(this.pal()),
+                  bgColor: this.quietControlBg(),
+                  primaryTextColor: this.pal().primaryText,
+                  secondaryTextColor: this.pal().secondaryText,
+                  strokeColor: this.subtleDividerColor(),
+                  onTap: () => {
+                    this.subPanel = this.subPanel === 'INDENT_AND_SPACING' ? 'NONE' : 'INDENT_AND_SPACING';
+                  },
+                })
               }
-              .width('100%')
+              .layoutWeight(1)
+            }
+            .width('100%')
 
-              if (this.subPanel === 'FONT_FAMILY') {
-                Column({ space: OMNI_SPACING.stackTight }) {
-                  Scroll() {
-                    Row({ space: OMNI_SPACING.inlineDefault }) {
-                      ForEach(FONT_FAMILY_OPTIONS, (opt: FontFamilyOption) => {
-                        Text(opt.label)
-                          .height(32)
-                          .borderRadius(OMNI_SHAPES.radiusPill)
-                          .padding({ left: 14, right: 14 })
+            if (this.subPanel === 'FONT_FAMILY') {
+              Column({ space: 10 }) {
+                Scroll() {
+                  Row({ space: 8 }) {
+                    ForEach(FONT_FAMILY_OPTIONS, (opt: FontFamilyOption) => {
+                      Text(opt.label)
+                        .height(32)
+                        .borderRadius(OMNI_SHAPES.radiusPill)
+                        .padding({ left: 14, right: 14 })
+                        .fontSize(12)
+                        .fontWeight(this.fontFamilyWire === opt.wire ? FontWeight.Medium : FontWeight.Regular)
+                        .textAlign(TextAlign.Center)
+                        .fontColor(this.fontFamilyWire === opt.wire ? this.pal().accent : this.pal().primaryText)
+                        .backgroundColor(this.fontFamilyWire === opt.wire ? weReadAccentSoftBg(this.pal()) : this.quietControlBg())
+                        .border({
+                          width: WEREAD_TOKENS.hairlineBorderWidth,
+                          color: this.fontFamilyWire === opt.wire ? this.pal().accent : this.subtleDividerColor(),
+                        })
+                        .onClick(() => {
+                          this.onFontFamilyChange(opt.wire);
+                        })
+                    }, (opt: FontFamilyOption) => `${opt.wire}_${this.fontFamilyWire === opt.wire}_${this.isHudDark}`)
+
+                    if (this.onImportCustomFontClick !== null) {
+                      Row({ space: 4 }) {
+                        WeReadLineIcon({
+                          iconName: 'plus',
+                          iconSize: 13,
+                          iconColor: this.pal().primaryText,
+                          strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+                        })
+                        Text('导入')
                           .fontSize(12)
-                          .textAlign(TextAlign.Center)
-                          .fontColor(this.fontFamilyWire === opt.wire ? this.pal().accent : this.pal().primaryText)
-                          .backgroundColor(this.fontFamilyWire === opt.wire ? weReadAccentSoftBg(this.pal()) : this.pal().controlBg)
-                          .border({
-                            width: this.fontFamilyWire === opt.wire ? 1 : WEREAD_TOKENS.hairlineBorderWidth,
-                            color: this.fontFamilyWire === opt.wire ? this.pal().accent : weReadSubtleBorder(this.pal()),
-                            radius: OMNI_SHAPES.radiusPill,
-                          })
-                          .onClick(() => {
-                            this.onFontFamilyChange(opt.wire);
-                          })
-                      }, (opt: FontFamilyOption) => `${opt.wire}_${this.fontFamilyWire === opt.wire}_${this.isHudDark}`)
+                          .fontColor(this.pal().primaryText)
+                      }
+                      .height(32)
+                      .padding({ left: 12, right: 13 })
+                      .borderRadius(OMNI_SHAPES.radiusPill)
+                      .backgroundColor(this.quietControlBg())
+                      .border({
+                        width: WEREAD_TOKENS.hairlineBorderWidth,
+                        color: this.subtleDividerColor(),
+                      })
+                      .alignItems(VerticalAlign.Center)
+                      .onClick(() => {
+                        if (this.onImportCustomFontClick !== null) {
+                          this.onImportCustomFontClick();
+                        }
+                      })
                     }
                   }
-                  .scrollable(ScrollDirection.Horizontal)
-                  .scrollBar(BarState.Off)
-                  .width('100%')
+                }
+                .scrollable(ScrollDirection.Horizontal)
+                .scrollBar(BarState.Off)
+                .width('100%')
 
-                  if (this.customFonts.length > 0) {
-                    Column({ space: 6 }) {
-                      ForEach(this.customFonts, (cf: CustomFontRecord) => {
+                if (this.customFonts.length > 0) {
+                  Column() {
+                    ForEach(this.customFonts, (cf: CustomFontRecord, idx: number) => {
+                      Column() {
+                        if (idx > 0) {
+                          Divider()
+                            .strokeWidth(OMNI_SHAPES.hairlineWidth)
+                            .color(this.subtleDividerColor())
+                            .margin({ left: 12, right: 12 })
+                        }
                         Row() {
                           Column({ space: 1 }) {
                             Text(cf.displayName)
                               .fontSize(13)
-                              .fontWeight(`custom:${cf.fontId}` === this.fontFamilyWire ? FontWeight.Bold : FontWeight.Medium)
+                              .fontWeight(`custom:${cf.fontId}` === this.fontFamilyWire ? FontWeight.Medium : FontWeight.Regular)
                               .fontColor(`custom:${cf.fontId}` === this.fontFamilyWire ? this.pal().accent : this.pal().primaryText)
                               .maxLines(1)
                               .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -909,7 +1408,7 @@ export struct HudTypographySheet {
                             Text('删除')
                               .fontSize(12)
                               .fontColor(this.pal().secondaryText)
-                              .padding({ left: 8, right: 4, top: 4, bottom: 4 })
+                              .padding({ left: 10, right: 4, top: 6, bottom: 6 })
                               .onClick(() => {
                                 if (`custom:${cf.fontId}` === this.fontFamilyWire) {
                                   this.onFontFamilyChange('system');
@@ -921,125 +1420,129 @@ export struct HudTypographySheet {
                           }
                         }
                         .width('100%')
-                        .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-                        .borderRadius(OMNI_SHAPES.radiusControl)
-                        .backgroundColor(`custom:${cf.fontId}` === this.fontFamilyWire
-                          ? (this.pal().isDark ? '#203B9EFF' : '#141B88EE')
-                          : this.pal().controlBg)
-                        .border({
-                          width: `custom:${cf.fontId}` === this.fontFamilyWire ? 1 : OMNI_SHAPES.hairlineWidth,
-                          color: `custom:${cf.fontId}` === this.fontFamilyWire ? this.pal().accent : this.pal().hairline,
-                        })
+                        .constraintSize({ minHeight: 42 })
+                        .padding({ left: 12, right: 12, top: 7, bottom: 7 })
+                        .alignItems(VerticalAlign.Center)
                         .onClick(() => {
                           this.onFontFamilyChange(`custom:${cf.fontId}`);
                         })
-                      }, (cf: CustomFontRecord) => `${cf.fontId}_${this.fontFamilyWire === 'custom:' + cf.fontId}`)
-                    }
-                    .width('100%')
+                      }
+                      .width('100%')
+                    }, (cf: CustomFontRecord) => `${cf.fontId}_${this.fontFamilyWire === 'custom:' + cf.fontId}_${this.isHudDark}`)
                   }
-
-                  if (this.onImportCustomFontClick !== null) {
-                    WeReadTonalPillButton({
-                      label: '导入本地字体（.ttf / .otf）',
-                      leadingIcon: 'plus',
-                      active: true,
-                      fullWidth: true,
-                      isDark: this.isHudDark,
-                      onTap: () => {
-                        if (this.onImportCustomFontClick !== null) {
-                          this.onImportCustomFontClick();
-                        }
-                      },
-                    })
-                  }
-                }
-                .width('100%')
-              } else if (this.subPanel === 'INDENT_AND_SPACING') {
-                Scroll() {
-                  Row({ space: OMNI_SPACING.inlineDefault }) {
-                    Text('首行缩进')
-                      .fontSize(12)
-                      .fontColor(this.pal().secondaryText)
-                    Toggle({ type: ToggleType.Switch, isOn: this.firstLineIndent })
-                      .selectedColor(this.pal().accent)
-                      .onChange((isOn: boolean) => {
-                        this.onFirstLineIndentChange(isOn);
-                      })
-
-                    ForEach(PARAGRAPH_SPACING_VALUES, (val: number) => {
-                      Button(`段距 ${val}`)
-                        .type(ButtonType.Normal)
-                        .height(32)
-                        .borderRadius(OMNI_SHAPES.radiusPill)
-                        .padding({ left: 12, right: 12 })
-                        .fontSize(12)
-                        .fontColor(Math.abs(this.paragraphSpacingEm - val) < 0.08 ? this.pal().accent : this.pal().primaryText)
-                        .backgroundColor(Math.abs(this.paragraphSpacingEm - val) < 0.08 ? weReadAccentSoftBg(this.pal()) : this.pal().controlBg)
-                        .border({
-                          width: WEREAD_TOKENS.hairlineBorderWidth,
-                          color: Math.abs(this.paragraphSpacingEm - val) < 0.08 ? this.pal().accent : weReadSubtleBorder(this.pal()),
-                          radius: OMNI_SHAPES.radiusPill,
-                        })
-                        .onClick(() => {
-                          this.onParagraphSpacingChange(val);
-                        })
-                    }, (val: number) => `ps_${val}_${Math.abs(this.paragraphSpacingEm - val) < 0.08}`)
-                  }
-                  .padding({ right: 2 })
-                }
-                .scrollable(ScrollDirection.Horizontal)
-                .scrollBar(BarState.Off)
-                .width('100%')
-              }
-            }
-            .width('100%')
-          }
-
-          OmniGroupedCard({
-            isDark: this.isHudDark,
-            paddingVp: OMNI_SPACING.insetCompact,
-          }) {
-            Column({ space: OMNI_SPACING.stackTight }) {
-              Row() {
-                Text('翻页方式')
-                  .fontSize(12)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(this.pal().secondaryText)
-                  .layoutWeight(1)
-
-                Text(this.pageTurnLabel)
-                  .id('hud_page_turn_capsule')
-                  .accessibilityText('翻页方式')
-                  .accessibilityDescription('翻页方式')
-                  .fontSize(12)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(this.pal().accent)
-                  .onClick(() => {
-                    this.subPanel = this.subPanel === 'PAGE_TURN_OR_FLOW' ? 'NONE' : 'PAGE_TURN_OR_FLOW';
+                  .width('100%')
+                  .borderRadius(OMNI_SHAPES.radiusControl)
+                  .backgroundColor(this.quietControlBg())
+                  .border({
+                    width: WEREAD_TOKENS.hairlineBorderWidth,
+                    color: this.subtleDividerColor(),
                   })
+                }
               }
               .width('100%')
+            } else if (this.subPanel === 'INDENT_AND_SPACING') {
+              Column() {
+                Row() {
+                  Text('首行缩进')
+                    .fontSize(13)
+                    .fontColor(this.pal().primaryText)
+                  Blank()
+                  Toggle({ type: ToggleType.Switch, isOn: this.firstLineIndent })
+                    .selectedColor(this.pal().accent)
+                    .onChange((isOn: boolean) => {
+                      if (isOn !== this.firstLineIndent) {
+                        this.onFirstLineIndentChange(isOn);
+                      }
+                    })
+                }
+                .width('100%')
+                .height(42)
+                .alignItems(VerticalAlign.Center)
 
-              if (this.pageTurnOptions.length > 0) {
+                Divider()
+                  .strokeWidth(OMNI_SHAPES.hairlineWidth)
+                  .color(this.subtleDividerColor())
+
+                Row({ space: 8 }) {
+                  Text('段距')
+                    .fontSize(13)
+                    .fontColor(this.pal().primaryText)
+                  Blank()
+                  ForEach(PARAGRAPH_SPACING_OPTIONS, (opt: ParagraphSpacingOption) => {
+                    Text(opt.label)
+                      .height(30)
+                      .borderRadius(OMNI_SHAPES.radiusPill)
+                      .padding({ left: 13, right: 13 })
+                      .fontSize(12)
+                      .fontWeight(Math.abs(this.paragraphSpacingEm - opt.value) < 0.08 ? FontWeight.Medium : FontWeight.Regular)
+                      .textAlign(TextAlign.Center)
+                      .fontColor(Math.abs(this.paragraphSpacingEm - opt.value) < 0.08 ? this.pal().accent : this.pal().primaryText)
+                      .backgroundColor(Math.abs(this.paragraphSpacingEm - opt.value) < 0.08 ? weReadAccentSoftBg(this.pal()) : (this.pal().isDark ? '#14FFFFFF' : '#FFFFFF'))
+                      .border({
+                        width: WEREAD_TOKENS.hairlineBorderWidth,
+                        color: Math.abs(this.paragraphSpacingEm - opt.value) < 0.08 ? this.pal().accent : this.subtleDividerColor(),
+                      })
+                      .onClick(() => {
+                        this.onParagraphSpacingChange(opt.value);
+                      })
+                  }, (opt: ParagraphSpacingOption) => `ps_${opt.value}_${Math.abs(this.paragraphSpacingEm - opt.value) < 0.08}_${this.isHudDark}`)
+                }
+                .width('100%')
+                .height(46)
+                .alignItems(VerticalAlign.Center)
+              }
+              .width('100%')
+              .padding({ left: 12, right: 12 })
+              .borderRadius(OMNI_SHAPES.radiusControl)
+              .backgroundColor(this.quietControlBg())
+              .border({
+                width: WEREAD_TOKENS.hairlineBorderWidth,
+                color: this.subtleDividerColor(),
+              })
+            }
+          }
+          .width('100%')
+          .padding({ top: 12, bottom: 12 })
+
+          if (this.pageTurnOptions.length > 0) {
+            Divider()
+              .strokeWidth(OMNI_SHAPES.hairlineWidth)
+              .color(this.subtleDividerColor())
+
+            // Section 4: 翻页 (clean inline segmented row)
+            Row({ space: 12 }) {
+              Text('翻页')
+                .id('hud_page_turn_capsule')
+                .accessibilityText('翻页方式')
+                .accessibilityDescription('翻页方式')
+                .fontSize(13)
+                .fontColor(this.pal().secondaryText)
+                .flexShrink(0)
+
+              Column() {
                 OmniMorphingPillTabs({
                   options: this.buildPageTurnSegmentedOptions(),
                   selectedKey: this.selectedPageTurnWire(),
                   isDark: this.isHudDark,
+                  glassMode: true,
                   onSelect: (wire: string) => {
                     this.onSelectPageTurnOption(wire);
                   },
                 })
               }
+              .layoutWeight(1)
             }
             .width('100%')
+            .padding({ top: 12, bottom: 4 })
+            .alignItems(VerticalAlign.Center)
           }
         }
         .width('100%')
         .padding({
-          left: OMNI_SPACING.insetDefault,
-          right: OMNI_SPACING.insetDefault,
-          top: this.isSidePane ? OMNI_SPACING.insetDefault : OMNI_SPACING.space050,
-          bottom: OMNI_SPACING.insetDefault,
+          left: 18,
+          right: 18,
+          top: this.isSidePane ? 14 : 6,
+          bottom: 14,
         })
       }
       .scrollBar(BarState.Off)

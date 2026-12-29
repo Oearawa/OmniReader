@@ -130,6 +130,22 @@ internal fun rememberReaderSessionControllers(
         )
     }
 
+    DisposableEffect(lifecycleOwner, lazyTtsController) {
+        val ttsBgObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                val tts = lazyTtsController.peekEngine()
+                val snap = tts?.getSnapshot()
+                if (tts != null && snap != null && snap.status == TtsPlaybackStatus.PLAYING && !snap.backgroundPlaybackEnabled) {
+                    scope.launch { tts.pause() }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(ttsBgObserver)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(ttsBgObserver)
+        }
+    }
+
     if (lazyTtsController.isInitialized) {
         val activeEngine = lazyTtsController.peekEngine()
         val mediaController = lazyTtsController.peekMediaController()
@@ -141,6 +157,7 @@ internal fun rememberReaderSessionControllers(
                 ttsSnapForMedia.bookTitle,
                 ttsSnapForMedia.chapterTitle,
                 ttsSnapForMedia.speed,
+                ttsSnapForMedia.backgroundPlaybackEnabled,
             ) {
                 if (
                     ttsSnapForMedia.status == TtsPlaybackStatus.PLAYING ||
@@ -152,14 +169,18 @@ internal fun rememberReaderSessionControllers(
                         ttsSnapForMedia.bookAuthor,
                     )
                     mediaController.updatePlaybackState(ttsSnapForMedia.status, ttsSnapForMedia.speed)
-                    TtsPlaybackServiceController.startOrUpdate(
-                        context = context,
-                        bookTitle = ttsSnapForMedia.bookTitle,
-                        chapterTitle = ttsSnapForMedia.chapterTitle,
-                        isPlaying = ttsSnapForMedia.status == TtsPlaybackStatus.PLAYING,
-                        mediaToken = mediaController.sessionToken(),
-                        dispatcher = commandDispatcher,
-                    )
+                    if (ttsSnapForMedia.backgroundPlaybackEnabled) {
+                        TtsPlaybackServiceController.startOrUpdate(
+                            context = context,
+                            bookTitle = ttsSnapForMedia.bookTitle,
+                            chapterTitle = ttsSnapForMedia.chapterTitle,
+                            isPlaying = ttsSnapForMedia.status == TtsPlaybackStatus.PLAYING,
+                            mediaToken = mediaController.sessionToken(),
+                            dispatcher = commandDispatcher,
+                        )
+                    } else {
+                        TtsPlaybackServiceController.stop(context)
+                    }
                 } else if (
                     ttsSnapForMedia.status == TtsPlaybackStatus.IDLE ||
                     ttsSnapForMedia.status == TtsPlaybackStatus.ERROR
@@ -228,6 +249,18 @@ internal fun ReaderSessionHost(
     val initializedEngine = if (lazyTtsController.isInitialized) lazyTtsController.peekEngine() else null
     val ttsSnapshot = initializedEngine?.snapshot?.collectAsState()?.value
     val isTtsPlaying = featureModules.ttsEnabled && ttsSnapshot?.status == TtsPlaybackStatus.PLAYING
+    val activeTtsForBook = featureModules.ttsEnabled &&
+        ttsSnapshot != null &&
+        (ttsSnapshot.status == TtsPlaybackStatus.PLAYING || ttsSnapshot.status == TtsPlaybackStatus.PAUSED) &&
+        ttsSnapshot.bookId == openingBook.bookId
+    val activeTtsFollow = activeTtsForBook &&
+        ttsSnapshot?.status == TtsPlaybackStatus.PLAYING &&
+        ttsSnapshot.followReading
+    val ttsFollowChapterIndex = if (activeTtsFollow) ttsSnapshot!!.chapterIndex else -1
+    val ttsFollowCharOffset = if (activeTtsFollow) ttsSnapshot!!.sentenceStartOffset else -1
+    val ttsHighlightChapterIndex = if (activeTtsForBook) ttsSnapshot!!.chapterIndex else -1
+    val ttsHighlightStartOffset = if (activeTtsForBook) ttsSnapshot!!.sentenceStartOffset else -1
+    val ttsHighlightEndOffset = if (activeTtsForBook) ttsSnapshot!!.sentenceEndOffset else -1
     val effectiveUpsertCustomTheme = if (featureModules.statsAndCustomStylingEnabled) onUpsertCustomTheme else null
     val effectiveDeleteCustomTheme = if (featureModules.statsAndCustomStylingEnabled) onDeleteCustomTheme else null
     val effectiveOpenReplaceRules = onOpenReplaceRulesClick
@@ -294,6 +327,11 @@ internal fun ReaderSessionHost(
                     }
                 },
                 isTtsPlaying = isTtsPlaying,
+                ttsFollowChapterIndex = ttsFollowChapterIndex,
+                ttsFollowCharOffset = ttsFollowCharOffset,
+                ttsHighlightChapterIndex = ttsHighlightChapterIndex,
+                ttsHighlightStartOffset = ttsHighlightStartOffset,
+                ttsHighlightEndOffset = ttsHighlightEndOffset,
                 onBack = onBack,
             )
         } else if (openingBook.format == BookFormat.PDF) {
@@ -359,6 +397,11 @@ internal fun ReaderSessionHost(
                     }
                 },
                 isTtsPlaying = isTtsPlaying,
+                ttsFollowChapterIndex = ttsFollowChapterIndex,
+                ttsFollowCharOffset = ttsFollowCharOffset,
+                ttsHighlightChapterIndex = ttsHighlightChapterIndex,
+                ttsHighlightStartOffset = ttsHighlightStartOffset,
+                ttsHighlightEndOffset = ttsHighlightEndOffset,
                 onBack = onBack,
             )
         }
@@ -401,6 +444,9 @@ internal fun TtsFloatingBarHost(
         },
         onToggleFollowReading = {
             ttsEngine.setFollowReading(!ttsSnapshot.followReading)
+        },
+        onToggleBackgroundPlayback = {
+            ttsEngine.setBackgroundPlaybackEnabled(!ttsSnapshot.backgroundPlaybackEnabled)
         },
         onOpenVoiceAndSkipSheet = onOpenVoiceAndSkipSheet,
         onClose = {

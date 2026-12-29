@@ -246,10 +246,31 @@ export struct WeReadTonalPillButton {
   @Prop buttonId: string = '';
   @Prop accessibilityLabel: string = '';
   @Prop fullWidth: boolean = false;
+  @Prop glassMode: boolean = false;
   onTap: () => void = () => {};
 
   private pal(): WeReadPalette {
     return omniToWeReadPalette(resolveOmniSurfacePalette(this.isDark, this.appThemeId));
+  }
+
+  private resolvedBg(): string {
+    if (this.active && this.isEnabled) {
+      return weReadAccentSoftBg(this.pal());
+    }
+    if (this.glassMode) {
+      return this.isDark ? '#1AFFFFFF' : '#0A000000';
+    }
+    return this.pal().controlBg;
+  }
+
+  private resolvedBorder(): string {
+    if (this.active && this.isEnabled) {
+      return this.pal().accent;
+    }
+    if (this.glassMode) {
+      return this.isDark ? '#1FFFFFFF' : '#14000000';
+    }
+    return weReadSubtleBorder(this.pal());
   }
 
   private resolvedFg(): string {
@@ -296,10 +317,10 @@ export struct WeReadTonalPillButton {
     .constraintSize({ minWidth: 40 })
     .padding({ left: 14, right: 14 })
     .borderRadius(WEREAD_TOKENS.radiusPill)
-    .backgroundColor(this.active && this.isEnabled ? weReadAccentSoftBg(this.pal()) : this.pal().controlBg)
+    .backgroundColor(this.resolvedBg())
     .border({
       width: WEREAD_TOKENS.hairlineBorderWidth,
-      color: this.active && this.isEnabled ? this.pal().accent : weReadSubtleBorder(this.pal()),
+      color: this.resolvedBorder(),
     })
     .onClick(() => {
       if (this.isEnabled) {
@@ -365,6 +386,7 @@ export struct WeReadPillSearchBar {
   @Prop isDark: boolean = false;
   @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   @Prop inputId: string = '';
+  @Prop glassMode: boolean = false;
   onQueryChange: (next: string) => void = () => {};
   onSubmit: (() => void) | null = null;
   @State private isFocused: boolean = false;
@@ -374,6 +396,12 @@ export struct WeReadPillSearchBar {
   }
 
   private glassFillHex(): string {
+    if (this.glassMode) {
+      if (this.isDark) {
+        return this.isFocused ? '#26FFFFFF' : '#1AFFFFFF';
+      }
+      return this.isFocused ? '#14000000' : '#0A000000';
+    }
     if (this.isDark) {
       return this.isFocused ? '#D62A2D36' : '#BD242730';
     }
@@ -383,6 +411,9 @@ export struct WeReadPillSearchBar {
   private glassBorderHex(): string {
     if (this.isFocused) {
       return this.pal().accent;
+    }
+    if (this.glassMode) {
+      return this.isDark ? '#1FFFFFFF' : '#14000000';
     }
     return this.pal().hairline;
   }

@@ -190,6 +190,7 @@ internal fun BoxScope.TxtReaderOverlaysHost(
         currentSettings = currentSettings,
         pageTurnMode = pageTurnMode,
         isDark = resolvedTxtColors.isDark,
+        bgHex = remember(resolvedTxtColors.bgInt) { String.format("#%06X", 0xFFFFFF and resolvedTxtColors.bgInt) },
         isAutoTurnBlocked = !isAppResumed || periphery.hasBlockingOverlay(showHud, activeSheet),
         showBottomPills = !showHud && periphery.longPressedParagraph == null,
         jumpBackStack = periphery.jumpBackStack,
@@ -201,6 +202,21 @@ internal fun BoxScope.TxtReaderOverlaysHost(
         onShowBoundaryHint = showBoundaryHint,
         onPersistSettingsUpdate = persistSettingsUpdate,
     )
+
+    val txtNotice = periphery.boundaryNotice
+    if (txtNotice != null) {
+        val hasBottomPills = !showHud &&
+            periphery.longPressedParagraph == null &&
+            (periphery.jumpBackStack.isNotEmpty() || currentSettings.autoTurnIntervalSec > 0)
+        EpubReaderNoticePill(
+            notice = txtNotice,
+            showHud = showHud,
+            hasOpenSheet = activeSheet != ReaderHudSheet.NONE,
+            hasBottomPills = hasBottomPills,
+            isDark = resolvedTxtColors.isDark,
+            bgHex = remember(resolvedTxtColors.bgInt) { String.format("#%06X", 0xFFFFFF and resolvedTxtColors.bgInt) },
+        )
+    }
 
     val activeSelectionRects = remember(
         periphery.longPressedParagraph,

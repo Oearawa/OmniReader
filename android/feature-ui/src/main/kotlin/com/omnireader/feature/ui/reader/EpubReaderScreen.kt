@@ -113,6 +113,11 @@ fun EpubReaderScreen(
         provider: TtsChapterProvider,
     ) -> Unit = { _, _, _, _, _ -> },
     isTtsPlaying: Boolean = false,
+    ttsFollowChapterIndex: Int = -1,
+    ttsFollowCharOffset: Int = -1,
+    ttsHighlightChapterIndex: Int = -1,
+    ttsHighlightStartOffset: Int = -1,
+    ttsHighlightEndOffset: Int = -1,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -138,6 +143,28 @@ fun EpubReaderScreen(
     val purifiedLocator by purifiedEngine.currentLocator.collectAsState()
     val purifiedOffscreenCache = remember(book.bookId) { AndroidTxtOffscreenSlotCache() }
     var purifiedViewRef by remember(book.bookId) { mutableStateOf<NativePageTurnView?>(null) }
+    LaunchedEffect(ttsHighlightChapterIndex, ttsHighlightStartOffset, ttsHighlightEndOffset) {
+        purifiedOffscreenCache.setTtsHighlight(
+            chapterIndex = ttsHighlightChapterIndex,
+            startCharOffset = ttsHighlightStartOffset,
+            endCharOffset = ttsHighlightEndOffset,
+        )
+        purifiedViewRef?.invalidate()
+    }
+    LaunchedEffect(ttsFollowChapterIndex, ttsFollowCharOffset, purifiedState.chapters.size) {
+        if (ttsFollowChapterIndex < 0 || ttsFollowCharOffset < 0 || purifiedState.chapters.isEmpty()) return@LaunchedEffect
+        val curState = purifiedEngine.state.value
+        val curPages = curState.activePages
+        val inCurrentSpread = curState.currentChapterIndex == ttsFollowChapterIndex &&
+            curPages.isNotEmpty() &&
+            ttsFollowCharOffset >= curPages.first().startCharOffset &&
+            ttsFollowCharOffset < curPages.last().endCharOffset
+        if (!inCurrentSpread) {
+            purifiedOffscreenCache.invalidateAll()
+            purifiedViewRef?.resetScrollOffset()
+            purifiedEngine.goToChapter(ttsFollowChapterIndex, ttsFollowCharOffset)
+        }
+    }
     var purifiedViewportSize by remember(book.bookId) { mutableStateOf(IntSize.Zero) }
     val (authoritativeWidthDp, authoritativeHeightDp) = ScreenLayoutPolicy.resolveAuthoritativeViewportDp(
         measuredWidthPx = purifiedViewportSize.width,

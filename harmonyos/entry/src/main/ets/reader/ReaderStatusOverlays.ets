@@ -1,5 +1,7 @@
 import { SyncConflictSummary } from 'core_model';
+import { OMNI_SHAPES, resolveReaderGlassStyle } from '../common/OmniDesignTokens';
 import { OmniLoadingPillCard } from '../common/OmniLoadingPrimitives';
+import { OmniGlassSurface } from '../common/OmniPrimitives';
 import { SyncConflictComparisonCard } from './SyncConflictComparisonCard';
 
 @Component
@@ -68,22 +70,64 @@ export struct ReaderLoadingOverlay {
 @Component
 export struct ReaderNoticeBanner {
   @Prop message: string = '';
+  @Prop topSafeAreaVp: number = 0;
   @Prop bottomSafeAreaVp: number = 0;
+  @Prop showHud: boolean = false;
+  @Prop hasOpenSheet: boolean = false;
+  @Prop hasBottomPills: boolean = false;
+  @Prop isDark: boolean = false;
+  @Prop bgHex: string = '';
+
+  private resolvedBgHex(): string {
+    if (this.bgHex.length > 0) {
+      return this.bgHex;
+    }
+    return this.isDark ? '#14161A' : '#F6F5F1';
+  }
 
   build() {
     Column() {
-      Blank()
-        .hitTestBehavior(HitTestMode.None)
-      Text(this.message)
-        .fontSize(12)
-        .fontColor('#FFFFFF')
-        .backgroundColor('#CC1F2937')
-        .borderRadius(18)
-        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-        .margin({ bottom: this.bottomSafeAreaVp + 36 })
+      if (this.showHud && this.hasOpenSheet) {
+        Column() {
+          OmniGlassSurface({
+            glassStyle: resolveReaderGlassStyle(this.resolvedBgHex(), this.isDark),
+            radiusVp: OMNI_SHAPES.radiusPill,
+            enableBlur: true,
+            shadowRadius: 10,
+          }) {
+            Text(this.message)
+              .fontSize(12)
+              .fontColor(resolveReaderGlassStyle(this.resolvedBgHex(), this.isDark).inkPrimaryHex)
+              .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+          }
+        }
+        .margin({ top: this.topSafeAreaVp + 68 })
+        Blank()
+          .hitTestBehavior(HitTestMode.None)
+      } else {
+        Blank()
+          .hitTestBehavior(HitTestMode.None)
+        Column() {
+          OmniGlassSurface({
+            glassStyle: resolveReaderGlassStyle(this.resolvedBgHex(), this.isDark),
+            radiusVp: OMNI_SHAPES.radiusPill,
+            enableBlur: true,
+            shadowRadius: 10,
+          }) {
+            Text(this.message)
+              .fontSize(12)
+              .fontColor(resolveReaderGlassStyle(this.resolvedBgHex(), this.isDark).inkPrimaryHex)
+              .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+          }
+        }
+        .margin({
+          bottom: this.bottomSafeAreaVp + (this.showHud ? 96 : (this.hasBottomPills ? 84 : 40)),
+        })
+      }
     }
     .width('100%')
     .height('100%')
+    .alignItems(HorizontalAlign.Center)
     .hitTestBehavior(HitTestMode.None)
   }
 }

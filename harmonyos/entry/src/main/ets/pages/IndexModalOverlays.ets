@@ -1,3 +1,4 @@
+import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   AnnotationColor,
@@ -864,18 +865,38 @@ export struct TtsVoiceModalHost {
   @Prop selectedVoiceId: string = '';
   @Prop skipConfig: TtsSkipRuleConfig = createDefaultTtsSkipRuleConfig();
   @Prop isDark: boolean = false;
+  @Prop currentPitch: number = 1.0;
+  @Prop backgroundPlaybackEnabled: boolean = true;
+  @Prop currentSentencePreview: string = '';
   ttsEngine: TtsPlaybackEngine | null = null;
   arkDataStore: HarmonyArkDataPersistenceStore | null = null;
   onSaveSkipConfig: (cfg: TtsSkipRuleConfig) => void = () => {};
   onDismiss: () => void = () => {};
 
   @State private voices: TtsVoiceOption[] = [];
+  @State private statusFeedback: string = '';
 
-  aboutToAppear(): void {
-    if (this.ttsEngine !== null) {
-      this.ttsEngine.listAvailableVoices().then((list: TtsVoiceOption[]) => {
-        this.voices = list;
-      }).catch(() => {});
+  private openSystemTtsSettings(): void {
+    try {
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      ctx.startAbility({
+        bundleName: 'com.huawei.hmos.settings',
+        abilityName: 'com.huawei.hmos.settings.MainAbility',
+        uri: 'accessibility_settings',
+      }).then(() => {
+        this.statusFeedback = '已打开系统设置';
+      }).catch(() => {
+        ctx.startAbility({
+          bundleName: 'com.huawei.hmos.settings',
+          abilityName: 'com.huawei.hmos.settings.MainAbility',
+        }).then(() => {
+          this.statusFeedback = '已打开系统设置';
+        }).catch(() => {
+          this.statusFeedback = '请在系统设置 → 辅助功能中管理语音包';
+        });
+      });
+    } catch {
+      this.statusFeedback = '请在系统设置 → 辅助功能中管理语音包';
     }
   }
 
@@ -885,12 +906,42 @@ export struct TtsVoiceModalHost {
       selectedVoiceId: this.selectedVoiceId,
       skipConfig: this.skipConfig,
       isDark: this.isDark,
+      currentPitch: this.currentPitch,
+      backgroundPlaybackEnabled: this.backgroundPlaybackEnabled,
+      currentSentencePreview: this.currentSentencePreview,
+      statusFeedback: this.statusFeedback,
+      onSelectPitch: (pitch: number) => {
+        if (this.ttsEngine !== null) {
+          this.ttsEngine.setPitch(pitch);
+          this.statusFeedback = `已调整音调为 ${pitch.toFixed(2)}x`;
+        }
+      },
+      onToggleBackgroundPlayback: (enabled: boolean) => {
+        if (this.ttsEngine !== null) {
+          this.ttsEngine.setBackgroundPlaybackEnabled(enabled);
+          this.statusFeedback = enabled ? '已开启后台播放' : '已关闭后台播放（切后台自动暂停）';
+        }
+      },
+      onOpenSystemTtsSettings: () => {
+        this.openSystemTtsSettings();
+      },
       onSelectVoice: (voiceId: string | null) => {
         if (this.ttsEngine !== null) {
-          this.ttsEngine.setVoiceId(voiceId);
+          this.ttsEngine.setVoiceId(voiceId).then(() => {
+            if (this.arkDataStore !== null) {
+              this.arkDataStore.saveTtsVoiceId(null);
+            }
+            this.statusFeedback = '已使用系统默认音色';
+          }).catch(() => {});
         }
-        if (this.arkDataStore !== null) {
-          this.arkDataStore.saveTtsVoiceId(voiceId);
+      },
+      onPreviewVoice: (voiceId: string | null) => {
+        if (this.ttsEngine !== null) {
+          this.ttsEngine.previewVoice(voiceId).then((ok: boolean) => {
+            this.statusFeedback = ok ? '正在试听系统默认音色' : '试听失败，请检查系统语音包';
+          }).catch(() => {
+            this.statusFeedback = '试听失败，请检查系统语音包';
+          });
         }
       },
       onSaveSkipConfig: (cfg: TtsSkipRuleConfig) => {

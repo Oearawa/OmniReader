@@ -110,6 +110,14 @@ export struct HudTocAndNotesSheet {
       : resolveReaderGlassStyle(this.isHudDark ? '#1B1C20' : '#F5EFE4', this.isHudDark);
   }
 
+  private quietControlBg(): string {
+    return this.isHudDark ? '#1AFFFFFF' : '#0A000000';
+  }
+
+  private subtleDividerColor(): string {
+    return this.isHudDark ? '#1FFFFFFF' : '#14000000';
+  }
+
   private buildTocTabOptions(): SegmentedPillOption[] {
     const noteCount = this.highlightNotes.length > 0 ? this.highlightNotes.length : this.highlights.length;
     return [
@@ -203,6 +211,7 @@ export struct HudTocAndNotesSheet {
               options: this.buildTocTabOptions(),
               selectedKey: `${this.tocTabIndex}`,
               isDark: this.isHudDark,
+              glassMode: true,
               onSelect: (key: string) => {
                 const parsed = parseInt(key, 10);
                 this.tocTabIndex = Number.isFinite(parsed) ? parsed : 0;
@@ -217,6 +226,7 @@ export struct HudTocAndNotesSheet {
               leadingIcon: 'exportMd',
               active: true,
               isDark: this.isHudDark,
+              glassMode: true,
               buttonId: 'hud_export_markdown',
               onTap: () => {
                 this.onExportAnnotationsMarkdown();
@@ -228,6 +238,7 @@ export struct HudTocAndNotesSheet {
               leadingIcon: 'plus',
               active: true,
               isDark: this.isHudDark,
+              glassMode: true,
               onTap: () => {
                 this.onCreateHighlight();
               },
@@ -254,6 +265,7 @@ export struct HudTocAndNotesSheet {
                   query: this.tocFilterQuery,
                   placeholder: '筛选章节标题…',
                   isDark: this.isHudDark,
+                  glassMode: true,
                   onQueryChange: (val: string) => {
                     this.tocFilterQuery = val;
                     this.rebuildTocDataSource(val.trim().length === 0);
@@ -267,6 +279,7 @@ export struct HudTocAndNotesSheet {
                 leadingIcon: 'sort',
                 active: this.tocDescending,
                 isDark: this.isHudDark,
+                glassMode: true,
                 onTap: () => {
                   this.tocDescending = !this.tocDescending;
                   this.rebuildTocDataSource(true);
@@ -305,7 +318,7 @@ export struct HudTocAndNotesSheet {
                       }
                       .width('100%')
                       .padding({ left: OMNI_SPACING.insetSpacious, right: OMNI_SPACING.insetSpacious, top: 9, bottom: 9 })
-                      .backgroundColor(this.pal().controlBg)
+                      .backgroundColor(this.quietControlBg())
                     } else {
                       Column() {
                         Row() {
@@ -450,9 +463,13 @@ export struct HudTocAndNotesSheet {
                 .fontSize(11)
                 .fontWeight(this.noteTypeFilter === idx ? FontWeight.Medium : FontWeight.Normal)
                 .fontColor(this.noteTypeFilter === idx ? this.pal().accent : this.resolvedGlassStyle().inkSecondaryHex)
-                .backgroundColor(this.noteTypeFilter === idx ? weReadAccentSoftBg(this.pal()) : this.pal().controlBg)
-                .borderRadius(10)
-                .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                .backgroundColor(this.noteTypeFilter === idx ? weReadAccentSoftBg(this.pal()) : this.quietControlBg())
+                .border({
+                  width: OMNI_SHAPES.hairlineWidth,
+                  color: this.noteTypeFilter === idx ? this.pal().accent : this.subtleDividerColor(),
+                })
+                .borderRadius(OMNI_SHAPES.radiusPill)
+                .padding({ left: 9, right: 9, top: 4, bottom: 4 })
                 .onClick(() => {
                   this.noteTypeFilter = idx;
                   this.rebuildFilteredHighlightNotes();
@@ -768,9 +785,10 @@ export struct WeReadSelectionActionBar {
       width: normalizeHighlightStyle(this.selectedStyleWire) === st.wireValue ? 1 : 0.5,
       color: normalizeHighlightStyle(this.selectedStyleWire) === st.wireValue
         ? (st.wireValue === 'marker' ? '#E7B85D' : getWeReadPalette(this.isDark).accent)
-        : this.menuBorder(),
+        : (this.isDark ? '#1AFFFFFF' : '#0D000000'),
     })
-    .shadow(this.menuShadow())
+    .shadow({ radius: this.isDark ? 10 : 6, color: this.isDark ? '#2E000000' : '#0A000000', offsetX: 0, offsetY: 2 })
+    .clip(true)
     .onClick(() => {
       this.onPickStyle(st.wireValue);
     })
@@ -848,8 +866,9 @@ export struct WeReadSelectionActionBar {
       .borderRadius(18)
       .backgroundColor(this.menuBg())
       .backdropBlur(20)
-      .border({ width: 0.5, color: this.menuBorder() })
-      .shadow(this.menuShadow())
+      .border({ width: 0.5, color: this.isDark ? '#1AFFFFFF' : '#0D000000' })
+      .shadow({ radius: this.isDark ? 10 : 6, color: this.isDark ? '#2E000000' : '#0A000000', offsetX: 0, offsetY: 2 })
+      .clip(true)
 
       // Tier 2: Detached style glyph circles + color swatch capsule
       Row({ space: 10 }) {
@@ -887,8 +906,9 @@ export struct WeReadSelectionActionBar {
         .borderRadius(19)
         .backgroundColor(this.menuBg())
         .backdropBlur(20)
-        .border({ width: 0.5, color: this.menuBorder() })
-        .shadow(this.menuShadow())
+        .border({ width: 0.5, color: this.isDark ? '#1AFFFFFF' : '#0D000000' })
+        .shadow({ radius: this.isDark ? 10 : 6, color: this.isDark ? '#2E000000' : '#0A000000', offsetX: 0, offsetY: 2 })
+        .clip(true)
       }
       .alignItems(VerticalAlign.Center)
 
@@ -917,8 +937,9 @@ export struct WeReadSelectionActionBar {
         .borderRadius(14)
         .backgroundColor(this.menuBg())
         .backdropBlur(20)
-        .border({ width: 0.5, color: this.menuBorder() })
-        .shadow(this.menuShadow())
+        .border({ width: 0.5, color: this.isDark ? '#1AFFFFFF' : '#0D000000' })
+        .shadow({ radius: this.isDark ? 10 : 6, color: this.isDark ? '#2E000000' : '#0A000000', offsetX: 0, offsetY: 2 })
+        .clip(true)
       }
     }
     .alignItems(HorizontalAlign.Center)
@@ -931,51 +952,62 @@ export struct ReaderJumpBackPill {
   @Prop label: string = '';
   @Prop isDark: boolean = false;
   @Prop maxPillWidthVp: number = 200;
+  @Prop glassStyle: OmniGlassStyle | null = null;
   onJumpBack: () => void = () => {};
   onDismiss: () => void = () => {};
 
+  private effectiveGlass(): OmniGlassStyle {
+    return this.glassStyle !== null
+      ? this.glassStyle
+      : resolveReaderGlassStyle(this.isDark ? '#1B1C20' : '#F5EFE4', this.isDark);
+  }
+
   build() {
-    Row({ space: 5 }) {
-      Text(this.label)
-        .fontSize(11)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(getWeReadPalette(this.isDark).primaryText)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .flexShrink(1)
+    OmniGlassSurface({
+      glassStyle: this.effectiveGlass(),
+      radiusVp: 999,
+      enableBlur: true,
+      shadowRadius: 10,
+    }) {
+      Row({ space: 6 }) {
+        Text(this.label)
+          .fontSize(11)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.effectiveGlass().inkPrimaryHex)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .flexShrink(1)
+          .onClick(() => {
+            this.onJumpBack();
+          })
+
+        Row()
+          .width(0.5)
+          .height(10)
+          .backgroundColor(this.effectiveGlass().strokeOuterHex)
+
+        Button({ type: ButtonType.Normal }) {
+          WeReadLineIcon({
+            iconName: 'close',
+            iconSize: 12,
+            iconColor: this.effectiveGlass().inkSecondaryHex,
+            strokeWidthPx: 1.5,
+          })
+        }
+        .accessibilityText('关闭返回胶囊')
+        .backgroundColor(Color.Transparent)
+        .width(18)
+        .height(18)
+        .padding(0)
+        .flexShrink(0)
         .onClick(() => {
-          this.onJumpBack();
-        })
-
-      Row()
-        .width(1)
-        .height(10)
-        .backgroundColor(getWeReadPalette(this.isDark).hairline)
-
-      Button({ type: ButtonType.Normal }) {
-        WeReadLineIcon({
-          iconName: 'close',
-          iconSize: 12,
-          iconColor: getWeReadPalette(this.isDark).secondaryText,
-          strokeWidthPx: 1.5,
+          this.onDismiss();
         })
       }
-      .accessibilityText('关闭返回胶囊')
-      .backgroundColor(Color.Transparent)
-      .width(18)
-      .height(18)
-      .padding(0)
-      .flexShrink(0)
-      .onClick(() => {
-        this.onDismiss();
-      })
+      .constraintSize({ maxWidth: this.maxPillWidthVp })
+      .padding({ left: 11, right: 7, top: 4, bottom: 4 })
+      .alignItems(VerticalAlign.Center)
     }
-    .constraintSize({ maxWidth: this.maxPillWidthVp })
-    .padding({ left: 10, right: 6, top: 3, bottom: 3 })
-    .backgroundColor(getWeReadPalette(this.isDark).surface)
-    .borderRadius(999)
-    .border({ width: 0.5, color: getWeReadPalette(this.isDark).hairline })
-    .shadow({ radius: 10, color: '#29000000', offsetX: 0, offsetY: 2 })
   }
 }
 

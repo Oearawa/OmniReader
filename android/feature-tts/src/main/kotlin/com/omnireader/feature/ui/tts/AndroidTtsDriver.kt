@@ -1,6 +1,7 @@
 package com.omnireader.feature.ui.tts
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -125,11 +126,14 @@ class AndroidTtsDriver(
         val rawVoices: Set<Voice> = runCatching { engine.voices }.getOrNull() ?: return@withContext emptyList()
         val deviceLang = Locale.getDefault().language.lowercase(Locale.US)
         rawVoices
-            .filter { !it.name.isNullOrBlank() }
+            .filter { voice ->
+                !voice.name.isNullOrBlank() &&
+                    !voice.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+            }
             .distinctBy { it.name }
             .sortedWith(
                 compareByDescending<Voice> { v ->
-                    val lang = v.locale?.language?.lowercase(Locale.US).orEmpty()
+                    val lang = normalizeTtsLangCode(v.locale)
                     when {
                         lang == "zh" -> 3
                         lang == deviceLang -> 2
@@ -142,23 +146,14 @@ class AndroidTtsDriver(
                     .thenBy { it.name },
             )
             .map { v ->
-                val localeTag = v.locale?.toLanguageTag().orEmpty().ifBlank { "default" }
-                val localeDisplay = v.locale?.getDisplayName(Locale.getDefault())?.takeIf { it.isNotBlank() }
-                val shortId = v.name.substringAfterLast('#').substringAfterLast('-').ifBlank { v.name }
-                val displayName = if (localeDisplay != null) "$localeDisplay ($shortId)" else v.name
-                TtsVoiceOption(
-                    voiceId = v.name,
-                    displayName = displayName,
-                    locale = localeTag,
-                    isNetworkRequired = v.isNetworkConnectionRequired,
-                    quality = v.quality,
-                )
+                formatAndroidVoiceOption(v)
             }
     }
 
     override suspend fun setVoice(voiceId: String?): Boolean = withContext(Dispatchers.Main) {
         pendingVoiceId = voiceId?.trim()?.takeIf { it.isNotEmpty() }
         val engine = tts ?: return@withContext true
+        runCatching { engine.stop() }
         applyVoiceOnMain(engine, pendingVoiceId)
     }
 
@@ -176,8 +171,15 @@ class AndroidTtsDriver(
         return if (res == TextToSpeech.SUCCESS) {
             true
         } else {
-            selectLanguage(engine)
-            false
+            // Some OEM engines require setting language before voice; retry once.
+            matched.locale?.let { loc -> runCatching { engine.setLanguage(loc) } }
+            val retry = runCatching { engine.setVoice(matched) }.getOrDefault(TextToSpeech.ERROR)
+            if (retry == TextToSpeech.SUCCESS) {
+                true
+            } else {
+                selectLanguage(engine)
+                false
+            }
         }
     }
 
@@ -186,6 +188,13 @@ class AndroidTtsDriver(
             val engine = tts ?: return@withContext Result.failure(
                 IllegalStateException("TTS 语音引擎尚未初始化"),
             )
+            val desiredVoice = pendingVoiceId
+            if (!desiredVoice.isNullOrBlank()) {
+                val curName = runCatching { engine.voice?.name }.getOrNull()
+                if (curName != desiredVoice) {
+                    applyVoiceOnMain(engine, desiredVoice)
+                }
+            }
             val maxLen = runCatching { TextToSpeech.getMaxSpeechInputLength() }
                 .getOrDefault(TTS_DEFAULT_MAX_CHUNK_CHARS)
                 .coerceAtLeast(16)
@@ -193,6 +202,9 @@ class AndroidTtsDriver(
             engine.setSpeechRate(speed.toFloat())
             engine.setPitch(pitch.toFloat())
             val params = Bundle()
+            if (!desiredVoice.isNullOrBlank()) {
+                params.putString("voiceName", desiredVoice)
+            }
             val code = engine.speak(safeText, TextToSpeech.QUEUE_FLUSH, params, requestId)
             if (code == TextToSpeech.ERROR) {
                 Result.failure(IllegalStateException("系统 TTS 调度播报失败"))
@@ -241,6 +253,90 @@ class AndroidTtsDriver(
             IllegalStateException("系统未安装中文或默认语音数据包，请在系统 TTS 设置中下载语音包"),
         )
     }
+}
+
+internal fun normalizeTtsLangCode(locale: Locale?): String {
+    val raw = locale?.language?.lowercase(Locale.US).orEmpty()
+    return when (raw) {
+        "zh", "chn", "zho", "cmn", "yue" -> "zh"
+        "en", "eng", "usa", "gbr", "aus" -> "en"
+        "ja", "jpn" -> "ja"
+        "ko", "kor" -> "ko"
+        else -> raw
+    }
+}
+
+fun formatTtsVoiceDisplay(
+    voiceName: String,
+    localeTagRaw: String,
+    localeDisplayRaw: String?,
+): Pair<String, String> {
+    val lowerTag = localeTagRaw.lowercase(Locale.US)
+    val normalizedLocale = when {
+        lowerTag == "chn" || lowerTag.startsWith("chn-") || lowerTag == "zho" || lowerTag == "cmn" -> "zh-CN"
+        lowerTag == "usa" || lowerTag.startsWith("usa-") || lowerTag == "eng" -> "en-US"
+        lowerTag == "gbr" -> "en-GB"
+        lowerTag == "jpn" -> "ja-JP"
+        lowerTag == "kor" -> "ko-KR"
+        localeTagRaw.isBlank() -> "default"
+        else -> localeTagRaw
+    }
+    val langLabel = when {
+        normalizedLocale.startsWith("zh", ignoreCase = true) -> "中文"
+        normalizedLocale.startsWith("en", ignoreCase = true) -> "英文"
+        normalizedLocale.startsWith("ja", ignoreCase = true) -> "日文"
+        normalizedLocale.startsWith("ko", ignoreCase = true) -> "韩文"
+        !localeDisplayRaw.isNullOrBlank() && !localeDisplayRaw.contains("奇努克") -> localeDisplayRaw
+        else -> normalizedLocale
+    }
+    val shortId = voiceName.substringAfterLast('#').substringAfterLast('-').trim().ifBlank { voiceName.trim() }
+    val hasReadableCjk = shortId.any { it.code in 0x4E00..0x9FFF }
+    val displayName = when {
+        hasReadableCjk -> shortId
+        shortId.equals(langLabel, ignoreCase = true) -> langLabel
+        else -> "$langLabel · $shortId"
+    }
+    return displayName to normalizedLocale
+}
+
+private fun formatAndroidVoiceOption(v: Voice): TtsVoiceOption {
+    val localeTagRaw = v.locale?.toLanguageTag().orEmpty()
+    val localeDisplayRaw = v.locale?.getDisplayName(Locale.getDefault())?.takeIf { it.isNotBlank() }
+    val (displayName, normalizedLocale) = formatTtsVoiceDisplay(
+        voiceName = v.name,
+        localeTagRaw = localeTagRaw,
+        localeDisplayRaw = localeDisplayRaw,
+    )
+    return TtsVoiceOption(
+        voiceId = v.name,
+        displayName = displayName,
+        locale = normalizedLocale,
+        isNetworkRequired = v.isNetworkConnectionRequired,
+        quality = v.quality,
+    )
+}
+
+/**
+ * Opens Android system TTS voice-pack download flow on demand, falling back to system TTS settings.
+ */
+fun launchAndroidTtsVoiceInstall(context: Context): Boolean {
+    val installIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (runCatching { context.startActivity(installIntent) }.isSuccess) {
+        return true
+    }
+    return launchAndroidTtsSettings(context)
+}
+
+/**
+ * Opens Android system Text-to-Speech engine settings so users can switch preferred TTS engine.
+ */
+fun launchAndroidTtsSettings(context: Context): Boolean {
+    val settingsIntent = Intent("com.android.settings.TTS_SETTINGS").apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    return runCatching { context.startActivity(settingsIntent) }.isSuccess
 }
 
 /**

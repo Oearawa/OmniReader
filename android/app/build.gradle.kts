@@ -53,8 +53,8 @@ android {
         applicationId = "com.omnireader.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 10200
-        versionName = "1.2.0"
+        versionCode = 10300
+        versionName = "1.3.0"
     }
 
     val extStoreFile = resolveSigningProp("OMNI_STORE_FILE", "OMNI_STORE_FILE")

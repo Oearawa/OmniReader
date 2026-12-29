@@ -71,6 +71,7 @@ export struct HudBookSearchSheet {
               query: this.searchQuery,
               placeholder: '搜索书中内容',
               isDark: this.isHudDark,
+              glassMode: true,
               onQueryChange: (val: string) => {
                 this.onSearchQueryChange(val);
               },

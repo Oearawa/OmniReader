@@ -41,10 +41,12 @@ import {
   buildTxtPageTurnOptions,
   getPageTurnModeLabel,
 } from './TxtReaderAdapters';
+import { resolveReaderGlassStyle } from '../common/OmniDesignTokens';
 import {
   ReaderHudSheet,
   ReaderJumpBackPill,
   WeReadReaderHudOverlay,
+  resolveReaderThemeBgHex,
 } from './WeReadReaderHud';
 
 @Component
@@ -131,13 +133,6 @@ export struct EpubReaderOverlaysHost {
 
   build() {
     Stack({ alignContent: Alignment.Center }) {
-      if (this.noticeBanner.length > 0) {
-        ReaderNoticeBanner({
-          message: this.noticeBanner,
-          bottomSafeAreaVp: this.bottomSafeAreaVp,
-        })
-      }
-
       if (this.conflictLocator !== null && !this.showHud && this.engine !== null) {
         ReaderSyncConflictOverlay({
           summary: buildReaderConflictSummary(
@@ -241,6 +236,10 @@ export struct EpubReaderOverlaysHost {
         onPrevChapter: () => { void this.periphery?.prevChapter(); },
         onNextChapter: () => { void this.periphery?.nextChapter(); },
         onScrubProgressFraction: (fraction: number) => { void this.periphery?.scrubProgressFraction(fraction); },
+        autoTurnIntervalSec: this.autoTurnIntervalSec,
+        autoTurnPaused: this.autoTurnPaused,
+        onAutoTurnIntervalChange: (sec: number) => { this.periphery?.setAutoTurnInterval(sec); },
+        onToggleAutoTurnPause: () => { this.periphery?.toggleAutoTurnPause(); },
         onStartTtsClick: () => {
           this.onDismissHud();
           void this.periphery?.triggerStartTts();
@@ -255,6 +254,10 @@ export struct EpubReaderOverlaysHost {
               ReaderJumpBackPill({
                 label: `↩ ${formatJumpBackLabel(this.jumpBackStack[this.jumpBackStack.length - 1])}`,
                 isDark: this.isThemeDark,
+                glassStyle: resolveReaderGlassStyle(
+                  resolveReaderThemeBgHex(this.themeWire, this.effectiveCustomThemes),
+                  this.isThemeDark,
+                ),
                 maxPillWidthVp: this.autoTurnIntervalSec > 0 ? 168 : 200,
                 onJumpBack: () => { void this.periphery?.popAndJumpBack(); },
                 onDismiss: () => { this.periphery?.dismissJumpBack(); },
@@ -265,6 +268,10 @@ export struct EpubReaderOverlaysHost {
               ReaderJumpBackPill({
                 label: this.autoTurnPaused ? '⏸ 已暂停' : `▶ 自动翻页 ${this.autoTurnIntervalSec}s`,
                 isDark: this.isThemeDark,
+                glassStyle: resolveReaderGlassStyle(
+                  resolveReaderThemeBgHex(this.themeWire, this.effectiveCustomThemes),
+                  this.isThemeDark,
+                ),
                 maxPillWidthVp: this.jumpBackStack.length > 0 ? 150 : 200,
                 onJumpBack: () => { this.periphery?.toggleAutoTurnPause(); },
                 onDismiss: () => { this.periphery?.persistAutoTurnDisabled(); },
@@ -280,6 +287,19 @@ export struct EpubReaderOverlaysHost {
         .justifyContent(FlexAlign.End)
         .padding({ left: 12, right: 12, bottom: Math.max(0, this.bottomSafeAreaVp) + 32 })
         .hitTestBehavior(HitTestMode.Transparent)
+      }
+
+      if (this.noticeBanner.length > 0) {
+        ReaderNoticeBanner({
+          message: this.noticeBanner,
+          topSafeAreaVp: this.topSafeAreaVp,
+          bottomSafeAreaVp: this.bottomSafeAreaVp,
+          showHud: this.showHud,
+          hasOpenSheet: this.activeSheet !== 'NONE',
+          hasBottomPills: !this.showHud && this.longPressedParagraph === null && (this.jumpBackStack.length > 0 || this.autoTurnIntervalSec > 0),
+          isDark: this.isThemeDark,
+          bgHex: resolveReaderThemeBgHex(this.themeWire, this.effectiveCustomThemes),
+        })
       }
 
       EpubReaderAuxOverlays({

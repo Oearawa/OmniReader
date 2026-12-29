@@ -190,10 +190,11 @@ export struct SettingsTabView {
   @Prop readerSettings: ReaderSettings = createDefaultReaderSettings();
   @Prop webDavConfigured: boolean = false;
   @Prop cacheSizeLabel: string = '0 B';
-  @Prop appVersionLabel: string = 'v1.2.0';
+  @Prop appVersionLabel: string = 'v1.3.0';
 
   onSelectCategory: (cat: SettingsSplitCategory) => void = () => {};
   onOpenReadingStats: () => void = () => {};
+  onOpenBookSourceManager: () => void = () => {};
   onOpenAllNotes: () => void = () => {};
 
   @StorageProp(APP_IS_DARK_STORAGE_KEY) appIsDark: boolean = false;

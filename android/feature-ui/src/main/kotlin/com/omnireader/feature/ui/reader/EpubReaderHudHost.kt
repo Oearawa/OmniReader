@@ -543,6 +543,10 @@ internal fun EpubReaderHudHost(deps: EpubReaderHudDeps) {
                 }
             }
         },
+        autoTurnIntervalSec = deps.readerSettings.autoTurnIntervalSec,
+        onAutoTurnIntervalChange = { sec ->
+            deps.onUpdateReaderSettings(deps.readerSettings.copy(autoTurnIntervalSec = sec))
+        },
         onStartTtsClick = if (featureModules.ttsEnabled) {
             {
                 val dir = deps.extractedDir

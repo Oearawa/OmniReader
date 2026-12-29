@@ -93,6 +93,7 @@ internal fun BookSearchSheet(
                     onQueryChange = onQueryChange,
                     placeholder = "搜索书中内容",
                     palette = sheetPalette,
+                    glassMode = true,
                     onSubmit = { onExecuteSearch(query) },
                     modifier = Modifier.weight(1f),
                 )

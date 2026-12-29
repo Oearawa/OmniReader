@@ -490,6 +490,10 @@ internal fun TxtReaderHudHost(deps: TxtReaderHudDeps) {
                 deps.engine.goToChapter(targetCh, charOffset = targetOffset)
             }
         },
+        autoTurnIntervalSec = deps.currentSettings.autoTurnIntervalSec,
+        onAutoTurnIntervalChange = { sec ->
+            deps.persistSettingsUpdate(deps.currentSettings.copy(autoTurnIntervalSec = sec))
+        },
         onStartTtsClick = if (featureModules.ttsEnabled) {
             {
                 deps.onActiveSheetChange(ReaderHudSheet.NONE)

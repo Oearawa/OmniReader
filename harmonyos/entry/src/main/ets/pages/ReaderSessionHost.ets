@@ -18,7 +18,7 @@ import {
   TxtReaderView,
   resolveTxtThemePalette,
 } from '../reader';
-import { TtsChapterProvider } from '../tts';
+import { TtsChapterProvider, TtsEngineSnapshot } from '../tts';
 
 @Component
 export struct ReaderSessionHost {
@@ -32,6 +32,21 @@ export struct ReaderSessionHost {
   @Prop replaceRulesRevision: number = 0;
   @Prop bookReplaceEnabled: boolean = true;
   @Prop customThemes: CustomThemeRecord[] = [];
+  @Prop ttsSnapshot: TtsEngineSnapshot = {
+    status: 'IDLE',
+    bookId: '',
+    bookTitle: '',
+    bookAuthor: '',
+    chapterIndex: 0,
+    chapterTitle: '',
+    sentenceIndex: 0,
+    totalSentences: 0,
+    currentSentenceText: '',
+    currentCharOffset: 0,
+    speed: 1.0,
+    pitch: 1.0,
+    errorMessage: '',
+  };
 
   onCloseBook: () => void = () => {};
   onOpenReplaceRules: () => void = () => {};
@@ -115,6 +130,31 @@ export struct ReaderSessionHost {
     );
   }
 
+  private isTtsHighlightActive(): boolean {
+    return this.featureModules().ttsEnabled &&
+      (this.ttsSnapshot.status === 'PLAYING' || this.ttsSnapshot.status === 'PAUSED') &&
+      this.ttsSnapshot.bookId === this.book.bookId;
+  }
+
+  private isTtsFollowAutoTurn(): boolean {
+    return this.featureModules().ttsEnabled &&
+      this.ttsSnapshot.status === 'PLAYING' &&
+      (this.ttsSnapshot.followReading ?? true) &&
+      this.ttsSnapshot.bookId === this.book.bookId;
+  }
+
+  private ttsFollowChapterIndex(): number {
+    return this.isTtsHighlightActive() ? this.ttsSnapshot.chapterIndex : -1;
+  }
+
+  private ttsFollowStartOffset(): number {
+    return this.isTtsHighlightActive() ? (this.ttsSnapshot.sentenceStartOffset ?? this.ttsSnapshot.currentCharOffset) : -1;
+  }
+
+  private ttsFollowEndOffset(): number {
+    return this.isTtsHighlightActive() ? (this.ttsSnapshot.sentenceEndOffset ?? this.ttsSnapshot.currentCharOffset) : -1;
+  }
+
   build() {
     Column() {
       if (this.book.format === 'TXT' || this.book.format === 'WEB') {
@@ -129,6 +169,10 @@ export struct ReaderSessionHost {
           replaceRulesRevision: this.replaceRulesRevision,
           bookReplaceEnabled: this.bookReplaceEnabled,
           customThemes: this.customThemes,
+          ttsFollowChapterIndex: this.ttsFollowChapterIndex(),
+          ttsFollowCharOffset: this.ttsFollowStartOffset(),
+          ttsFollowEndOffset: this.ttsFollowEndOffset(),
+          ttsFollowAutoTurn: this.isTtsFollowAutoTurn(),
           onUpsertCustomTheme: (rec: CustomThemeRecord) => {
             this.onUpsertCustomTheme(rec);
           },
@@ -199,6 +243,10 @@ export struct ReaderSessionHost {
           replaceRulesRevision: this.replaceRulesRevision,
           bookReplaceEnabled: this.bookReplaceEnabled,
           customThemes: this.customThemes,
+          ttsFollowChapterIndex: this.ttsFollowChapterIndex(),
+          ttsFollowCharOffset: this.ttsFollowStartOffset(),
+          ttsFollowEndOffset: this.ttsFollowEndOffset(),
+          ttsFollowAutoTurn: this.isTtsFollowAutoTurn(),
           onUpsertCustomTheme: (rec: CustomThemeRecord) => {
             this.onUpsertCustomTheme(rec);
           },

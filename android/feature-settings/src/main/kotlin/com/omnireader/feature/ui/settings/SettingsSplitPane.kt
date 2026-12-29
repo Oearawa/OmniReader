@@ -331,6 +331,7 @@ fun SettingsSplitDetailPane(
     appVersionLabel: String,
     onUpdateSettings: (ReaderSettings) -> Unit,
     onOpenReadingStats: () -> Unit,
+    onOpenTtsSettings: () -> Unit = {},
     onOpenReplaceRules: () -> Unit,
     onOpenLanTransfer: () -> Unit,
     onImportLocalBooks: () -> Unit = {},
@@ -453,6 +454,53 @@ fun SettingsSplitDetailPane(
                                 onUpdateSettings(readerSettings.copy(autoTurnIntervalSec = sec))
                             },
                         )
+                    }
+
+                    SettingsGroupHeader("听书朗读")
+                    SettingsCard {
+                        val ttsEnabled = readerSettings.featureModules.ttsEnabled
+                        SettingsSwitchRow(
+                            icon = WeReadIconName.HEADPHONES,
+                            title = "启用语音听书",
+                            subtitle = "在阅读页工具栏显示听书入口并支持后台朗读",
+                            checked = ttsEnabled,
+                            onCheckedChange = { enabled ->
+                                onUpdateSettings(
+                                    readerSettings.copy(
+                                        featureModules = readerSettings.featureModules.copy(ttsEnabled = enabled),
+                                    ),
+                                )
+                            },
+                        )
+                        if (ttsEnabled) {
+                            SettingsRowDivider()
+                            val speedOptions = listOf(
+                                "0.75" to "0.75x",
+                                "1.0" to "1.0x",
+                                "1.25" to "1.25x",
+                                "1.5" to "1.5x",
+                                "2.0" to "2.0x",
+                            )
+                            val closestSpeedKey = speedOptions.minByOrNull { (k, _) ->
+                                kotlin.math.abs((k.toDoubleOrNull() ?: 1.0) - readerSettings.ttsSpeechRate)
+                            }?.first ?: "1.0"
+                            SettingsSegmentedPillsBlock(
+                                title = "默认朗读语速",
+                                options = speedOptions,
+                                selectedKey = closestSpeedKey,
+                                onSelect = { key ->
+                                    val rate = key.toDoubleOrNull() ?: 1.0
+                                    onUpdateSettings(readerSettings.copy(ttsSpeechRate = rate))
+                                },
+                            )
+                            SettingsRowDivider()
+                            SettingsNavRow(
+                                icon = WeReadIconName.SLIDERS,
+                                title = "音色、后台播放与跳过规则",
+                                valueText = "管理",
+                                onClick = onOpenTtsSettings,
+                            )
+                        }
                     }
 
                     SettingsGroupHeader("实体键与屏幕")
@@ -906,108 +954,6 @@ private fun SplitEmbeddedHeaderStrip(
     }
 }
 
-@Composable
-private fun GlobalAppThemePickerBlock(
-    selectedThemeId: String,
-    isDark: Boolean,
-    onSelectTheme: (String) -> Unit,
-) {
-    val surfacePal = omniSurfacePalette(isDark)
-    val cardShape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                horizontal = OmniSpacingTokens.INSET_DEFAULT,
-                vertical = OmniSpacingTokens.INSET_COMPACT,
-            ),
-        verticalArrangement = Arrangement.spacedBy(OmniSpacingTokens.STACK_TIGHT),
-    ) {
-            Text(
-                text = "全局主题",
-                color = surfacePal.inkPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OMNI_APP_THEMES.chunked(3).forEach { rowThemes ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    rowThemes.forEach { spec ->
-                        val previewPal = if (isDark) spec.dark else spec.light
-                        val active = spec.id == selectedThemeId
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(cardShape)
-                                .background(previewPal.paperCanvas)
-                                .border(
-                                    width = if (active) 1.5.dp else OmniShapeTokens.HAIRLINE_WIDTH,
-                                    color = if (active) previewPal.accent else previewPal.inkHairline,
-                                    shape = cardShape,
-                                )
-                                .clickable(role = Role.RadioButton) { onSelectTheme(spec.id) }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(22.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(previewPal.paperSurface)
-                                    .border(
-                                        width = OmniShapeTokens.HAIRLINE_WIDTH,
-                                        color = previewPal.inkHairline,
-                                        shape = RoundedCornerShape(6.dp),
-                                    )
-                                    .padding(horizontal = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .height(8.dp)
-                                        .fillMaxWidth(0.45f)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(previewPal.inkPrimary.copy(alpha = 0.22f)),
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .height(10.dp)
-                                        .widthIn(min = 10.dp)
-                                        .clip(RoundedCornerShape(5.dp))
-                                        .background(previewPal.accent),
-                                )
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(
-                                    text = spec.label,
-                                    color = if (active) previewPal.accent else previewPal.inkPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = spec.tagline,
-                                    color = previewPal.inkSecondary,
-                                    fontSize = 10.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TransferLibraryHeroCard(
@@ -1112,6 +1058,7 @@ private fun TransferLibraryHeroCard(
     }
 }
 
+
 @Composable
 private fun TransferLibraryActionRow(
     icon: WeReadIconName,
@@ -1215,6 +1162,108 @@ private fun TransferLibraryGuideCard() {
                         lineHeight = 18.sp,
                         modifier = Modifier.weight(1f),
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlobalAppThemePickerBlock(
+    selectedThemeId: String,
+    isDark: Boolean,
+    onSelectTheme: (String) -> Unit,
+) {
+    val surfacePal = omniSurfacePalette(isDark)
+    val cardShape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = OmniSpacingTokens.INSET_DEFAULT,
+                vertical = OmniSpacingTokens.INSET_COMPACT,
+            ),
+        verticalArrangement = Arrangement.spacedBy(OmniSpacingTokens.STACK_TIGHT),
+    ) {
+            Text(
+                text = "全局主题",
+                color = surfacePal.inkPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OMNI_APP_THEMES.chunked(3).forEach { rowThemes ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    rowThemes.forEach { spec ->
+                        val previewPal = if (isDark) spec.dark else spec.light
+                        val active = spec.id == selectedThemeId
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(cardShape)
+                                .background(previewPal.paperCanvas)
+                                .border(
+                                    width = if (active) 1.5.dp else OmniShapeTokens.HAIRLINE_WIDTH,
+                                    color = if (active) previewPal.accent else previewPal.inkHairline,
+                                    shape = cardShape,
+                                )
+                                .clickable(role = Role.RadioButton) { onSelectTheme(spec.id) }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(22.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(previewPal.paperSurface)
+                                    .border(
+                                        width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                        color = previewPal.inkHairline,
+                                        shape = RoundedCornerShape(6.dp),
+                                    )
+                                    .padding(horizontal = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(8.dp)
+                                        .fillMaxWidth(0.45f)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(previewPal.inkPrimary.copy(alpha = 0.22f)),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .height(10.dp)
+                                        .widthIn(min = 10.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(previewPal.accent),
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(
+                                    text = spec.label,
+                                    color = if (active) previewPal.accent else previewPal.inkPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = spec.tagline,
+                                    color = previewPal.inkSecondary,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

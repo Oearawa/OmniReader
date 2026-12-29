@@ -160,4 +160,94 @@ class TtsVoiceSkipAndHeatmapTest {
         val fallbackDeleted = resolveTxtThemeColors("custom:ocean_dark", listOf(custom.copy(deleted = true)))
         assertEquals(TxtThemePalette.SEPIA.wireValue, fallbackDeleted.wireValue)
     }
+
+    @Test
+    fun stripsInternalOmniMarkersAndReappliesSkipRulesImmediately() = runBlocking {
+        val driver = MockVoiceTtsDriver(emptyList())
+        val engine = TtsPlaybackEngine(driver = driver, scope = CoroutineScope(Dispatchers.Unconfined))
+
+        val chapter = "[[OMNI_RIGHT]]2008年10月20日\n①注：日文中的双关注释。\n正文开始朗读。"
+        engine.startChapter(
+            bookId = "b2",
+            bookTitle = "测试书",
+            bookAuthor = "作者",
+            chapterIndex = 0,
+            chapterTitle = "译序",
+            chapterText = chapter,
+        )
+
+        val firstBefore = driver.spokenTexts.last()
+        assertFalse(firstBefore.contains("[[OMNI_RIGHT]]"))
+        assertTrue(firstBefore.contains("2008年10月20日"))
+
+        // Updating skip rules during active playback immediately re-filters current chapter
+        engine.setSkipRuleConfig(
+            TtsSkipRuleConfig(
+                skipBracketedNotes = true,
+                skipUrlsAndEmails = true,
+                skipSymbolOnlyLines = true,
+                customSkipPatterns = listOf("^[①②③④⑤⑥⑦⑧⑨⑩]\\s*注[:：].*"),
+            ),
+        )
+        assertEquals(2, engine.getSnapshot().totalSentences)
+    }
+
+    @Test
+    fun formatsOemChnAndUsaVoiceLabelsWithoutChinookJargon() {
+        val (zhName, zhLocale) = formatTtsVoiceDisplay(
+            voiceName = "chn-中文（明朗男声）",
+            localeTagRaw = "chn",
+            localeDisplayRaw = "奇努克混合语",
+        )
+        assertEquals("中文（明朗男声）", zhName)
+        assertEquals("zh-CN", zhLocale)
+        assertFalse(zhName.contains("奇努克"))
+
+        val (enName, enLocale) = formatTtsVoiceDisplay(
+            voiceName = "usa-英文（女声）",
+            localeTagRaw = "usa",
+            localeDisplayRaw = "usa",
+        )
+        assertEquals("英文（女声）", enName)
+        assertEquals("en-US", enLocale)
+    }
+
+    @Test
+    fun alignsSentenceOffsetsToRawChapterTextAndGuardsPrevNextRace() = runBlocking {
+        val driver = MockVoiceTtsDriver(emptyList())
+        val engine = TtsPlaybackEngine(driver = driver, scope = CoroutineScope(Dispatchers.Unconfined))
+
+        val rawChapter = "[[OMNI_RIGHT]]2008年10月20日\n\n\n第一句测试正文。\n\n第二句高亮对齐验证。\n第三句尾声。"
+        engine.startChapter(
+            bookId = "b3",
+            bookTitle = "测试书",
+            bookAuthor = "作者",
+            chapterIndex = 0,
+            chapterTitle = "第一章",
+            chapterText = rawChapter,
+        )
+        // Jump to second spoken sentence ("第一句测试正文。")
+        engine.nextSentence()
+        val snap1 = engine.getSnapshot()
+        assertEquals("第一句测试正文。", snap1.currentSentenceText)
+        assertEquals(
+            "第一句测试正文。",
+            rawChapter.substring(snap1.sentenceStartOffset, snap1.sentenceEndOffset),
+        )
+
+        // Jump to third spoken sentence ("第二句高亮对齐验证。") and fire a stale onComplete
+        engine.nextSentence()
+        val snap2 = engine.getSnapshot()
+        assertEquals("第二句高亮对齐验证。", snap2.currentSentenceText)
+        assertEquals(
+            "第二句高亮对齐验证。",
+            rawChapter.substring(snap2.sentenceStartOffset, snap2.sentenceEndOffset),
+        )
+        engine.handleSpeechComplete("omni_tts_1")
+        assertEquals("第二句高亮对齐验证。", engine.getSnapshot().currentSentenceText)
+
+        // Previous sentence returns cleanly without repeating
+        engine.previousSentence()
+        assertEquals("第一句测试正文。", engine.getSnapshot().currentSentenceText)
+    }
 }

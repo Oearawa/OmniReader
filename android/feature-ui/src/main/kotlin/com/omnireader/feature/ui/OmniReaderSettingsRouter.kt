@@ -106,6 +106,7 @@ internal fun OmniReaderSettingsRouter(
     onUpdateSettings: (ReaderSettings) -> Unit,
     onRefreshReadingStats: suspend () -> Unit,
     onShowReadingStatsSheet: () -> Unit,
+    onOpenTtsSettings: () -> Unit = {},
     onShowReplaceRulesSheet: () -> Unit,
     onShowLanTransfer: () -> Unit,
     onImportLocalBooks: () -> Unit = {},
@@ -138,34 +139,6 @@ internal fun OmniReaderSettingsRouter(
         }
         Unit
     }
-
-    val renderNotesBody: @Composable () -> Unit = {
-        LaunchedEffect(allBooks.size) {
-            val loaded = withContext(Dispatchers.IO) {
-                persistenceCoordinator.loadAllActiveHighlights(allBooks)
-            }
-            onNotesUpdated(loaded)
-        }
-        OmniReaderAllNotesOverlay(
-            scope = scope,
-            snackbarHostState = snackbarHostState,
-            persistenceCoordinator = persistenceCoordinator,
-            notes = notesSnapshot,
-            allBooks = allBooks,
-            initialBookId = notesInitialBookId,
-            showTopBackButton = false,
-            applyStatusBarsPadding = false,
-            onNotesUpdated = onNotesUpdated,
-            onExportMarkdown = onExportAllNotes,
-            onExportBookMarkdown = onExportBookMarkdown,
-            onCopyText = { label, text ->
-                copyTextToClipboard(context, label, text)
-                scope.launch { snackbarHostState.showSnackbar("已复制到剪贴板") }
-            },
-            onOpenBookAtLocator = onOpenBookAtLocator,
-            onDismiss = { onSettingsSubPageChange(SettingsSubPage.NONE) },
-        )
-    }
     val openLocalBackupAction = {
         if (featureModules.syncAndBackupEnabled) {
             scope.launch {
@@ -195,6 +168,34 @@ internal fun OmniReaderSettingsRouter(
             )
         }
         Unit
+    }
+
+    val renderNotesBody: @Composable () -> Unit = {
+        LaunchedEffect(allBooks.size) {
+            val loaded = withContext(Dispatchers.IO) {
+                persistenceCoordinator.loadAllActiveHighlights(allBooks)
+            }
+            onNotesUpdated(loaded)
+        }
+        OmniReaderAllNotesOverlay(
+            scope = scope,
+            snackbarHostState = snackbarHostState,
+            persistenceCoordinator = persistenceCoordinator,
+            notes = notesSnapshot,
+            allBooks = allBooks,
+            initialBookId = notesInitialBookId,
+            showTopBackButton = false,
+            applyStatusBarsPadding = false,
+            onNotesUpdated = onNotesUpdated,
+            onExportMarkdown = onExportAllNotes,
+            onExportBookMarkdown = onExportBookMarkdown,
+            onCopyText = { label, text ->
+                copyTextToClipboard(context, label, text)
+                scope.launch { snackbarHostState.showSnackbar("已复制到剪贴板") }
+            },
+            onOpenBookAtLocator = onOpenBookAtLocator,
+            onDismiss = { onSettingsSubPageChange(SettingsSubPage.NONE) },
+        )
     }
 
     val renderWebDavBody: @Composable ((@Composable () -> Unit)?) -> Unit = { splitToolsSection ->
@@ -339,6 +340,7 @@ internal fun OmniReaderSettingsRouter(
                             appVersionLabel = appVersionLabel,
                             onUpdateSettings = onUpdateSettings,
                             onOpenReadingStats = openReadingStatsAction,
+                            onOpenTtsSettings = onOpenTtsSettings,
                             onOpenReplaceRules = onShowReplaceRulesSheet,
                             onOpenLanTransfer = onShowLanTransfer,
                             onImportLocalBooks = onImportLocalBooks,
@@ -395,6 +397,7 @@ internal fun OmniReaderSettingsRouter(
                     appVersionLabel = appVersionLabel,
                     onUpdateSettings = onUpdateSettings,
                     onOpenReadingStats = openReadingStatsAction,
+                    onOpenTtsSettings = onOpenTtsSettings,
                     onOpenReplaceRules = onShowReplaceRulesSheet,
                     onOpenLanTransfer = onShowLanTransfer,
                     onImportLocalBooks = onImportLocalBooks,

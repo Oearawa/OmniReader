@@ -215,6 +215,8 @@ fun WeReadReaderHudOverlay(
     canPrevChapter: Boolean,
     canNextChapter: Boolean,
     onScrubProgressFraction: (Float) -> Unit,
+    autoTurnIntervalSec: Int = 0,
+    onAutoTurnIntervalChange: ((Int) -> Unit)? = null,
     onStartTtsClick: (() -> Unit)? = null,
     showAddToBookshelfAction: Boolean = false,
     onAddToBookshelfClick: (() -> Unit)? = null,
@@ -434,6 +436,8 @@ fun WeReadReaderHudOverlay(
                     onPrevChapter = onPrevChapter,
                     onNextChapter = onNextChapter,
                     onScrubProgressFraction = onScrubProgressFraction,
+                    autoTurnIntervalSec = autoTurnIntervalSec,
+                    onAutoTurnIntervalChange = onAutoTurnIntervalChange,
                     windowBrightness = windowBrightness,
                     onBrightnessChange = onBrightnessChange,
                     activeThemeWire = activeThemeWire,
@@ -606,6 +610,8 @@ fun WeReadReaderHudOverlay(
                         onPrevChapter = onPrevChapter,
                         onNextChapter = onNextChapter,
                         onScrubProgressFraction = onScrubProgressFraction,
+                        autoTurnIntervalSec = autoTurnIntervalSec,
+                        onAutoTurnIntervalChange = onAutoTurnIntervalChange,
                         windowBrightness = windowBrightness,
                         onBrightnessChange = onBrightnessChange,
                         activeThemeWire = activeThemeWire,
@@ -865,63 +871,77 @@ private fun ReaderHudTopBar(
                         DropdownMenu(
                             expanded = true,
                             onDismissRequest = { onMoreMenuExpandedChange(false) },
+                            containerColor = Color.Transparent,
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp,
                         ) {
-                            if (onCreateHighlight != null) {
-                                DropdownMenuItem(
-                                    text = { Text("划线高亮") },
-                                    onClick = {
-                                        onMoreMenuExpandedChange(false)
-                                        onCreateHighlight()
-                                    },
-                                )
-                            }
-                            if (onOpenOnlineCacheClick != null) {
-                                DropdownMenuItem(
-                                    text = { Text("离线缓存") },
-                                    onClick = {
-                                        onMoreMenuExpandedChange(false)
-                                        onOpenOnlineCacheClick()
-                                    },
-                                )
-                            }
-                            if (onReloadChapterClick != null) {
-                                DropdownMenuItem(
-                                    text = { Text("重新加载本章") },
-                                    onClick = {
-                                        onMoreMenuExpandedChange(false)
-                                        onReloadChapterClick()
-                                    },
-                                )
-                            }
-                            if (onOpenReplaceRulesClick != null) {
-                                DropdownMenuItem(
-                                    text = { Text("替换净化") },
-                                    onClick = {
-                                        onMoreMenuExpandedChange(false)
-                                        onOpenReplaceRulesClick()
-                                    },
-                                )
-                            }
-                            if (onSelectCharset != null) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (currentCharsetName.isNotBlank()) "文件编码 ($currentCharsetName)" else "文件编码",
+                            OmniGlassSurface(
+                                glassStyle = glassStyle,
+                                shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CARD),
+                                enableBackdropBlur = true,
+                                shadowElevation = 10.dp,
+                            ) {
+                                Column {
+                                    if (onCreateHighlight != null) {
+                                        DropdownMenuItem(
+                                            text = { Text("划线高亮", color = glassStyle.inkPrimary, fontSize = 14.sp) },
+                                            onClick = {
+                                                onMoreMenuExpandedChange(false)
+                                                onCreateHighlight()
+                                            },
                                         )
-                                    },
-                                    onClick = {
-                                        onMoreMenuExpandedChange(false)
-                                        onOpenCharsetPicker()
-                                    },
-                                )
+                                    }
+                                    if (onOpenOnlineCacheClick != null) {
+                                        DropdownMenuItem(
+                                            text = { Text("离线缓存", color = glassStyle.inkPrimary, fontSize = 14.sp) },
+                                            onClick = {
+                                                onMoreMenuExpandedChange(false)
+                                                onOpenOnlineCacheClick()
+                                            },
+                                        )
+                                    }
+                                    if (onReloadChapterClick != null) {
+                                        DropdownMenuItem(
+                                            text = { Text("重新加载本章", color = glassStyle.inkPrimary, fontSize = 14.sp) },
+                                            onClick = {
+                                                onMoreMenuExpandedChange(false)
+                                                onReloadChapterClick()
+                                            },
+                                        )
+                                    }
+                                    if (onOpenReplaceRulesClick != null) {
+                                        DropdownMenuItem(
+                                            text = { Text("替换净化", color = glassStyle.inkPrimary, fontSize = 14.sp) },
+                                            onClick = {
+                                                onMoreMenuExpandedChange(false)
+                                                onOpenReplaceRulesClick()
+                                            },
+                                        )
+                                    }
+                                    if (onSelectCharset != null) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = if (currentCharsetName.isNotBlank()) "文件编码 ($currentCharsetName)" else "文件编码",
+                                                    color = glassStyle.inkPrimary,
+                                                    fontSize = 14.sp,
+                                                )
+                                            },
+                                            onClick = {
+                                                onMoreMenuExpandedChange(false)
+                                                onOpenCharsetPicker()
+                                            },
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text("章节目录", color = glassStyle.inkPrimary, fontSize = 14.sp) },
+                                        onClick = {
+                                            onMoreMenuExpandedChange(false)
+                                            onOpenTocFromMenu()
+                                        },
+                                    )
+                                }
                             }
-                            DropdownMenuItem(
-                                text = { Text("章节目录") },
-                                onClick = {
-                                    onMoreMenuExpandedChange(false)
-                                    onOpenTocFromMenu()
-                                },
-                            )
                         }
                     }
                 }
@@ -1098,16 +1118,6 @@ private fun ReaderHudBottomNavBar(
                         },
                         modifier = Modifier.weight(1f),
                     )
-                    HudBottomIconItem(
-                        iconName = if (isDark) WeReadIconName.SUN else WeReadIconName.MOON,
-                        label = if (isDark) "日间" else "夜间",
-                        contentDesc = if (isDark) "日间模式" else "夜间模式",
-                        active = false,
-                        accent = palette.accent,
-                        glassStyle = glassStyle,
-                        onClick = onToggleDayNight,
-                        modifier = Modifier.weight(1f),
-                    )
                 }
             }
         }
@@ -1153,6 +1163,8 @@ private fun ReaderHudActiveSheet(
     onPrevChapter: () -> Unit,
     onNextChapter: () -> Unit,
     onScrubProgressFraction: (Float) -> Unit,
+    autoTurnIntervalSec: Int = 0,
+    onAutoTurnIntervalChange: ((Int) -> Unit)? = null,
     windowBrightness: Float,
     onBrightnessChange: (Float) -> Unit,
     activeThemeWire: String,
@@ -1230,6 +1242,8 @@ private fun ReaderHudActiveSheet(
             onNextChapter = onNextChapter,
             onScrubProgressFraction = onScrubProgressFraction,
             tocItems = tocItems,
+            autoTurnIntervalSec = autoTurnIntervalSec,
+            onAutoTurnIntervalChange = onAutoTurnIntervalChange,
             isSidePane = isSidePane,
             glassStyle = glassStyle,
         )

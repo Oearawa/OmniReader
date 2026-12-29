@@ -145,10 +145,10 @@ export struct CustomThemeEditorView {
   }
 
   build() {
-    Column() {
-      Blank()
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column()
         .width('100%')
-        .layoutWeight(1)
+        .height('100%')
         .backgroundColor('#66000000')
         .onClick(() => {
           this.onDismiss();

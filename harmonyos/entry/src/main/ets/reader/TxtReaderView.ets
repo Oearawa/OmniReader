@@ -105,6 +105,10 @@ export struct TxtReaderView {
   @Prop @Watch('onReplaceRulesChanged') replaceRulesRevision: number = 0;
   @Prop @Watch('onReplaceRulesChanged') bookReplaceEnabled: boolean = true;
   @Prop @Watch('onCustomThemesChanged') customThemes: CustomThemeRecord[] = [];
+  @Prop @Watch('onTtsFollowChanged') ttsFollowChapterIndex: number = -1;
+  @Prop @Watch('onTtsFollowChanged') ttsFollowCharOffset: number = -1;
+  @Prop @Watch('onTtsFollowChanged') ttsFollowEndOffset: number = -1;
+  @Prop ttsFollowAutoTurn: boolean = false;
   onUpsertCustomTheme: ((record: CustomThemeRecord) => void) | null = null;
   onDeleteCustomTheme: ((themeId: string) => void) | null = null;
   onOpenReplaceRulesClick: () => void = () => {};
@@ -375,6 +379,27 @@ export struct TxtReaderView {
     return this.pendingCustomTheme !== null
       ? upsertCustomThemeInList(this.customThemes, this.pendingCustomTheme)
       : this.customThemes;
+  }
+
+  private onTtsFollowChanged(): void {
+    if (this.ttsFollowChapterIndex < 0 || this.ttsFollowCharOffset < 0 || this.chapters.length === 0) {
+      this.dualColumnRenderRev += 1;
+      return;
+    }
+    const curState = this.engine.getState();
+    const curSlot = this.engine.getFrameSlots().current;
+    const curPages = curSlot !== null ? curSlot.pages : [];
+    const inCurrentSpread = curState.currentChapterIndex === this.ttsFollowChapterIndex &&
+      curPages.length > 0 &&
+      this.ttsFollowCharOffset >= curPages[0].startCharOffset &&
+      this.ttsFollowCharOffset < curPages[curPages.length - 1].endCharOffset;
+    if (!inCurrentSpread && this.ttsFollowAutoTurn) {
+      if (this.periphery !== null) {
+        void this.periphery.jumpToChapter(this.ttsFollowChapterIndex, this.ttsFollowCharOffset);
+      }
+    } else {
+      this.dualColumnRenderRev += 1;
+    }
   }
 
   private onCustomThemesChanged(): void {
@@ -788,7 +813,9 @@ export struct TxtReaderView {
           leftTapNextPage: this.initialReaderSettings.leftTapNextPage ?? false,
           highlightNotes: reanchorChapterHighlights(this.engine.getState().currentChapterText, this.highlightNotes, this.engine.getState().currentChapterIndex),
           searchPulseChapter: -1, searchPulseStart: -1, searchPulseEnd: -1,
-          ttsHighlightChapter: -1, ttsHighlightStart: -1, ttsHighlightEnd: -1,
+          ttsHighlightChapter: this.ttsFollowChapterIndex,
+          ttsHighlightStart: this.ttsFollowCharOffset,
+          ttsHighlightEnd: this.ttsFollowEndOffset,
           hasOverlayOpen: (): boolean => this.hasAnyReaderOverlayOpen(),
           onTapAction: (action: ReaderTapAction) => {
             if (action === 'DISMISS_OVERLAY') {

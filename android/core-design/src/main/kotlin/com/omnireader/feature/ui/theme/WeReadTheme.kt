@@ -404,14 +404,19 @@ fun WeReadTonalPillButton(
     trailingIcon: WeReadIconName? = null,
     active: Boolean = false,
     enabled: Boolean = true,
+    glassMode: Boolean = false,
 ) {
+    val quietBg = if (palette.isDark) Color(0x1AFFFFFF) else Color(0x0A000000)
+    val quietBorder = if (palette.isDark) Color(0x1FFFFFFF) else Color(0x14000000)
     val bgColor = when {
-        !enabled -> palette.controlBg.copy(alpha = 0.6f)
+        !enabled -> (if (glassMode) quietBg else palette.controlBg).copy(alpha = 0.6f)
         active -> weReadAccentSoftBg(palette)
+        glassMode -> quietBg
         else -> palette.controlBg
     }
     val borderColor = when {
         active && enabled -> palette.accent
+        glassMode -> quietBorder
         else -> weReadSubtleBorder(palette)
     }
     val contentColor = when {
@@ -525,11 +530,16 @@ fun WeReadPillSearchBar(
     modifier: Modifier = Modifier,
     clearContentDescription: String = "清空搜索",
     onSubmit: (() -> Unit)? = null,
+    glassMode: Boolean = false,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val pillShape = RoundedCornerShape(WeReadDesignTokens.RADIUS_PILL)
     val glassFill by animateColorAsState(
         targetValue = when {
+            glassMode && palette.isDark && isFocused -> Color(0x26FFFFFF)
+            glassMode && palette.isDark -> Color(0x1AFFFFFF)
+            glassMode && isFocused -> Color(0x14000000)
+            glassMode -> Color(0x0A000000)
             palette.isDark && isFocused -> Color(0xD62A2D36)
             palette.isDark -> Color(0xBD242730)
             isFocused -> Color(0xEEFFFFFF)
@@ -541,6 +551,8 @@ fun WeReadPillSearchBar(
     val borderColor by animateColorAsState(
         targetValue = if (isFocused) {
             palette.accent.copy(alpha = if (palette.isDark) 0.70f else 0.55f)
+        } else if (glassMode) {
+            if (palette.isDark) Color(0x1FFFFFFF) else Color(0x14000000)
         } else {
             if (palette.isDark) Color(0x22FFFFFF) else Color(0x1C1A1918)
         },

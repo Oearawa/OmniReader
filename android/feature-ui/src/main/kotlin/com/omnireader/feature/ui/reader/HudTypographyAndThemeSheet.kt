@@ -14,14 +14,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -49,7 +55,6 @@ import com.omnireader.core.model.ReaderUxHelpers
 import com.omnireader.engine.reader.epub.EpubTheme
 import com.omnireader.feature.ui.theme.OmniGlassStyle
 import com.omnireader.feature.ui.theme.OmniGlassSurface
-import com.omnireader.feature.ui.theme.OmniGroupedCard
 import com.omnireader.feature.ui.theme.OmniMorphingPillTabs
 import com.omnireader.feature.ui.theme.OmniShapeTokens
 import com.omnireader.feature.ui.theme.OmniSlidingNumber
@@ -147,6 +152,9 @@ internal fun ReaderSheetGlassContainer(
     }
 }
 
+private val AUTO_TURN_SPEED_STOPS = listOf(25, 15, 10, 5)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ProgressSheet(
     palette: WeReadPalette,
@@ -159,13 +167,17 @@ internal fun ProgressSheet(
     onNextChapter: () -> Unit,
     onScrubProgressFraction: (Float) -> Unit,
     tocItems: List<ReaderHudTocItem> = emptyList(),
+    autoTurnIntervalSec: Int = 0,
+    onAutoTurnIntervalChange: ((Int) -> Unit)? = null,
     isSidePane: Boolean = false,
     glassStyle: OmniGlassStyle? = null,
 ) {
     val sheetPalette = remember(palette, glassStyle) { glassInkPalette(palette, glassStyle) }
-    val surfacePalette = remember(palette.isDark, glassStyle) {
-        glassCardSurfacePalette(palette.isDark, glassStyle)
-    }
+    val quietControlBg = if (sheetPalette.isDark) Color(0x1AFFFFFF) else Color(0x0A000000)
+    val subtleDivider = if (sheetPalette.isDark) Color(0x1FFFFFFF) else Color(0x14000000)
+    val activeTrack = sheetPalette.accent
+    val inactiveTrack = if (sheetPalette.isDark) Color(0x2EFFFFFF) else Color(0x1F000000)
+    val thumbColor = if (sheetPalette.isDark) Color(0xFFEAECEF) else Color.White
     var draftFraction by remember(progressRatio) { mutableStateOf(progressRatio.toFloat().coerceIn(0f, 1f)) }
     var isScrubbing by remember { mutableStateOf(false) }
     val tocTitles = remember(tocItems) { tocItems.map { it.title } }
@@ -187,46 +199,50 @@ internal fun ProgressSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = OmniSpacingTokens.INSET_DEFAULT,
-                    vertical = if (isSidePane) OmniSpacingTokens.INSET_DEFAULT else OmniSpacingTokens.SPACE_150,
+                    start = 18.dp,
+                    end = 18.dp,
+                    top = if (isSidePane) 14.dp else 6.dp,
+                    bottom = 14.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(OmniSpacingTokens.STACK_CARD),
         ) {
-            if (isScrubbing) {
-                Surface(
-                    color = sheetPalette.accent,
-                    shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL + 2.dp),
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_DEFAULT),
-                        verticalAlignment = Alignment.CenterVertically,
+            // Section 1: 章节进度
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = if (onAutoTurnIntervalChange != null) 14.dp else 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (isScrubbing) {
+                    Surface(
+                        color = sheetPalette.accent,
+                        shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL + 2.dp),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
                     ) {
-                        Text(
-                            text = preview.chapterTitle,
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 220.dp),
-                        )
-                        OmniSlidingNumber(
-                            valueText = "$pct%",
-                            color = Color.White.copy(alpha = 0.92f),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_DEFAULT),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = preview.chapterTitle,
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 220.dp),
+                            )
+                            OmniSlidingNumber(
+                                valueText = "$pct%",
+                                color = Color.White.copy(alpha = 0.92f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
-            }
 
-            OmniGroupedCard(
-                surfacePalette = surfacePalette,
-                contentPadding = PaddingValues(OmniSpacingTokens.INSET_COMPACT),
-            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -251,52 +267,232 @@ internal fun ProgressSheet(
                     }
                     OmniSlidingNumber(
                         valueText = "$pct%",
-                        color = sheetPalette.accent,
+                        color = sheetPalette.primaryText,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
 
-                Spacer(modifier = Modifier.height(OmniSpacingTokens.STACK_CARD))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                            .background(quietControlBg)
+                            .border(
+                                width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                color = subtleDivider,
+                                shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                            )
+                            .clickable(enabled = canPrevChapter, role = Role.Button, onClick = onPrevChapter)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "上一章",
+                            color = if (canPrevChapter) sheetPalette.primaryText else sheetPalette.secondaryText.copy(alpha = 0.4f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
 
-                WeReadCapsuleSlider(
-                    value = draftFraction,
-                    onValueChange = {
-                        isScrubbing = true
-                        draftFraction = it
-                    },
-                    onValueChangeFinished = {
-                        isScrubbing = false
-                        onScrubProgressFraction(draftFraction)
-                    },
-                    palette = sheetPalette,
-                    valueRange = 0f..1f,
-                    centerPillText = "$pct%",
-                )
+                    Slider(
+                        value = draftFraction,
+                        onValueChange = {
+                            isScrubbing = true
+                            draftFraction = it
+                        },
+                        onValueChangeFinished = {
+                            isScrubbing = false
+                            onScrubProgressFraction(draftFraction)
+                        },
+                        valueRange = 0f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = thumbColor,
+                            activeTrackColor = activeTrack,
+                            inactiveTrackColor = inactiveTrack,
+                        ),
+                        thumb = {
+                            Box(
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(thumbColor)
+                                    .border(
+                                        width = 0.75.dp,
+                                        color = if (sheetPalette.isDark) Color(0x44FFFFFF) else Color(0x28000000),
+                                        shape = CircleShape,
+                                    ),
+                            )
+                        },
+                        track = { sliderState ->
+                            SliderDefaults.Track(
+                                sliderState = sliderState,
+                                modifier = Modifier.height(3.5.dp),
+                                drawStopIndicator = null,
+                                thumbTrackGapSize = 0.dp,
+                                colors = SliderDefaults.colors(
+                                    activeTrackColor = activeTrack,
+                                    inactiveTrackColor = inactiveTrack,
+                                ),
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(32.dp),
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                            .background(quietControlBg)
+                            .border(
+                                width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                color = subtleDivider,
+                                shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                            )
+                            .clickable(enabled = canNextChapter, role = Role.Button, onClick = onNextChapter)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "下一章",
+                            color = if (canNextChapter) sheetPalette.primaryText else sheetPalette.secondaryText.copy(alpha = 0.4f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CapsuleTextButton(
-                    text = "上一章",
-                    enabled = canPrevChapter,
-                    palette = sheetPalette,
-                    onClick = onPrevChapter,
-                )
-                CapsuleTextButton(
-                    text = "下一章",
-                    enabled = canNextChapter,
-                    palette = sheetPalette,
-                    onClick = onNextChapter,
-                )
+            // Section 2: 自动翻页（微信读书式集成）
+            if (onAutoTurnIntervalChange != null) {
+                HorizontalDivider(thickness = OmniShapeTokens.HAIRLINE_WIDTH, color = subtleDivider)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "自动翻页",
+                            color = sheetPalette.secondaryText,
+                            fontSize = 13.sp,
+                        )
+                        if (autoTurnIntervalSec > 0) {
+                            Text(
+                                text = "关闭自动翻页",
+                                color = sheetPalette.accent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                                    .clickable(role = Role.Button) { onAutoTurnIntervalChange(0) }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                                    .background(quietControlBg)
+                                    .border(
+                                        width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                        color = subtleDivider,
+                                        shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                                    )
+                                    .clickable(role = Role.Button) { onAutoTurnIntervalChange(10) }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "开启",
+                                    color = sheetPalette.primaryText,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                            .background(quietControlBg)
+                            .border(
+                                width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                color = subtleDivider,
+                                shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                            )
+                            .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "慢",
+                            color = sheetPalette.secondaryText,
+                            fontSize = 11.sp,
+                            modifier = Modifier.width(28.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AUTO_TURN_SPEED_STOPS.forEach { sec ->
+                                val selected = autoTurnIntervalSec == sec
+                                Surface(
+                                    color = if (selected) {
+                                        if (sheetPalette.isDark) Color(0xFF3A3D43) else Color.White
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                                    shadowElevation = if (selected) 2.dp else 0.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(28.dp)
+                                        .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                                        .clickable(role = Role.Button) { onAutoTurnIntervalChange(sec) },
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "${sec}s",
+                                            color = if (selected) sheetPalette.accent else sheetPalette.primaryText,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = "快",
+                            color = sheetPalette.secondaryText,
+                            fontSize = 11.sp,
+                            modifier = Modifier.width(28.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ThemeAndBrightnessSheet(
     palette: WeReadPalette,
@@ -318,6 +514,11 @@ internal fun ThemeAndBrightnessSheet(
     val surfacePalette = remember(palette.isDark, glassStyle) {
         glassCardSurfacePalette(palette.isDark, glassStyle)
     }
+    val quietControlBg = if (sheetPalette.isDark) Color(0x1AFFFFFF) else Color(0x0A000000)
+    val subtleDivider = if (sheetPalette.isDark) Color(0x1FFFFFFF) else Color(0x14000000)
+    val activeTrack = sheetPalette.accent
+    val inactiveTrack = if (sheetPalette.isDark) Color(0x2EFFFFFF) else Color(0x1F000000)
+    val thumbColor = if (sheetPalette.isDark) Color(0xFFEAECEF) else Color.White
 
     ReaderSheetGlassContainer(
         palette = sheetPalette,
@@ -329,36 +530,113 @@ internal fun ThemeAndBrightnessSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    horizontal = OmniSpacingTokens.INSET_DEFAULT,
-                    vertical = if (isSidePane) OmniSpacingTokens.INSET_DEFAULT else OmniSpacingTokens.SPACE_150,
+                    start = 18.dp,
+                    end = 18.dp,
+                    top = if (isSidePane) 14.dp else 6.dp,
+                    bottom = 14.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(OmniSpacingTokens.STACK_CARD),
         ) {
-            OmniGroupedCard(
-                surfacePalette = surfacePalette,
-                contentPadding = PaddingValues(OmniSpacingTokens.INSET_COMPACT),
+            // Section 1: 亮度
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL))
+                        .background(quietControlBg)
+                        .clickable(role = Role.Button) {
+                            onBrightnessChange((windowBrightness - 0.12f).coerceAtLeast(0.1f))
+                        }
+                        .semantics { contentDescription = "降低亮度" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WeReadLineIcon(
+                        name = WeReadIconName.SUN_DIM,
+                        tint = sheetPalette.secondaryText,
+                        size = 16.dp,
+                        strokeWidth = WeReadDesignTokens.ICON_STROKE_WIDTH,
+                    )
+                }
+
+                Slider(
+                    value = windowBrightness.coerceIn(0.1f, 1.0f),
+                    onValueChange = onBrightnessChange,
+                    valueRange = 0.1f..1.0f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = thumbColor,
+                        activeTrackColor = activeTrack,
+                        inactiveTrackColor = inactiveTrack,
+                    ),
+                    thumb = {
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .background(thumbColor)
+                                .border(
+                                    width = 0.75.dp,
+                                    color = if (sheetPalette.isDark) Color(0x44FFFFFF) else Color(0x28000000),
+                                    shape = CircleShape,
+                                ),
+                        )
+                    },
+                    track = { sliderState ->
+                        SliderDefaults.Track(
+                            sliderState = sliderState,
+                            modifier = Modifier.height(3.5.dp),
+                            drawStopIndicator = null,
+                            thumbTrackGapSize = 0.dp,
+                            colors = SliderDefaults.colors(
+                                activeTrackColor = activeTrack,
+                                inactiveTrackColor = inactiveTrack,
+                            ),
+                        )
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(32.dp),
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL))
+                        .background(quietControlBg)
+                        .clickable(role = Role.Button) {
+                            onBrightnessChange((windowBrightness + 0.12f).coerceAtMost(1.0f))
+                        }
+                        .semantics { contentDescription = "提高亮度" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WeReadLineIcon(
+                        name = WeReadIconName.SUN,
+                        tint = sheetPalette.secondaryText,
+                        size = 16.dp,
+                        strokeWidth = WeReadDesignTokens.ICON_STROKE_WIDTH,
+                    )
+                }
+            }
+
+            HorizontalDivider(thickness = OmniShapeTokens.HAIRLINE_WIDTH, color = subtleDivider)
+
+            // Section 2: 阅读主题
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
                     text = "阅读主题",
                     color = sheetPalette.secondaryText,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(bottom = OmniSpacingTokens.STACK_TIGHT),
                 )
-                WeReadCapsuleSlider(
-                    value = windowBrightness,
-                    onValueChange = onBrightnessChange,
-                    palette = sheetPalette,
-                    valueRange = 0.1f..1.0f,
-                    leftIcon = WeReadIconName.SUN_DIM,
-                    rightIcon = WeReadIconName.SUN,
-                    leftContentDescription = "降低亮度",
-                    rightContentDescription = "提高亮度",
-                    onLeftClick = { onBrightnessChange((windowBrightness - 0.12f).coerceAtLeast(0.1f)) },
-                    onRightClick = { onBrightnessChange((windowBrightness + 0.12f).coerceAtMost(1.0f)) },
-                )
-
-                Spacer(modifier = Modifier.height(OmniSpacingTokens.STACK_CARD))
 
                 val row1Swatches = listOf(
                     Triple(EpubTheme.LIGHT.wireValue, "浅色", Color(0xFFFFFFFF)),
@@ -403,7 +681,7 @@ internal fun ThemeAndBrightnessSheet(
                                         .background(fillColor)
                                         .border(
                                             width = if (selected) 2.dp else OmniShapeTokens.BORDER_WIDTH,
-                                            color = if (selected) sheetPalette.accent else weReadSubtleBorder(sheetPalette),
+                                            color = if (selected) sheetPalette.accent else subtleDivider,
                                             shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL),
                                         )
                                         .then(
@@ -435,7 +713,6 @@ internal fun ThemeAndBrightnessSheet(
 
                 val userCustomThemes = customThemes.filter { !it.deleted && !isBuiltInPresetThemeId(it.themeId) }
                 if (userCustomThemes.isNotEmpty() || onOpenCreateCustomTheme != null) {
-                    Spacer(modifier = Modifier.height(OmniSpacingTokens.STACK_TIGHT))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -450,13 +727,13 @@ internal fun ThemeAndBrightnessSheet(
                             val txtCol = Color(parseHex6ColorOrFallback(ct.textHex, TxtThemePalette.SEPIA.textInt))
                             Row(
                                 modifier = Modifier
-                                    .height(36.dp)
+                                    .height(34.dp)
                                     .omniPressable { onSelectThemeWire(wire) }
                                     .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL))
                                     .background(bgCol)
                                     .border(
                                         width = if (selected) 2.dp else OmniShapeTokens.BORDER_WIDTH,
-                                        color = if (selected) sheetPalette.accent else weReadSubtleBorder(sheetPalette),
+                                        color = if (selected) sheetPalette.accent else subtleDivider,
                                         shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL),
                                     )
                                     .padding(horizontal = 12.dp),
@@ -490,66 +767,114 @@ internal fun ThemeAndBrightnessSheet(
                             }
                         }
                         if (onOpenCreateCustomTheme != null) {
-                            WeReadTonalPillButton(
-                                text = "自定义",
-                                palette = sheetPalette,
-                                leadingIcon = WeReadIconName.PLUS,
-                                active = true,
-                                onClick = onOpenCreateCustomTheme,
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                                    .background(quietControlBg)
+                                    .border(
+                                        width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                        color = subtleDivider,
+                                        shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                                    )
+                                    .clickable(role = Role.Button, onClick = onOpenCreateCustomTheme)
+                                    .padding(start = 11.dp, end = 13.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                WeReadLineIcon(
+                                    name = WeReadIconName.PLUS,
+                                    tint = sheetPalette.primaryText,
+                                    size = 13.dp,
+                                    strokeWidth = WeReadDesignTokens.ICON_STROKE_WIDTH,
+                                )
+                                Text(
+                                    text = "自定义",
+                                    color = sheetPalette.primaryText,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            OmniGroupedCard(
-                surfacePalette = surfacePalette,
-                contentPadding = PaddingValues(OmniSpacingTokens.INSET_COMPACT),
+            HorizontalDivider(thickness = OmniShapeTokens.HAIRLINE_WIDTH, color = subtleDivider)
+
+            // Section 3: 分栏
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_RELAXED),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("分栏", color = sheetPalette.secondaryText, fontSize = 13.sp)
-                    if (canUseDualColumn) {
-                        val selectedKey = when (dualColumnMode.trim().lowercase()) {
-                            "single" -> "single"
-                            "double" -> "double"
-                            else -> "auto"
-                        }
-                        OmniMorphingPillTabs(
-                            options = listOf(
-                                SegmentedPillOption("auto", "自动"),
-                                SegmentedPillOption("single", "单栏"),
-                                SegmentedPillOption("double", "双栏"),
-                            ),
-                            selectedKey = selectedKey,
-                            surfacePalette = surfacePalette,
-                            onSelect = { key ->
-                                val nextCols = when (key) {
-                                    "double" -> 2
-                                    "single" -> 1
-                                    else -> 0
-                                }
-                                onSelectColumnCount(nextCols)
-                            },
-                            modifier = Modifier.weight(1f),
+                Text("分栏", color = sheetPalette.secondaryText, fontSize = 13.sp)
+                if (canUseDualColumn) {
+                    val selectedKey = when (dualColumnMode.trim().lowercase()) {
+                        "single" -> "single"
+                        "double" -> "double"
+                        else -> "auto"
+                    }
+                    OmniMorphingPillTabs(
+                        options = listOf(
+                            SegmentedPillOption("auto", "自动"),
+                            SegmentedPillOption("single", "单栏"),
+                            SegmentedPillOption("double", "双栏"),
+                        ),
+                        selectedKey = selectedKey,
+                        surfacePalette = surfacePalette,
+                        onSelect = { key ->
+                            val nextCols = when (key) {
+                                "double" -> 2
+                                "single" -> 1
+                                else -> 0
+                            }
+                            onSelectColumnCount(nextCols)
+                        },
+                        glassMode = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                            .background(if (columnCount == 1) weReadAccentSoftBg(sheetPalette) else quietControlBg)
+                            .border(
+                                width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                color = if (columnCount == 1) sheetPalette.accent else subtleDivider,
+                                shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                            )
+                            .clickable(role = Role.Button) { onSelectColumnCount(1) }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "单栏",
+                            color = if (columnCount == 1) sheetPalette.accent else sheetPalette.primaryText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                         )
-                    } else {
-                        CapsuleChoiceChip(
-                            label = "单栏",
-                            selected = columnCount == 1,
-                            enabled = true,
-                            palette = sheetPalette,
-                            onClick = { onSelectColumnCount(1) },
-                        )
-                        CapsuleChoiceChip(
-                            label = "双栏(横屏可用)",
-                            selected = false,
-                            enabled = false,
-                            palette = sheetPalette,
-                            onClick = {},
+                    }
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                            .background(quietControlBg)
+                            .border(
+                                width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                color = subtleDivider,
+                                shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                            )
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "双栏（横屏可用）",
+                            color = sheetPalette.secondaryText.copy(alpha = 0.45f),
+                            fontSize = 12.sp,
                         )
                     }
                 }
@@ -558,6 +883,7 @@ internal fun ThemeAndBrightnessSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TypographySheet(
     palette: WeReadPalette,
@@ -589,7 +915,34 @@ internal fun TypographySheet(
     val surfacePalette = remember(palette.isDark, glassStyle) {
         glassCardSurfacePalette(palette.isDark, glassStyle)
     }
-    val lhRounded = (lineHeightMultiplier * 10.0).roundToInt() / 10.0
+    val quietControlBg = if (sheetPalette.isDark) Color(0x1AFFFFFF) else Color(0x0A000000)
+    val subtleDivider = if (sheetPalette.isDark) Color(0x1FFFFFFF) else Color(0x14000000)
+    val lhFormatted = String.format(java.util.Locale.US, "%.1f", (lineHeightMultiplier * 10.0).roundToInt() / 10.0)
+    val activeCustom = customFonts.firstOrNull { "custom:${it.fontId}" == fontFamilyWire }
+    val fontLabel = when {
+        activeCustom != null -> activeCustom.displayName
+        fontFamilyWire == "serif" -> "宋体"
+        fontFamilyWire == "kai" -> "楷体"
+        fontFamilyWire == "book" -> "原书"
+        fontFamilyWire.startsWith("custom:") -> "默认"
+        else -> "默认"
+    }
+    val paragraphSummary = if (!supportsEditorialTypography) {
+        "默认"
+    } else {
+        val indentText = if (firstLineIndent) "缩进" else "无缩进"
+        val spacingText = when {
+            paragraphSpacingEm < 0.4 -> "紧凑"
+            paragraphSpacingEm > 0.65 -> "宽松"
+            else -> "适中"
+        }
+        "$indentText · $spacingText"
+    }
+    val effectiveSubPanel = if (subPanel == ReaderTypographySubPanel.PAGE_TURN_OR_FLOW) {
+        ReaderTypographySubPanel.NONE
+    } else {
+        subPanel
+    }
 
     ReaderSheetGlassContainer(
         palette = sheetPalette,
@@ -601,190 +954,202 @@ internal fun TypographySheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    horizontal = OmniSpacingTokens.INSET_DEFAULT,
-                    vertical = if (isSidePane) OmniSpacingTokens.INSET_DEFAULT else OmniSpacingTokens.SPACE_150,
+                    start = 18.dp,
+                    end = 18.dp,
+                    top = if (isSidePane) 14.dp else 6.dp,
+                    bottom = 14.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(OmniSpacingTokens.STACK_CARD),
         ) {
-            OmniGroupedCard(
-                surfacePalette = surfacePalette,
-                contentPadding = PaddingValues(OmniSpacingTokens.INSET_COMPACT),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = OmniSpacingTokens.STACK_TIGHT),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "字号与排版",
-                        color = sheetPalette.secondaryText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_DEFAULT),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TypographyMetricBadge(
-                            prefix = "字号",
-                            valueText = "$fontSizePx",
-                            palette = sheetPalette,
-                        )
-                        TypographyMetricBadge(
-                            prefix = "边距",
-                            valueText = "$horizontalMarginDp",
-                            palette = sheetPalette,
-                        )
-                        TypographyMetricBadge(
-                            prefix = "行距",
-                            valueText = "$lhRounded",
-                            palette = sheetPalette,
-                        )
-                    }
-                }
+            // Section 1: 字号 (primary row)
+            TypographyFontSizeRow(
+                fontSizePx = fontSizePx,
+                palette = sheetPalette,
+                quietControlBg = quietControlBg,
+                subtleDivider = subtleDivider,
+                onFontSizeChange = onFontSizeChange,
+            )
 
-                WeReadCapsuleSlider(
-                    value = fontSizePx.toFloat(),
-                    onValueChange = { raw ->
-                        val snapped = raw.roundToInt().coerceIn(12, 36)
-                        if (snapped != fontSizePx) onFontSizeChange(snapped)
-                    },
+            HorizontalDivider(thickness = OmniShapeTokens.HAIRLINE_WIDTH, color = subtleDivider)
+
+            // Section 2: 行距 & 边距 (compact 2-column stepper-scrubbers)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                TypographyCompactStepper(
+                    label = "行距",
+                    valueText = lhFormatted,
+                    value = lineHeightMultiplier.toFloat(),
+                    valueRange = 1.3f..2.2f,
+                    step = 0.1f,
+                    leftLabel = "紧",
+                    rightLabel = "松",
+                    leftContentDescription = "收紧行距",
+                    rightContentDescription = "加宽行距",
                     palette = sheetPalette,
-                    valueRange = 12f..36f,
-                    leftIcon = WeReadIconName.MINUS,
-                    rightIcon = WeReadIconName.PLUS,
-                    centerPillText = "字号 $fontSizePx",
-                    leftContentDescription = "A-",
-                    rightContentDescription = "A+",
-                    onLeftClick = { onFontSizeChange((fontSizePx - 2).coerceAtLeast(12)) },
-                    onRightClick = { onFontSizeChange((fontSizePx + 2).coerceAtMost(36)) },
+                    quietControlBg = quietControlBg,
+                    subtleDivider = subtleDivider,
+                    onValueChange = { raw ->
+                        val snapped = ((raw * 10f).roundToInt() / 10.0).coerceIn(1.3, 2.2)
+                        if (abs(snapped - lineHeightMultiplier) >= 0.05) {
+                            onLineHeightChange(snapped)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
                 )
 
-                Spacer(modifier = Modifier.height(OmniSpacingTokens.STACK_TIGHT))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_DEFAULT),
-                ) {
-                    WeReadCapsuleSlider(
-                        value = horizontalMarginDp.toFloat(),
-                        onValueChange = { raw ->
-                            val snapped = raw.roundToInt().coerceIn(12, 40)
-                            if (snapped != horizontalMarginDp) onHorizontalMarginChange(snapped)
-                        },
-                        palette = sheetPalette,
-                        valueRange = 12f..40f,
-                        leftLabel = "小",
-                        rightLabel = "大",
-                        centerPillText = "边距 $horizontalMarginDp",
-                        leftContentDescription = "减小边距",
-                        rightContentDescription = "增大边距",
-                        onLeftClick = { onHorizontalMarginChange((horizontalMarginDp - 4).coerceAtLeast(12)) },
-                        onRightClick = { onHorizontalMarginChange((horizontalMarginDp + 4).coerceAtMost(40)) },
-                        modifier = Modifier.weight(1f),
-                    )
-
-                    WeReadCapsuleSlider(
-                        value = lineHeightMultiplier.toFloat(),
-                        onValueChange = { raw ->
-                            val snapped = ((raw * 10f).roundToInt() / 10.0).coerceIn(1.3, 2.2)
-                            if (abs(snapped - lineHeightMultiplier) >= 0.05) onLineHeightChange(snapped)
-                        },
-                        palette = sheetPalette,
-                        valueRange = 1.3f..2.2f,
-                        leftLabel = "紧",
-                        rightLabel = "松",
-                        centerPillText = "行距 $lhRounded",
-                        leftContentDescription = "收紧行距",
-                        rightContentDescription = "加宽行距",
-                        onLeftClick = { onLineHeightChange((lineHeightMultiplier - 0.2).coerceAtLeast(1.3)) },
-                        onRightClick = { onLineHeightChange((lineHeightMultiplier + 0.2).coerceAtMost(2.2)) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                TypographyCompactStepper(
+                    label = "边距",
+                    valueText = "$horizontalMarginDp",
+                    value = horizontalMarginDp.toFloat(),
+                    valueRange = 12f..40f,
+                    step = 4f,
+                    leftLabel = "小",
+                    rightLabel = "大",
+                    leftContentDescription = "减小边距",
+                    rightContentDescription = "增大边距",
+                    palette = sheetPalette,
+                    quietControlBg = quietControlBg,
+                    subtleDivider = subtleDivider,
+                    onValueChange = { raw ->
+                        val snapped = raw.roundToInt().coerceIn(12, 40)
+                        if (snapped != horizontalMarginDp) {
+                            onHorizontalMarginChange(snapped)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
             }
 
-            OmniGroupedCard(
-                surfacePalette = surfacePalette,
-                contentPadding = PaddingValues(OmniSpacingTokens.INSET_COMPACT),
+            HorizontalDivider(thickness = OmniShapeTokens.HAIRLINE_WIDTH, color = subtleDivider)
+
+            // Section 3: 字体 & 段落 (restrained 2-column triggers + compact inline drawer)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = "翻页方式",
-                    color = sheetPalette.secondaryText,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(bottom = OmniSpacingTokens.STACK_TIGHT),
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_DEFAULT),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    val activeCustom = customFonts.firstOrNull { "custom:${it.fontId}" == fontFamilyWire }
-                    val fontLabel = when {
-                        activeCustom != null -> activeCustom.displayName
-                        fontFamilyWire == "serif" -> "宋体"
-                        fontFamilyWire == "kai" -> "楷体"
-                        fontFamilyWire == "book" -> "原书"
-                        fontFamilyWire.startsWith("custom:") -> "默认"
-                        else -> "默认"
-                    }
-                    WeReadTonalPillButton(
-                        text = "字体 $fontLabel",
-                        palette = sheetPalette,
-                        trailingIcon = WeReadIconName.CHEVRON_RIGHT,
-                        active = subPanel == ReaderTypographySubPanel.FONT_FAMILY,
+                    TypographySectionTrigger(
+                        title = "字体",
+                        summary = fontLabel,
+                        active = effectiveSubPanel == ReaderTypographySubPanel.FONT_FAMILY,
                         enabled = true,
+                        palette = sheetPalette,
+                        quietControlBg = quietControlBg,
+                        subtleDivider = subtleDivider,
                         onClick = { onToggleSubPanel(ReaderTypographySubPanel.FONT_FAMILY) },
                         modifier = Modifier.weight(1f),
                     )
-                    WeReadTonalPillButton(
-                        text = if (supportsEditorialTypography) "缩进段距" else "行段间距",
-                        palette = sheetPalette,
-                        trailingIcon = if (supportsEditorialTypography) WeReadIconName.CHEVRON_RIGHT else null,
-                        active = subPanel == ReaderTypographySubPanel.INDENT_AND_SPACING,
+                    TypographySectionTrigger(
+                        title = "段落",
+                        summary = paragraphSummary,
+                        active = effectiveSubPanel == ReaderTypographySubPanel.INDENT_AND_SPACING,
                         enabled = supportsEditorialTypography,
-                        onClick = { onToggleSubPanel(ReaderTypographySubPanel.INDENT_AND_SPACING) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    WeReadTonalPillButton(
-                        text = pageTurnLabel,
                         palette = sheetPalette,
-                        trailingIcon = WeReadIconName.CHEVRON_RIGHT,
-                        active = subPanel == ReaderTypographySubPanel.PAGE_TURN_OR_FLOW,
-                        enabled = true,
-                        onClick = { onToggleSubPanel(ReaderTypographySubPanel.PAGE_TURN_OR_FLOW) },
+                        quietControlBg = quietControlBg,
+                        subtleDivider = subtleDivider,
+                        onClick = { onToggleSubPanel(ReaderTypographySubPanel.INDENT_AND_SPACING) },
                         modifier = Modifier.weight(1f),
                     )
                 }
 
-                when (subPanel) {
+                when (effectiveSubPanel) {
                     ReaderTypographySubPanel.FONT_FAMILY -> {
-                        Spacer(modifier = Modifier.height(OmniSpacingTokens.STACK_CARD))
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(OmniSpacingTokens.STACK_TIGHT),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_DEFAULT),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 listOf("system" to "系统", "serif" to "宋体", "kai" to "楷体", "book" to "原书").forEach { (wire, label) ->
-                                    CapsuleChoiceChip(
-                                        label = label,
-                                        selected = fontFamilyWire == wire,
-                                        enabled = true,
-                                        palette = sheetPalette,
-                                        onClick = { onFontFamilyChange(wire) },
-                                    )
+                                    val selected = fontFamilyWire == wire
+                                    Box(
+                                        modifier = Modifier
+                                            .height(32.dp)
+                                            .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                                            .background(if (selected) weReadAccentSoftBg(sheetPalette) else quietControlBg)
+                                            .border(
+                                                width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                                color = if (selected) sheetPalette.accent else subtleDivider,
+                                                shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                                            )
+                                            .clickable(role = Role.Button) { onFontFamilyChange(wire) }
+                                            .padding(horizontal = 14.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = if (selected) sheetPalette.accent else sheetPalette.primaryText,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                                if (onImportCustomFontClick != null) {
+                                    Row(
+                                        modifier = Modifier
+                                            .height(32.dp)
+                                            .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                                            .background(quietControlBg)
+                                            .border(
+                                                width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                                color = subtleDivider,
+                                                shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                                            )
+                                            .clickable(role = Role.Button, onClick = onImportCustomFontClick)
+                                            .padding(start = 11.dp, end = 13.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        WeReadLineIcon(
+                                            name = WeReadIconName.PLUS,
+                                            tint = sheetPalette.primaryText,
+                                            size = 13.dp,
+                                            strokeWidth = WeReadDesignTokens.ICON_STROKE_WIDTH,
+                                        )
+                                        Text(
+                                            text = "导入",
+                                            color = sheetPalette.primaryText,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
                             }
+
                             if (customFonts.isNotEmpty()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    for (cf in customFonts) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL))
+                                        .background(quietControlBg)
+                                        .border(
+                                            width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                            color = subtleDivider,
+                                            shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL),
+                                        ),
+                                ) {
+                                    customFonts.forEachIndexed { idx, cf ->
+                                        if (idx > 0) {
+                                            HorizontalDivider(
+                                                thickness = OmniShapeTokens.HAIRLINE_WIDTH,
+                                                color = subtleDivider,
+                                                modifier = Modifier.padding(horizontal = 12.dp),
+                                            )
+                                        }
                                         val wire = "custom:${cf.fontId}"
                                         val selected = fontFamilyWire == wire
                                         val sizeLabel = if (cf.sizeBytes >= 1024L * 1024L) {
@@ -795,15 +1160,9 @@ internal fun TypographySheet(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL))
-                                                .background(if (selected) sheetPalette.accent.copy(alpha = 0.10f) else sheetPalette.controlBg)
-                                                .border(
-                                                    width = if (selected) 1.dp else OmniShapeTokens.HAIRLINE_WIDTH,
-                                                    color = if (selected) sheetPalette.accent else sheetPalette.hairline,
-                                                    shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL),
-                                                )
+                                                .heightIn(min = 42.dp)
                                                 .clickable(role = Role.Button) { onFontFamilyChange(wire) }
-                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                .padding(horizontal = 12.dp, vertical = 7.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
@@ -815,7 +1174,7 @@ internal fun TypographySheet(
                                                     text = cf.displayName,
                                                     color = if (selected) sheetPalette.accent else sheetPalette.primaryText,
                                                     fontSize = 13.sp,
-                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
@@ -836,95 +1195,475 @@ internal fun TypographySheet(
                                                             if (selected) onFontFamilyChange("system")
                                                             onDeleteCustomFont(cf.fontId)
                                                         }
-                                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                        .padding(horizontal = 8.dp, vertical = 5.dp),
                                                 )
                                             }
                                         }
                                     }
                                 }
                             }
-                            if (onImportCustomFontClick != null) {
-                                WeReadTonalPillButton(
-                                    text = "导入本地字体（.ttf / .otf）",
-                                    palette = sheetPalette,
-                                    leadingIcon = WeReadIconName.PLUS,
-                                    active = true,
-                                    onClick = onImportCustomFontClick,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
                         }
                     }
 
                     ReaderTypographySubPanel.INDENT_AND_SPACING -> {
-                        Spacer(modifier = Modifier.height(OmniSpacingTokens.STACK_CARD))
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(OmniSpacingTokens.INLINE_DEFAULT),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("首行缩进", color = sheetPalette.secondaryText, fontSize = 12.sp)
-                            Switch(
-                                checked = firstLineIndent,
-                                onCheckedChange = onFirstLineIndentChange,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = sheetPalette.accent,
-                                ),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("段距", color = sheetPalette.secondaryText, fontSize = 12.sp)
-                            listOf(0.3 to "紧凑", 0.5 to "适中", 0.8 to "宽松").forEach { (ps, label) ->
-                                CapsuleChoiceChip(
-                                    label = label,
-                                    selected = abs(paragraphSpacingEm - ps) < 0.08,
-                                    enabled = true,
-                                    palette = sheetPalette,
-                                    onClick = { onParagraphSpacingChange(ps) },
+                                .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL))
+                                .background(quietControlBg)
+                                .border(
+                                    width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                    color = subtleDivider,
+                                    shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL),
                                 )
+                                .padding(horizontal = 12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(42.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "首行缩进",
+                                    color = sheetPalette.primaryText,
+                                    fontSize = 13.sp,
+                                )
+                                Switch(
+                                    checked = firstLineIndent,
+                                    onCheckedChange = onFirstLineIndentChange,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = sheetPalette.accent,
+                                    ),
+                                )
+                            }
+                            HorizontalDivider(
+                                thickness = OmniShapeTokens.HAIRLINE_WIDTH,
+                                color = subtleDivider,
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "段距",
+                                    color = sheetPalette.primaryText,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                listOf(0.3 to "紧凑", 0.5 to "适中", 0.8 to "宽松").forEach { (ps, label) ->
+                                    val selected = abs(paragraphSpacingEm - ps) < 0.08
+                                    Box(
+                                        modifier = Modifier
+                                            .height(30.dp)
+                                            .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                                            .background(
+                                                if (selected) weReadAccentSoftBg(sheetPalette)
+                                                else if (sheetPalette.isDark) Color(0x14FFFFFF)
+                                                else Color.White,
+                                            )
+                                            .border(
+                                                width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                                color = if (selected) sheetPalette.accent else subtleDivider,
+                                                shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                                            )
+                                            .clickable(role = Role.Button) { onParagraphSpacingChange(ps) }
+                                            .padding(horizontal = 13.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = if (selected) sheetPalette.accent else sheetPalette.primaryText,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
 
-                    ReaderTypographySubPanel.PAGE_TURN_OR_FLOW -> {
-                        Spacer(modifier = Modifier.height(OmniSpacingTokens.STACK_CARD))
-                        OmniMorphingPillTabs(
-                            options = pageTurnOptions.map { SegmentedPillOption(it.wireValue, it.label) },
-                            selectedKey = pageTurnOptions.firstOrNull { it.selected }?.wireValue.orEmpty(),
-                            surfacePalette = surfacePalette,
-                            onSelect = onSelectPageTurnOption,
-                        )
-                    }
+                    ReaderTypographySubPanel.PAGE_TURN_OR_FLOW,
+                    ReaderTypographySubPanel.NONE,
+                    -> Unit
+                }
+            }
 
-                    ReaderTypographySubPanel.NONE -> Unit
+            if (pageTurnOptions.isNotEmpty()) {
+                HorizontalDivider(thickness = OmniShapeTokens.HAIRLINE_WIDTH, color = subtleDivider)
+
+                // Section 4: 翻页 (clean inline segmented row)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "翻页",
+                        color = sheetPalette.secondaryText,
+                        fontSize = 13.sp,
+                        modifier = Modifier.semantics { contentDescription = "翻页方式" },
+                    )
+                    OmniMorphingPillTabs(
+                        options = pageTurnOptions.map { SegmentedPillOption(it.wireValue, it.label) },
+                        selectedKey = pageTurnOptions.firstOrNull { it.selected }?.wireValue.orEmpty(),
+                        surfacePalette = surfacePalette,
+                        onSelect = onSelectPageTurnOption,
+                        glassMode = true,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TypographyMetricBadge(
-    prefix: String,
-    valueText: String,
+private fun TypographyFontSizeRow(
+    fontSizePx: Int,
     palette: WeReadPalette,
+    quietControlBg: Color,
+    subtleDivider: Color,
+    onFontSizeChange: (Int) -> Unit,
+) {
+    val activeTrack = palette.accent
+    val inactiveTrack = if (palette.isDark) Color(0x2EFFFFFF) else Color(0x1F000000)
+    val thumbColor = if (palette.isDark) Color(0xFFEAECEF) else Color.White
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .padding(top = 4.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.width(56.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "字号",
+                color = palette.secondaryText,
+                fontSize = 13.sp,
+            )
+            OmniSlidingNumber(
+                valueText = "$fontSizePx",
+                color = palette.primaryText,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .width(34.dp)
+                .height(32.dp)
+                .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL))
+                .background(quietControlBg)
+                .border(
+                    width = OmniShapeTokens.HAIRLINE_WIDTH,
+                    color = subtleDivider,
+                    shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL),
+                )
+                .clickable(enabled = fontSizePx > 12, role = Role.Button) {
+                    onFontSizeChange((fontSizePx - 1).coerceAtLeast(12))
+                }
+                .semantics { contentDescription = "A-" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "A−",
+                color = if (fontSizePx <= 12) palette.secondaryText.copy(alpha = 0.4f) else palette.primaryText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+
+        Slider(
+            value = fontSizePx.toFloat().coerceIn(12f, 36f),
+            onValueChange = { raw ->
+                val snapped = raw.roundToInt().coerceIn(12, 36)
+                if (snapped != fontSizePx) onFontSizeChange(snapped)
+            },
+            valueRange = 12f..36f,
+            steps = 23,
+            colors = SliderDefaults.colors(
+                thumbColor = thumbColor,
+                activeTrackColor = activeTrack,
+                inactiveTrackColor = inactiveTrack,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
+            thumb = {
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(thumbColor)
+                        .border(
+                            width = 0.75.dp,
+                            color = if (palette.isDark) Color(0x44FFFFFF) else Color(0x28000000),
+                            shape = CircleShape,
+                        ),
+                )
+            },
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    modifier = Modifier.height(3.5.dp),
+                    drawStopIndicator = null,
+                    thumbTrackGapSize = 0.dp,
+                    colors = SliderDefaults.colors(
+                        activeTrackColor = activeTrack,
+                        inactiveTrackColor = inactiveTrack,
+                        activeTickColor = Color.Transparent,
+                        inactiveTickColor = Color.Transparent,
+                    ),
+                )
+            },
+            modifier = Modifier
+                .weight(1f)
+                .height(32.dp),
+        )
+
+        Box(
+            modifier = Modifier
+                .width(34.dp)
+                .height(32.dp)
+                .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL))
+                .background(quietControlBg)
+                .border(
+                    width = OmniShapeTokens.HAIRLINE_WIDTH,
+                    color = subtleDivider,
+                    shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL),
+                )
+                .clickable(enabled = fontSizePx < 36, role = Role.Button) {
+                    onFontSizeChange((fontSizePx + 1).coerceAtMost(36))
+                }
+                .semantics { contentDescription = "A+" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "A+",
+                color = if (fontSizePx >= 36) palette.secondaryText.copy(alpha = 0.4f) else palette.primaryText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TypographyCompactStepper(
+    label: String,
+    valueText: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    step: Float,
+    leftLabel: String,
+    rightLabel: String,
+    leftContentDescription: String,
+    rightContentDescription: String,
+    palette: WeReadPalette,
+    quietControlBg: Color,
+    subtleDivider: Color,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val atMin = value <= valueRange.start + 0.001f
+    val atMax = value >= valueRange.endInclusive - 0.001f
+    val activeTrack = palette.accent
+    val inactiveTrack = if (palette.isDark) Color(0x2EFFFFFF) else Color(0x1F000000)
+    val thumbColor = if (palette.isDark) Color(0xFFEAECEF) else Color.White
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                color = palette.secondaryText,
+                fontSize = 12.sp,
+            )
+            OmniSlidingNumber(
+                valueText = valueText,
+                color = palette.primaryText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_PILL))
+                .background(quietControlBg)
+                .border(
+                    width = OmniShapeTokens.HAIRLINE_WIDTH,
+                    color = subtleDivider,
+                    shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(34.dp)
+                    .height(34.dp)
+                    .clickable(enabled = !atMin, role = Role.Button) {
+                        onValueChange((value - step).coerceAtLeast(valueRange.start))
+                    }
+                    .semantics { contentDescription = leftContentDescription },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = leftLabel,
+                    color = if (atMin) palette.secondaryText.copy(alpha = 0.4f) else palette.primaryText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+
+            Slider(
+                value = value.coerceIn(valueRange.start, valueRange.endInclusive),
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                colors = SliderDefaults.colors(
+                    thumbColor = thumbColor,
+                    activeTrackColor = activeTrack,
+                    inactiveTrackColor = inactiveTrack,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent,
+                ),
+                thumb = {
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(thumbColor)
+                            .border(
+                                width = 0.75.dp,
+                                color = if (palette.isDark) Color(0x44FFFFFF) else Color(0x28000000),
+                                shape = CircleShape,
+                            ),
+                    )
+                },
+                track = { sliderState ->
+                    SliderDefaults.Track(
+                        sliderState = sliderState,
+                        modifier = Modifier.height(3.dp),
+                        drawStopIndicator = null,
+                        thumbTrackGapSize = 0.dp,
+                        colors = SliderDefaults.colors(
+                            activeTrackColor = activeTrack,
+                            inactiveTrackColor = inactiveTrack,
+                            activeTickColor = Color.Transparent,
+                            inactiveTickColor = Color.Transparent,
+                        ),
+                    )
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(30.dp),
+            )
+
+            Box(
+                modifier = Modifier
+                    .width(34.dp)
+                    .height(34.dp)
+                    .clickable(enabled = !atMax, role = Role.Button) {
+                        onValueChange((value + step).coerceAtMost(valueRange.endInclusive))
+                    }
+                    .semantics { contentDescription = rightContentDescription },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = rightLabel,
+                    color = if (atMax) palette.secondaryText.copy(alpha = 0.4f) else palette.primaryText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypographySectionTrigger(
+    title: String,
+    summary: String,
+    active: Boolean,
+    enabled: Boolean,
+    palette: WeReadPalette,
+    quietControlBg: Color,
+    subtleDivider: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
+        modifier = modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL))
+            .background(if (active) weReadAccentSoftBg(palette) else quietControlBg)
+            .border(
+                width = if (active) 1.dp else OmniShapeTokens.HAIRLINE_WIDTH,
+                color = if (active) palette.accent else subtleDivider,
+                shape = RoundedCornerShape(OmniShapeTokens.RADIUS_CONTROL),
+            )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(start = 12.dp, end = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text = prefix,
-            color = palette.secondaryText,
-            fontSize = 10.sp,
+            text = title,
+            color = when {
+                !enabled -> palette.secondaryText.copy(alpha = 0.45f)
+                active -> palette.accent
+                else -> palette.secondaryText
+            },
+            fontSize = 12.sp,
         )
-        OmniSlidingNumber(
-            valueText = valueText,
-            color = palette.accent,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+        Text(
+            text = summary,
+            color = when {
+                !enabled -> palette.secondaryText.copy(alpha = 0.45f)
+                active -> palette.accent
+                else -> palette.primaryText
+            },
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        WeReadLineIcon(
+            name = WeReadIconName.CHEVRON_RIGHT,
+            tint = when {
+                !enabled -> palette.secondaryText.copy(alpha = 0.45f)
+                active -> palette.accent
+                else -> palette.secondaryText
+            },
+            size = 13.dp,
+            strokeWidth = WeReadDesignTokens.ICON_STROKE_WIDTH,
         )
     }
 }

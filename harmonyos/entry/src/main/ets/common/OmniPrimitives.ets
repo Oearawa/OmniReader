@@ -40,15 +40,19 @@ export struct OmniGlassSurface {
       };
     }
     return {
-      radius: this.shadowRadius,
-      color: this.glassStyle.isDark ? '#47000000' : '#1A000000',
+      radius: this.glassStyle.isDark ? Math.min(this.shadowRadius, 12) : Math.min(this.shadowRadius, 6),
+      color: this.glassStyle.isDark ? '#2E000000' : '#0A000000',
       offsetX: 0,
-      offsetY: 4,
+      offsetY: 2,
     };
   }
 
   private topInsetVp(): number {
     return Math.min(this.radiusVp, 18);
+  }
+
+  private cleanBorderColor(): string {
+    return this.glassStyle.isDark ? '#1AFFFFFF' : '#0D000000';
   }
 
   build() {
@@ -72,8 +76,8 @@ export struct OmniGlassSurface {
     .backgroundColor(this.enableBlur ? this.glassStyle.fillHex : this.glassStyle.fillFallbackHex)
     .backdropBlur(this.enableBlur ? this.glassStyle.blurRadius : 0)
     .border({
-      width: OMNI_SHAPES.borderWidth,
-      color: this.glassStyle.strokeOuterHex,
+      width: 0.5,
+      color: this.cleanBorderColor(),
     })
     .shadow(this.resolvedShadow())
     .clip(true)
@@ -137,8 +141,8 @@ export struct OmniGlassSheetSurface {
     .backgroundColor(this.pal().glassFill)
     .backdropBlur(this.pal().glassBlurRadius)
     .border({
-      width: OMNI_SHAPES.borderWidth,
-      color: this.pal().glassStrokeOuter,
+      width: { top: 0.5, left: 0, right: 0, bottom: 0 },
+      color: this.isDark ? '#1AFFFFFF' : '#0D000000',
     })
     .clip(true)
   }
@@ -185,14 +189,14 @@ export struct OmniGlassDialogCard {
     .backgroundColor(this.pal().glassFill)
     .backdropBlur(this.pal().glassBlurRadius)
     .border({
-      width: OMNI_SHAPES.borderWidth,
-      color: this.pal().glassStrokeOuter,
+      width: 0.5,
+      color: this.isDark ? '#1AFFFFFF' : '#0D000000',
     })
     .shadow({
-      radius: 16,
-      color: this.isDark ? '#47000000' : '#1F000000',
+      radius: this.isDark ? 12 : 6,
+      color: this.isDark ? '#2E000000' : '#0A000000',
       offsetX: 0,
-      offsetY: 6,
+      offsetY: 2,
     })
     .clip(true)
   }
@@ -268,6 +272,7 @@ export struct OmniMorphingPillTabs {
   @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
   @Prop reduceMotion: boolean = false;
   @StorageProp(OMNI_REDUCE_MOTION_STORAGE_KEY) globalReduceMotion: boolean = false;
+  @Prop glassMode: boolean = false;
   onSelect: (key: string) => void = () => {};
 
   @State private trackInnerWidthVp: number = 0;
@@ -277,7 +282,17 @@ export struct OmniMorphingPillTabs {
   }
 
   private trackBgColor(): string {
+    if (this.glassMode) {
+      return this.isDark ? '#1AFFFFFF' : '#0A000000';
+    }
     return this.isDark ? this.palette().paperElevated : this.palette().paperCanvas;
+  }
+
+  private trackBorderColor(): string {
+    if (this.glassMode) {
+      return this.isDark ? '#1FFFFFFF' : '#14000000';
+    }
+    return this.palette().inkHairline;
   }
 
   private thumbBgColor(): string {
@@ -380,8 +395,8 @@ export struct OmniMorphingPillTabs {
     .borderRadius(OMNI_SHAPES.radiusPill)
     .backgroundColor(this.trackBgColor())
     .border({
-      width: OMNI_SHAPES.borderWidth,
-      color: this.palette().inkHairline,
+      width: this.glassMode ? OMNI_SHAPES.hairlineWidth : OMNI_SHAPES.borderWidth,
+      color: this.trackBorderColor(),
     })
   }
 }

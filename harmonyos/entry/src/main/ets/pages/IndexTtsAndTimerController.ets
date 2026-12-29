@@ -268,6 +268,12 @@ export class IndexTtsAndTimerController {
 
   onBackground(): void {
     this.readingTimerTracker.onBackground();
+    if (this.ttsEngine !== null) {
+      const snap = this.ttsEngine.getSnapshot();
+      if (snap.status === 'PLAYING' && !(snap.backgroundPlaybackEnabled ?? true)) {
+        void this.ttsEngine.pause();
+      }
+    }
   }
 
   dispose(): void {

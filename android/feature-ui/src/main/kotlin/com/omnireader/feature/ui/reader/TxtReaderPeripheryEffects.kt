@@ -46,6 +46,7 @@ import com.omnireader.core.model.ReplaceRuleTarget
 import com.omnireader.feature.ui.theme.LocalOmniReduceMotion
 import com.omnireader.feature.ui.theme.OmniLoadingPillCard
 import com.omnireader.feature.ui.theme.omniSurfacePalette
+import com.omnireader.feature.ui.theme.resolveReaderGlassStyle
 import com.omnireader.core.sync.SyncOutcome
 import com.omnireader.core.sync.WebDavConfig
 import com.omnireader.engine.reader.txt.TxtReaderEngine
@@ -225,22 +226,9 @@ internal fun BoxScope.TxtNoticeAndConflictOverlay(
     onAcceptRemote: (SyncOutcome.PromptRemoteJump) -> Unit,
     onKeepLocal: () -> Unit,
 ) {
-    if (boundaryNotice != null) {
-        Surface(
-            color = Color(0xCC1F2937),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 36.dp),
-        ) {
-            Text(
-                text = boundaryNotice,
-                color = Color.White,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
+    // Boundary notice pill is rendered above HUD in TxtReaderOverlaysHost for proper avoidance.
+    if (boundaryNotice != null && false) {
+        Surface(color = Color.Transparent) {}
     }
 
     if (pendingConflict != null && !showHud) {
@@ -284,6 +272,7 @@ internal fun BoxScope.TxtAutoTurnAndPillsOverlay(
     currentSettings: ReaderSettings,
     pageTurnMode: PageTurnMode,
     isDark: Boolean,
+    bgHex: String = if (isDark) "#1B1C20" else "#F5EFE4",
     isAutoTurnBlocked: Boolean,
     showBottomPills: Boolean,
     jumpBackStack: List<ReadingJumpPoint>,
@@ -327,6 +316,7 @@ internal fun BoxScope.TxtAutoTurnAndPillsOverlay(
     }
 
     val topJumpPoint = jumpBackStack.lastOrNull()
+    val pillGlassStyle = remember(bgHex, isDark) { resolveReaderGlassStyle(bgHex, isDark) }
     ReaderBottomPillsBar(
         jumpBackLabel = if (showBottomPills && topJumpPoint != null) {
             "↩ ${ReaderUxHelpers.formatJumpBackLabel(topJumpPoint)}"
@@ -339,6 +329,7 @@ internal fun BoxScope.TxtAutoTurnAndPillsOverlay(
             null
         },
         isDark = isDark,
+        glassStyle = pillGlassStyle,
         onJumpBack = {
             val popRes = ReaderUxHelpers.popJumpPoint(jumpBackStack)
             onJumpBackStackChange(popRes.remaining)

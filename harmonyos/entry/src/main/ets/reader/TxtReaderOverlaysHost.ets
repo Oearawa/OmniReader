@@ -40,10 +40,12 @@ import {
 } from './TxtReaderAdapters';
 import { TxtReaderAnnotationOverlays } from './TxtReaderAnnotationOverlays';
 import { TxtReaderPeripheryController } from './TxtReaderPeripheryController';
+import { resolveReaderGlassStyle } from '../common/OmniDesignTokens';
 import {
   ReaderHudSheet,
   ReaderJumpBackPill,
   WeReadReaderHudOverlay,
+  resolveReaderThemeBgHex,
 } from './WeReadReaderHud';
 
 @Component
@@ -131,13 +133,6 @@ export struct TxtReaderOverlaysHost {
 
   build() {
     Stack({ alignContent: Alignment.Center }) {
-      if (this.boundaryNotice.length > 0) {
-        ReaderNoticeBanner({
-          message: this.boundaryNotice,
-          bottomSafeAreaVp: this.bottomSafeAreaVp,
-        })
-      }
-
       if (this.conflictLocator !== null && !this.showHud && this.engine !== null) {
         ReaderSyncConflictOverlay({
           summary: buildReaderConflictSummary(
@@ -221,6 +216,10 @@ export struct TxtReaderOverlaysHost {
           : '',
         canPrevChapter: this.currentChapterIndex > 0,
         canNextChapter: this.currentChapterIndex + 1 < this.chapters.length,
+        autoTurnIntervalSec: this.autoTurnIntervalSec,
+        autoTurnPaused: this.autoTurnPaused,
+        onAutoTurnIntervalChange: (sec: number) => { this.periphery?.setAutoTurnInterval(sec); },
+        onToggleAutoTurnPause: () => { this.periphery?.toggleAutoTurnPause(); },
         onSelectSheet: (sheet: ReaderHudSheet) => this.onSelectSheet(sheet),
         onDismissHud: () => this.onDismissHud(),
         onBack: () => this.onRequestBack(),
@@ -301,6 +300,10 @@ export struct TxtReaderOverlaysHost {
               ReaderJumpBackPill({
                 label: `↩ ${formatJumpBackLabel(this.jumpBackStack[this.jumpBackStack.length - 1])}`,
                 isDark: this.themeMode === 'dark',
+                glassStyle: resolveReaderGlassStyle(
+                  resolveReaderThemeBgHex(this.themeMode, this.effectiveCustomThemes),
+                  this.themeMode === 'dark',
+                ),
                 maxPillWidthVp: this.autoTurnIntervalSec > 0 ? 168 : 200,
                 onJumpBack: () => { void this.periphery?.popAndJumpBack(); },
                 onDismiss: () => { this.periphery?.dismissJumpBack(); },
@@ -311,6 +314,10 @@ export struct TxtReaderOverlaysHost {
               ReaderJumpBackPill({
                 label: this.autoTurnPaused ? '⏸ 已暂停' : `▶ 自动翻页 ${this.autoTurnIntervalSec}s`,
                 isDark: this.themeMode === 'dark',
+                glassStyle: resolveReaderGlassStyle(
+                  resolveReaderThemeBgHex(this.themeMode, this.effectiveCustomThemes),
+                  this.themeMode === 'dark',
+                ),
                 maxPillWidthVp: this.jumpBackStack.length > 0 ? 150 : 200,
                 onJumpBack: () => { this.periphery?.toggleAutoTurnPause(); },
                 onDismiss: () => { this.periphery?.persistAutoTurnDisabled(); },
@@ -330,6 +337,19 @@ export struct TxtReaderOverlaysHost {
           bottom: Math.max(0, this.bottomSafeAreaVp) + (this.pageTurnMode === 'scroll' ? 12 : 32),
         })
         .hitTestBehavior(HitTestMode.Transparent)
+      }
+
+      if (this.boundaryNotice.length > 0) {
+        ReaderNoticeBanner({
+          message: this.boundaryNotice,
+          topSafeAreaVp: this.topSafeAreaVp,
+          bottomSafeAreaVp: this.bottomSafeAreaVp,
+          showHud: this.showHud,
+          hasOpenSheet: this.activeSheet !== 'NONE',
+          hasBottomPills: !this.showHud && this.longPressedParagraph === null && (this.jumpBackStack.length > 0 || this.autoTurnIntervalSec > 0),
+          isDark: this.themeMode === 'dark',
+          bgHex: resolveReaderThemeBgHex(this.themeMode, this.effectiveCustomThemes),
+        })
       }
 
       TxtReaderAnnotationOverlays({

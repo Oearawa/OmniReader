@@ -147,6 +147,8 @@ export struct WeReadReaderHudOverlay {
   @Prop showAddToBookshelfAction: boolean = false;
   @Prop canPrevChapter: boolean = false;
   @Prop canNextChapter: boolean = false;
+  @Prop autoTurnIntervalSec: number = 0;
+  @Prop autoTurnPaused: boolean = false;
 
   onSelectSheet: (sheet: ReaderHudSheet) => void = () => {};
   onDismissHud: () => void = () => {};
@@ -187,6 +189,8 @@ export struct WeReadReaderHudOverlay {
   onPrevChapter: () => void = () => {};
   onNextChapter: () => void = () => {};
   onScrubProgressFraction: (fraction: number) => void = () => {};
+  onAutoTurnIntervalChange: ((sec: number) => void) | null = null;
+  onToggleAutoTurnPause: (() => void) | null = null;
   onStartTtsClick: () => void = () => {};
   onAddToBookshelfClick: () => void = () => {};
 
@@ -365,6 +369,10 @@ export struct WeReadReaderHudOverlay {
         pageIndicatorText: this.pageIndicatorText,
         canPrevChapter: this.canPrevChapter,
         canNextChapter: this.canNextChapter,
+        autoTurnIntervalSec: this.autoTurnIntervalSec,
+        autoTurnPaused: this.autoTurnPaused,
+        onAutoTurnIntervalChange: this.onAutoTurnIntervalChange,
+        onToggleAutoTurnPause: this.onToggleAutoTurnPause,
         tocItems: this.tocItems,
         onPrevChapter: () => {
           this.onPrevChapter();
@@ -507,29 +515,6 @@ export struct WeReadReaderHudOverlay {
           this.onSelectSheet(this.activeSheet === 'TYPOGRAPHY' ? 'NONE' : 'TYPOGRAPHY');
         }
       )
-      if (this.pal().isDark) {
-        this.BottomTabItem(
-          'hud_tab_daynight',
-          'sun',
-          '日间',
-          '日间模式',
-          'NONE',
-          () => {
-            this.onToggleDayNight();
-          }
-        )
-      } else {
-        this.BottomTabItem(
-          'hud_tab_daynight',
-          'moon',
-          '夜间',
-          '夜间模式',
-          'NONE',
-          () => {
-            this.onToggleDayNight();
-          }
-        )
-      }
     }
     .width('100%')
     .height(58)
@@ -581,7 +566,7 @@ export struct WeReadReaderHudOverlay {
               OmniGlassSurface({
                 glassStyle: this.glassStyle(),
                 radiusVp: 0,
-                enableBlur: false,
+                enableBlur: true,
                 shadowRadius: 8,
               }) {
                 Column() {

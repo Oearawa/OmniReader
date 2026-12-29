@@ -826,6 +826,20 @@ export class HarmonyPageOffscreenRasterizer {
             const span = this.resolveParagraphRangeSpanPx(hp, ln, localStart, localEnd, drawX, colLeftPx, colWidthPx, dpr, hFontPx);
             this.drawHighlightDecoration(canvas, hl, hl.endCharOffset <= ln.endCharOffset, span[0], span[1], hTargetBaselineY, hFontPx, colLeftPx, colWidthPx, isDark);
           }
+          if (hasTts && req.ttsHighlightStart < ln.endCharOffset && req.ttsHighlightEnd > ln.startCharOffset) {
+            const ttsLocalStart = Math.max(0, Math.min(ln.text.length, req.ttsHighlightStart - ln.startCharOffset));
+            const ttsLocalEnd = Math.max(ttsLocalStart, Math.min(ln.text.length, req.ttsHighlightEnd - ln.startCharOffset));
+            if (ttsLocalEnd > ttsLocalStart) {
+              const span = this.resolveParagraphRangeSpanPx(hp, ln, ttsLocalStart, ttsLocalEnd, drawX, colLeftPx, colWidthPx, dpr, hFontPx);
+              const hHlTopY = hTargetBaselineY - hFontPx * 0.90;
+              const hHlBottomY = hTargetBaselineY + hFontPx * 0.22;
+              this.fillBrush.setShaderEffect(null);
+              this.fillBrush.setColor(isDark ? 0x333B9EFF : 0x221B88EE);
+              canvas.attachBrush(this.fillBrush);
+              canvas.drawRect(span[0] - 2, hHlTopY, span[1] + 2, hHlBottomY);
+              canvas.detachBrush();
+            }
+          }
           hp.paint(canvas, drawX, hTopY);
           continue;
         }
@@ -847,12 +861,16 @@ export class HarmonyPageOffscreenRasterizer {
           this.drawHighlightDecoration(canvas, hl, hl.endCharOffset <= ln.endCharOffset, span[0], span[1], baselineY, fontSizePx, colLeftPx, colWidthPx, isDark);
         }
         if (hasTts && req.ttsHighlightStart < ln.endCharOffset && req.ttsHighlightEnd > ln.startCharOffset) {
-          const span = this.measureTextBlobSpanPx(ln, 0, ln.text.length, colLeftPx, colWidthPx, dpr, fontSizePx, cached);
-          this.fillBrush.setShaderEffect(null);
-          this.fillBrush.setColor(isDark ? 0x2A3B9EFF : 0x1A1B88EE);
-          canvas.attachBrush(this.fillBrush);
-          canvas.drawRect(span[0] - 2, topY, span[1] + 2, bottomY);
-          canvas.detachBrush();
+          const ttsLocalStart = Math.max(0, Math.min(ln.text.length, req.ttsHighlightStart - ln.startCharOffset));
+          const ttsLocalEnd = Math.max(ttsLocalStart, Math.min(ln.text.length, req.ttsHighlightEnd - ln.startCharOffset));
+          if (ttsLocalEnd > ttsLocalStart) {
+            const span = this.measureTextBlobSpanPx(ln, ttsLocalStart, ttsLocalEnd, colLeftPx, colWidthPx, dpr, fontSizePx, cached);
+            this.fillBrush.setShaderEffect(null);
+            this.fillBrush.setColor(isDark ? 0x333B9EFF : 0x221B88EE);
+            canvas.attachBrush(this.fillBrush);
+            canvas.drawRect(span[0] - 2, topY, span[1] + 2, bottomY);
+            canvas.detachBrush();
+          }
         }
         if (hasSearch && req.searchPulseStart < ln.endCharOffset && req.searchPulseEnd > ln.startCharOffset) {
           const span = this.measureTextBlobSpanPx(ln, 0, ln.text.length, colLeftPx, colWidthPx, dpr, fontSizePx, cached);
@@ -1472,12 +1490,17 @@ export class HarmonyPageOffscreenRasterizer {
         this.drawHighlightDecoration(canvas, hl, hl.endCharOffset <= ln.endCharOffset, span[0], span[1], targetBaselineY, lineFontPx, colLeftPx, colWidthPx, isDark);
       }
       if (hasTts && req.ttsHighlightStart < ln.endCharOffset && req.ttsHighlightEnd > ln.startCharOffset) {
-        const span = this.resolveParagraphRangeSpanPx(paragraph, ln, 0, ln.text.length, drawX, colLeftPx, colWidthPx, dpr, lineFontPx);
-        this.fillBrush.setShaderEffect(null);
-        this.fillBrush.setColor(isDark ? 0x2A3B9EFF : 0x1A1B88EE);
-        canvas.attachBrush(this.fillBrush);
-        canvas.drawRect(span[0] - 2, topY, span[1] + 2, bottomY);
-        canvas.detachBrush();
+        const ttsTextLen = ln.text.length;
+        const ttsLocalStart = Math.max(0, Math.min(ttsTextLen, req.ttsHighlightStart - ln.startCharOffset));
+        const ttsLocalEnd = Math.max(ttsLocalStart, Math.min(ttsTextLen, req.ttsHighlightEnd - ln.startCharOffset));
+        if (ttsLocalEnd > ttsLocalStart) {
+          const span = this.resolveParagraphRangeSpanPx(paragraph, ln, ttsLocalStart, ttsLocalEnd, drawX, colLeftPx, colWidthPx, dpr, lineFontPx);
+          this.fillBrush.setShaderEffect(null);
+          this.fillBrush.setColor(isDark ? 0x333B9EFF : 0x221B88EE);
+          canvas.attachBrush(this.fillBrush);
+          canvas.drawRect(span[0] - 2, topY, span[1] + 2, bottomY);
+          canvas.detachBrush();
+        }
       }
       if (hasSearch && req.searchPulseStart < ln.endCharOffset && req.searchPulseEnd > ln.startCharOffset) {
         const span = this.resolveParagraphRangeSpanPx(paragraph, ln, 0, ln.text.length, drawX, colLeftPx, colWidthPx, dpr, lineFontPx);

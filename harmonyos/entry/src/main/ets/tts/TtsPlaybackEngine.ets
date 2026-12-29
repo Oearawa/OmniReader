@@ -82,6 +82,7 @@ export interface TtsEngineSnapshot {
   sentenceStartOffset?: number;
   sentenceEndOffset?: number;
   followReading?: boolean;
+  backgroundPlaybackEnabled?: boolean;
   speed: number;
   pitch: number;
   selectedVoiceId?: string | null;
@@ -245,6 +246,7 @@ export class TtsPlaybackEngine {
   private bookAuthor: string = '';
   private chapterIndex: number = 0;
   private chapterTitle: string = '';
+  private currentRawChapterText: string = '';
   private sentences: TtsSentence[] = [];
   private sentenceIndex: number = 0;
   private speed: number = 1.0;
@@ -275,6 +277,7 @@ export class TtsPlaybackEngine {
   }
 
   private followReading: boolean = true;
+  private backgroundPlaybackEnabled: boolean = true;
   private chapterCompletedListener: ((completedChapterIndex: number) => void) | null = null;
   private textPreprocessor: ((bookId: string, bookTitle: string, rawText: string) => string) | null = null;
   private skipRuleConfig: TtsSkipRuleConfig = createDefaultTtsSkipRuleConfig();
@@ -299,6 +302,24 @@ export class TtsPlaybackEngine {
       skipSymbolOnlyLines: config.skipSymbolOnlyLines,
       customSkipPatterns: config.customSkipPatterns.slice(),
     };
+    if (this.currentRawChapterText.length > 0 && (this.status === 'PLAYING' || this.status === 'PAUSED')) {
+      const prevOffset = (this.sentenceIndex >= 0 && this.sentenceIndex < this.sentences.length)
+        ? this.sentences[this.sentenceIndex].startCharOffset
+        : 0;
+      const rebuilt = this.buildAlignedSentences(this.currentRawChapterText);
+      if (rebuilt.length > 0) {
+        this.sentences = rebuilt;
+        this.sentenceIndex = this.findSentenceIndexForOffset(prevOffset);
+        this.emitState();
+        if (this.status === 'PLAYING') {
+          this.sessionGeneration++;
+          this.activeRequestId = '';
+          this.speechAdapter.stop().then(() => {
+            void this.speakCurrentSentence();
+          }).catch(() => {});
+        }
+      }
+    }
   }
 
   async listAvailableVoices(): Promise<TtsVoiceOption[]> {
@@ -321,10 +342,16 @@ export class TtsPlaybackEngine {
 
   async setVoiceId(voiceId: string | null): Promise<boolean> {
     const normalized = voiceId !== null && voiceId.trim().length > 0 ? voiceId.trim() : null;
+    const wasPlaying = this.status === 'PLAYING';
     this.selectedVoiceId = normalized;
     this.emitState();
     if (!this.initialized) {
       return true;
+    }
+    if (wasPlaying) {
+      this.sessionGeneration++;
+      this.activeRequestId = '';
+      await this.speechAdapter.stop();
     }
     let applied = normalized === null;
     if (this.speechAdapter.setVoice !== undefined) {
@@ -338,17 +365,186 @@ export class TtsPlaybackEngine {
       this.selectedVoiceId = null;
       this.emitState();
     }
-    if (this.status === 'PLAYING') {
-      await this.speechAdapter.stop();
+    if (wasPlaying) {
       await this.speakCurrentSentence();
     }
     return applied || normalized === null;
   }
 
+  async previewVoice(voiceId: string | null, sampleText: string = '境阅听书音色试听，祝您阅读愉快。'): Promise<boolean> {
+    const ok = await this.setVoiceId(voiceId);
+    if (!ok && voiceId !== null && voiceId.trim().length > 0) {
+      return false;
+    }
+    if (this.status === 'PLAYING') {
+      return true;
+    }
+    try {
+      if (!this.initialized) {
+        await this.speechAdapter.init();
+        this.initialized = true;
+        if (this.selectedVoiceId !== null && this.speechAdapter.setVoice !== undefined) {
+          await this.speechAdapter.setVoice(this.selectedVoiceId);
+        }
+      }
+      await this.speechAdapter.stop();
+      const previewReqId = `omnittspreview${++this.requestCounter}`;
+      await this.speechAdapter.speak(sampleText, previewReqId, this.speed, this.pitch);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  private buildAlignedSentences(rawChapterText: string): TtsSentence[] {
+    const prepared = this.prepareTtsText(rawChapterText);
+    const rawSentences = TtsSentenceSplitter.split(prepared, this.maxChunkLength);
+    if (rawSentences.length === 0 || rawChapterText.length === 0) {
+      return rawSentences;
+    }
+
+    // Build paragraph segments matching TxtPaginator's exact offset coordinate space:
+    // - Leading spaces/tabs/ideographic spaces are skipped for paraStart.
+    // - Internal [[OMNI_...]] / [[/OMNI_...]] markers are stripped for visible text matching,
+    //   while line startCharOffset in TxtPaginator stays at paraStart + localOffsetInCleanText.
+    const paraStarts: number[] = [];
+    const paraEnds: number[] = [];
+    const paraCleans: string[] = [];
+    const rawLen = rawChapterText.length;
+    let pCursor = 0;
+    while (pCursor < rawLen) {
+      const nlIdx = rawChapterText.indexOf('\n', pCursor);
+      const pEnd = nlIdx === -1 ? rawLen : nlIdx;
+      const nextPCursor = nlIdx === -1 ? rawLen : nlIdx + 1;
+      let pStart = pCursor;
+      while (
+        pStart < pEnd &&
+        (rawChapterText.charAt(pStart) === ' ' ||
+          rawChapterText.charAt(pStart) === '\t' ||
+          rawChapterText.charAt(pStart) === '\u3000')
+      ) {
+        pStart += 1;
+      }
+      if (pStart < pEnd) {
+        const slice = rawChapterText.substring(pStart, pEnd);
+        const clean = slice.replace(/\[\[\/?OMNI_[A-Z0-9_]+(?::[^\]]*)?\]\]/g, '');
+        if (clean.length > 0) {
+          paraStarts.push(pStart);
+          paraEnds.push(pEnd);
+          paraCleans.push(clean);
+        }
+      }
+      pCursor = nextPCursor;
+    }
+
+    const aligned: TtsSentence[] = [];
+    let paraIdx = 0;
+    let charInPara = 0;
+    let fallbackCursor = 0;
+
+    for (let i = 0; i < rawSentences.length; i++) {
+      const s = rawSentences[i];
+      const txt = s.text.trim();
+      if (txt.length === 0) {
+        continue;
+      }
+
+      // Build candidate head anchors from longest to shortest for resilient matching
+      const headCandidates: string[] = [];
+      if (txt.length >= 16) {
+        headCandidates.push(txt.substring(0, 16));
+      }
+      if (txt.length >= 8) {
+        headCandidates.push(txt.substring(0, 8));
+      }
+      if (txt.length >= 4) {
+        headCandidates.push(txt.substring(0, 4));
+      }
+      if (headCandidates.length === 0 || headCandidates[headCandidates.length - 1] !== txt) {
+        headCandidates.push(txt);
+      }
+
+      const maxParaLookahead = txt.length <= 4 ? 3 : 12;
+      let matchedPara = -1;
+      let matchedLocalStart = -1;
+      const searchEndPara = Math.min(paraCleans.length, paraIdx + maxParaLookahead);
+
+      for (let c = 0; c < headCandidates.length && matchedPara < 0; c++) {
+        const anchor = headCandidates[c];
+        for (let p = paraIdx; p < searchEndPara; p++) {
+          const startFrom = p === paraIdx ? charInPara : 0;
+          const idx = paraCleans[p].indexOf(anchor, startFrom);
+          if (idx >= 0) {
+            matchedPara = p;
+            matchedLocalStart = idx;
+            break;
+          }
+        }
+      }
+
+      // Broader forward search for longer sentences if a whole paragraph was skipped
+      if (matchedPara < 0 && txt.length >= 6) {
+        const primaryAnchor = headCandidates[0];
+        for (let p = searchEndPara; p < paraCleans.length; p++) {
+          const idx = paraCleans[p].indexOf(primaryAnchor);
+          if (idx >= 0) {
+            matchedPara = p;
+            matchedLocalStart = idx;
+            break;
+          }
+        }
+      }
+
+      let mappedStart: number;
+      let mappedEnd: number;
+      if (matchedPara >= 0) {
+        const clean = paraCleans[matchedPara];
+        const pStart = paraStarts[matchedPara];
+        const pEnd = paraEnds[matchedPara];
+
+        let localEnd = Math.min(clean.length, matchedLocalStart + txt.length);
+        // Refine end with tail anchor within the same paragraph (handles skipped inline parentheses)
+        const tailLen = txt.length >= 8 ? 8 : (txt.length >= 4 ? 4 : txt.length);
+        const tailAnchor = txt.substring(txt.length - tailLen);
+        const searchTailFrom = Math.min(clean.length, matchedLocalStart + Math.max(0, txt.length - tailLen));
+        let foundTail = clean.indexOf(tailAnchor, searchTailFrom);
+        if (foundTail < 0) {
+          foundTail = clean.indexOf(tailAnchor, matchedLocalStart);
+        }
+        if (foundTail >= matchedLocalStart && foundTail - matchedLocalStart <= txt.length + 120) {
+          localEnd = Math.min(clean.length, foundTail + tailAnchor.length);
+        }
+
+        mappedStart = pStart + matchedLocalStart;
+        mappedEnd = localEnd >= clean.length ? pEnd : Math.min(pEnd, pStart + localEnd);
+        paraIdx = matchedPara;
+        charInPara = localEnd;
+        if (charInPara >= clean.length && paraIdx + 1 < paraCleans.length) {
+          paraIdx += 1;
+          charInPara = 0;
+        }
+        fallbackCursor = Math.min(rawLen, mappedEnd);
+      } else {
+        const ratio = prepared.length > 0 ? s.startCharOffset / prepared.length : 0;
+        mappedStart = Math.max(fallbackCursor, Math.min(rawLen, Math.floor(ratio * rawLen)));
+        mappedEnd = Math.min(rawLen, mappedStart + txt.length);
+        fallbackCursor = mappedEnd;
+      }
+
+      aligned.push({
+        index: aligned.length,
+        text: s.text,
+        startCharOffset: mappedStart,
+        endCharOffset: mappedEnd,
+      });
+    }
+    return aligned;
+  }
+
   private prepareTtsText(rawText: string): string {
-    const stripped = rawText.replace(/\[\[OMNI_IMG:[^\]]*\]\]/g, '');
+    const stripped = rawText.replace(/\[\[\/?OMNI_[A-Z0-9_]+(?::[^\]]*)?\]\]/g, '');
     const afterReplace = this.textPreprocessor !== null
-      ? this.textPreprocessor(this.bookId, this.bookTitle, stripped).replace(/\[\[OMNI_IMG:[^\]]*\]\]/g, '')
+      ? this.textPreprocessor(this.bookId, this.bookTitle, stripped).replace(/\[\[\/?OMNI_[A-Z0-9_]+(?::[^\]]*)?\]\]/g, '')
       : stripped;
     return applyTtsSkipRules(afterReplace, this.skipRuleConfig);
   }
@@ -360,6 +556,13 @@ export class TtsPlaybackEngine {
   setFollowReading(enabled: boolean): void {
     if (this.followReading !== enabled) {
       this.followReading = enabled;
+      this.emitState();
+    }
+  }
+
+  setBackgroundPlaybackEnabled(enabled: boolean): void {
+    if (this.backgroundPlaybackEnabled !== enabled) {
+      this.backgroundPlaybackEnabled = enabled;
       this.emitState();
     }
   }
@@ -382,6 +585,7 @@ export class TtsPlaybackEngine {
       sentenceStartOffset: current !== null ? current.startCharOffset : 0,
       sentenceEndOffset: current !== null ? current.endCharOffset : 0,
       followReading: this.followReading,
+      backgroundPlaybackEnabled: this.backgroundPlaybackEnabled,
       speed: this.speed,
       pitch: this.pitch,
       selectedVoiceId: this.selectedVoiceId,
@@ -396,8 +600,17 @@ export class TtsPlaybackEngine {
   }
 
   setPitch(pitch: number): void {
-    this.pitch = clampTtsPitch(pitch);
+    const clamped = clampTtsPitch(pitch);
+    const changed = clamped !== this.pitch;
+    this.pitch = clamped;
     this.emitState();
+    if (changed && this.status === 'PLAYING') {
+      this.sessionGeneration++;
+      this.activeRequestId = '';
+      this.speechAdapter.stop().then(() => {
+        void this.speakCurrentSentence();
+      }).catch(() => {});
+    }
   }
 
   async startChapter(
@@ -440,7 +653,8 @@ export class TtsPlaybackEngine {
     this.chapterIndex = chapterIndex;
     this.chapterTitle = chapterTitle;
     this.errorMessage = '';
-    this.sentences = TtsSentenceSplitter.split(this.prepareTtsText(chapterText), this.maxChunkLength);
+    this.currentRawChapterText = chapterText;
+    this.sentences = this.buildAlignedSentences(chapterText);
 
     if (this.sentences.length === 0) {
       this.sentenceIndex = 0;
@@ -490,9 +704,14 @@ export class TtsPlaybackEngine {
       return;
     }
     if (this.sentenceIndex + 1 < this.sentences.length) {
+      const gen = ++this.sessionGeneration;
+      this.activeRequestId = '';
       this.sentenceIndex++;
       await this.speechAdapter.stop();
-      await this.speakCurrentSentence();
+      if (gen !== this.sessionGeneration) {
+        return;
+      }
+      await this.speakCurrentSentence(gen);
     } else {
       await this.nextChapter();
     }
@@ -503,9 +722,14 @@ export class TtsPlaybackEngine {
       return;
     }
     if (this.sentenceIndex > 0) {
+      const gen = ++this.sessionGeneration;
+      this.activeRequestId = '';
       this.sentenceIndex--;
       await this.speechAdapter.stop();
-      await this.speakCurrentSentence();
+      if (gen !== this.sessionGeneration) {
+        return;
+      }
+      await this.speakCurrentSentence(gen);
     } else {
       await this.previousChapter();
     }
@@ -532,7 +756,8 @@ export class TtsPlaybackEngine {
     }
     this.chapterIndex = next.chapterIndex;
     this.chapterTitle = next.chapterTitle;
-    this.sentences = TtsSentenceSplitter.split(this.prepareTtsText(next.chapterText), this.maxChunkLength);
+    this.currentRawChapterText = next.chapterText;
+    this.sentences = this.buildAlignedSentences(next.chapterText);
     this.sentenceIndex = 0;
     await this.mediaAdapter.updateMetadata(this.bookTitle, this.chapterTitle, this.bookAuthor);
     if (gen !== this.sessionGeneration) {
@@ -562,7 +787,8 @@ export class TtsPlaybackEngine {
     }
     this.chapterIndex = prev.chapterIndex;
     this.chapterTitle = prev.chapterTitle;
-    this.sentences = TtsSentenceSplitter.split(this.prepareTtsText(prev.chapterText), this.maxChunkLength);
+    this.currentRawChapterText = prev.chapterText;
+    this.sentences = this.buildAlignedSentences(prev.chapterText);
     this.sentenceIndex = 0;
     await this.mediaAdapter.updateMetadata(this.bookTitle, this.chapterTitle, this.bookAuthor);
     if (gen !== this.sessionGeneration) {
@@ -647,14 +873,16 @@ export class TtsPlaybackEngine {
     return 0;
   }
 
-  private async speakCurrentSentence(): Promise<void> {
+  private async speakCurrentSentence(expectedGen: number = this.sessionGeneration): Promise<void> {
+    if (expectedGen !== this.sessionGeneration) {
+      return;
+    }
     if (this.sentenceIndex < 0 || this.sentenceIndex >= this.sentences.length) {
       return;
     }
     const sentence = this.sentences[this.sentenceIndex];
-    const gen = this.sessionGeneration;
     this.requestCounter++;
-    const reqId = `omni_tts_${this.requestCounter}`;
+    const reqId = `omnitts${this.requestCounter}`;
     this.activeRequestId = reqId;
     this.status = 'PLAYING';
     this.errorMessage = '';
@@ -668,7 +896,7 @@ export class TtsPlaybackEngine {
     }
 
     await this.mediaAdapter.updatePlaybackState('PLAYING', this.speed);
-    if (gen !== this.sessionGeneration) {
+    if (expectedGen !== this.sessionGeneration || reqId !== this.activeRequestId) {
       return;
     }
     this.emitState();
@@ -676,6 +904,9 @@ export class TtsPlaybackEngine {
     try {
       await this.speechAdapter.speak(sentence.text, reqId, this.speed, this.pitch);
     } catch (err) {
+      if (expectedGen !== this.sessionGeneration || reqId !== this.activeRequestId) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'TTS 朗读失败';
       this.handleSpeechError(reqId, msg);
     }

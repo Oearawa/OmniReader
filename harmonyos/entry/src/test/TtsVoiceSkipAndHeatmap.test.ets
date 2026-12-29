@@ -172,5 +172,48 @@ export default function ttsVoiceSkipAndHeatmapTest(): void {
       expect(epubCfg.customThemeColors?.background).assertEqual('#101820');
       expect(epubCfg.customThemeColors?.isDark).assertTrue();
     });
+
+    it('strips_internal_omni_markers_and_reapplies_skip_rules_live', 0, async () => {
+      const adapter = new MockVoiceSpeechAdapter([]);
+      const engine = new TtsPlaybackEngine(adapter, new NoOpMediaAdapter());
+      const chapter = '[[OMNI_RIGHT]]2008年10月20日\n①注：日文中的双关注释。\n正文开始朗读。';
+      await engine.startChapter('b2', '测试书', '作者', 0, '译序', chapter);
+
+      const firstSpoken = adapter.spokenTexts.length > 0 ? adapter.spokenTexts[0] : '';
+      expect(firstSpoken.includes('[[OMNI_RIGHT]]')).assertFalse();
+      expect(firstSpoken.includes('2008年10月20日')).assertTrue();
+
+      engine.setSkipRuleConfig({
+        skipBracketedNotes: true,
+        skipUrlsAndEmails: true,
+        skipSymbolOnlyLines: true,
+        customSkipPatterns: ['^[①②③④⑤⑥⑦⑧⑨⑩]\\s*注[:：].*'],
+      });
+      expect(engine.getSnapshot().totalSentences).assertEqual(2);
+    });
+
+    it('aligns_sentence_offsets_to_raw_chapter_and_guards_prev_next_race', 0, async () => {
+      const adapter = new MockVoiceSpeechAdapter([]);
+      const engine = new TtsPlaybackEngine(adapter, new NoOpMediaAdapter());
+      const rawChapter = '[[OMNI_RIGHT]]2008年10月20日\n\n\n第一句测试正文。\n\n第二句高亮对齐验证。\n第三句尾声。';
+      await engine.startChapter('b3', '测试书', '作者', 0, '第一章', rawChapter);
+
+      await engine.nextSentence();
+      const snap1 = engine.getSnapshot();
+      expect(snap1.currentSentenceText).assertEqual('第一句测试正文。');
+      expect(rawChapter.substring(snap1.sentenceStartOffset ?? 0, snap1.sentenceEndOffset ?? 0)).assertEqual('第一句测试正文。');
+
+      await engine.nextSentence();
+      const snap2 = engine.getSnapshot();
+      expect(snap2.currentSentenceText).assertEqual('第二句高亮对齐验证。');
+      expect(rawChapter.substring(snap2.sentenceStartOffset ?? 0, snap2.sentenceEndOffset ?? 0)).assertEqual('第二句高亮对齐验证。');
+
+      // Stale completion callback must be ignored
+      engine.handleSpeechComplete('omnitts1');
+      expect(engine.getSnapshot().currentSentenceText).assertEqual('第二句高亮对齐验证。');
+
+      await engine.previousSentence();
+      expect(engine.getSnapshot().currentSentenceText).assertEqual('第一句测试正文。');
+    });
   });
 }

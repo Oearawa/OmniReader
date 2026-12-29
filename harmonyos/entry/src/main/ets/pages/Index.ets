@@ -501,6 +501,7 @@ struct Index {
       persistence: this.persistence,
       bookshelfCtrl: this.bookshelfCtrl,
       settingsCtrl: this.settingsCtrl,
+      ttsCtrl: this.ttsCtrl,
       onBookshelfWidthChanged: (w: number): void => {
         if (Math.abs(w - this.bookshelfWidthVp) >= 2) {
           this.bookshelfWidthVp = w;
@@ -609,6 +610,7 @@ struct Index {
                   bookshelfCtrl: this.bookshelfCtrl,
                   ttsCtrl: this.ttsCtrl,
                   settingsCtrl: this.settingsCtrl,
+                  ttsSnapshot: this.ttsSnapshot,
                   onOpenReplaceRules: () => { this.activeOverlay = 'REPLACE_RULES'; },
                   onBookMetadataUpdated: (updated: Book) => {
                     if (this.selectedBook !== null && this.selectedBook.bookId === updated.bookId) {

@@ -110,6 +110,8 @@ internal fun TocAndHighlightsSheet(
     val surfacePalette = remember(palette.isDark, glassStyle) {
         glassCardSurfacePalette(palette.isDark, glassStyle)
     }
+    val quietControlBg = if (sheetPalette.isDark) Color(0x1AFFFFFF) else Color(0x0A000000)
+    val subtleDivider = if (sheetPalette.isDark) Color(0x1FFFFFFF) else Color(0x14000000)
     val sheetHeight = if (isSidePane) 460.dp else 396.dp
     val listState = rememberLazyListState()
     var tocFilterQuery by remember { mutableStateOf("") }
@@ -169,6 +171,7 @@ internal fun TocAndHighlightsSheet(
                     selectedKey = tocTabIndex.toString(),
                     surfacePalette = surfacePalette,
                     onSelect = { key -> onSelectTab(key.toIntOrNull() ?: 0) },
+                    glassMode = true,
                     modifier = Modifier.weight(1f),
                 )
                 if (tocTabIndex == 2 && onExportAnnotationsMarkdown != null && totalNoteCount > 0) {
@@ -177,6 +180,7 @@ internal fun TocAndHighlightsSheet(
                         palette = sheetPalette,
                         leadingIcon = WeReadIconName.EXPORT_MD,
                         active = true,
+                        glassMode = true,
                         onClick = onExportAnnotationsMarkdown,
                     )
                 } else if (tocTabIndex == 2 && onCreateHighlight != null) {
@@ -185,6 +189,7 @@ internal fun TocAndHighlightsSheet(
                         palette = sheetPalette,
                         leadingIcon = WeReadIconName.PLUS,
                         active = true,
+                        glassMode = true,
                         onClick = onCreateHighlight,
                     )
                 }
@@ -209,6 +214,7 @@ internal fun TocAndHighlightsSheet(
                                 onQueryChange = { tocFilterQuery = it },
                                 placeholder = "筛选章节标题…",
                                 palette = sheetPalette,
+                                glassMode = true,
                                 modifier = Modifier.weight(1f),
                             )
                             WeReadTonalPillButton(
@@ -216,6 +222,7 @@ internal fun TocAndHighlightsSheet(
                                 palette = sheetPalette,
                                 leadingIcon = WeReadIconName.SORT,
                                 active = tocDescending,
+                                glassMode = true,
                                 onClick = { tocDescending = !tocDescending },
                             )
                         }
@@ -245,7 +252,7 @@ internal fun TocAndHighlightsSheet(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .background(sheetPalette.controlBg)
+                                                .background(quietControlBg)
                                                 .padding(horizontal = OmniSpacingTokens.INSET_SPACIOUS, vertical = 9.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
@@ -404,7 +411,12 @@ internal fun TocAndHighlightsSheet(
                                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
-                                            .background(if (sel) sheetPalette.accent.copy(alpha = 0.14f) else sheetPalette.controlBg)
+                                            .background(if (sel) weReadAccentSoftBg(sheetPalette) else quietControlBg)
+                                            .border(
+                                                width = OmniShapeTokens.HAIRLINE_WIDTH,
+                                                color = if (sel) sheetPalette.accent else subtleDivider,
+                                                shape = RoundedCornerShape(999.dp),
+                                            )
                                             .clickable { notesKindFilter = k }
                                             .padding(horizontal = 9.dp, vertical = 4.dp),
                                     )
@@ -447,7 +459,7 @@ internal fun TocAndHighlightsSheet(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .background(sheetPalette.controlBg.copy(alpha = 0.65f))
+                                                    .background(quietControlBg)
                                                     .padding(horizontal = OmniSpacingTokens.INSET_DEFAULT, vertical = 5.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
@@ -995,16 +1007,21 @@ fun ReaderJumpBackPill(
     isDark: Boolean,
     onJumpBack: () -> Unit,
     onDismiss: () -> Unit,
+    glassStyle: OmniGlassStyle? = null,
     modifier: Modifier = Modifier,
 ) {
-    val palette = weReadPalette(isDark)
-    Surface(
-        color = palette.surface.copy(alpha = 0.94f),
+    val effectiveGlass = remember(isDark, glassStyle) {
+        glassStyle ?: resolveReaderGlassStyle(
+            if (isDark) "#1B1C20" else "#F5EFE4",
+            isDark,
+        )
+    }
+    OmniGlassSurface(
+        glassStyle = effectiveGlass,
         shape = RoundedCornerShape(999.dp),
-        shadowElevation = 6.dp,
-        modifier = modifier
-            .widthIn(max = 210.dp)
-            .border(0.5.dp, palette.hairline, RoundedCornerShape(999.dp)),
+        enableBackdropBlur = false,
+        shadowElevation = 4.dp,
+        modifier = modifier.widthIn(max = 210.dp),
     ) {
         Row(
             modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
@@ -1013,7 +1030,7 @@ fun ReaderJumpBackPill(
         ) {
             Text(
                 text = label,
-                color = palette.primaryText,
+                color = effectiveGlass.inkPrimary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -1022,10 +1039,15 @@ fun ReaderJumpBackPill(
                     .weight(1f, fill = false)
                     .clickable(onClick = onJumpBack),
             )
-            Box(modifier = Modifier.width(1.dp).height(12.dp).background(palette.hairline))
+            Box(
+                modifier = Modifier
+                    .width(0.5.dp)
+                    .height(12.dp)
+                    .background(effectiveGlass.strokeOuter),
+            )
             WeReadLineIcon(
                 name = WeReadIconName.CLOSE,
-                tint = palette.secondaryText,
+                tint = effectiveGlass.inkSecondary,
                 size = 13.dp,
                 strokeWidth = 1.5.dp,
                 contentDescription = "关闭返回胶囊",
@@ -1046,6 +1068,7 @@ fun ReaderBottomPillsBar(
     onDismissJumpBack: () -> Unit,
     onToggleAutoTurn: () -> Unit,
     onDismissAutoTurn: () -> Unit,
+    glassStyle: OmniGlassStyle? = null,
     modifier: Modifier = Modifier,
 ) {
     if (jumpBackLabel == null && autoTurnLabel == null) return
@@ -1064,6 +1087,7 @@ fun ReaderBottomPillsBar(
                 isDark = isDark,
                 onJumpBack = onJumpBack,
                 onDismiss = onDismissJumpBack,
+                glassStyle = glassStyle,
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
@@ -1076,6 +1100,7 @@ fun ReaderBottomPillsBar(
                 isDark = isDark,
                 onJumpBack = onToggleAutoTurn,
                 onDismiss = onDismissAutoTurn,
+                glassStyle = glassStyle,
                 modifier = Modifier.weight(1f, fill = false),
             )
         }

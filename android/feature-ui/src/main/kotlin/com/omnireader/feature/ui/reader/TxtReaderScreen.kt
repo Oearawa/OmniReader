@@ -95,6 +95,11 @@ fun TxtReaderScreen(
         provider: TtsChapterProvider,
     ) -> Unit = { _, _, _, _, _ -> },
     isTtsPlaying: Boolean = false,
+    ttsFollowChapterIndex: Int = -1,
+    ttsFollowCharOffset: Int = -1,
+    ttsHighlightChapterIndex: Int = -1,
+    ttsHighlightStartOffset: Int = -1,
+    ttsHighlightEndOffset: Int = -1,
     onBack: () -> Unit,
 ) {
     val state by engine.state.collectAsState()
@@ -114,6 +119,18 @@ fun TxtReaderScreen(
     val periphery = rememberTxtReaderPeripheryState(book)
     var isAppResumed by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    LaunchedEffect(ttsFollowChapterIndex, ttsFollowCharOffset, state.chapters.size) {
+        if (ttsFollowChapterIndex < 0 || ttsFollowCharOffset < 0 || state.chapters.isEmpty()) return@LaunchedEffect
+        val curState = engine.state.value
+        val curPages = curState.activePages
+        val inCurrentSpread = curState.currentChapterIndex == ttsFollowChapterIndex &&
+            curPages.isNotEmpty() &&
+            ttsFollowCharOffset >= curPages.first().startCharOffset &&
+            ttsFollowCharOffset < curPages.last().endCharOffset
+        if (!inCurrentSpread) {
+            engine.goToChapter(ttsFollowChapterIndex, ttsFollowCharOffset)
+        }
     }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -157,6 +174,14 @@ fun TxtReaderScreen(
     val offscreenCache = remember { AndroidTxtOffscreenSlotCache() }
     val fontManager = remember(context) { AndroidCustomFontManager(context) }
     var pageTurnViewRef by remember { mutableStateOf<NativePageTurnView?>(null) }
+    LaunchedEffect(ttsHighlightChapterIndex, ttsHighlightStartOffset, ttsHighlightEndOffset) {
+        offscreenCache.setTtsHighlight(
+            chapterIndex = ttsHighlightChapterIndex,
+            startCharOffset = ttsHighlightStartOffset,
+            endCharOffset = ttsHighlightEndOffset,
+        )
+        pageTurnViewRef?.invalidate()
+    }
     val latestOnSaveProgress by rememberUpdatedState(onSaveProgress)
     val latestOnFlushProgress by rememberUpdatedState(onFlushProgress)
     val latestBookTitle by rememberUpdatedState(book.title)

@@ -17,7 +17,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import com.omnireader.core.model.AppStatePersistenceCoordinator
@@ -39,6 +41,8 @@ import com.omnireader.feature.ui.theme.LocalOmniReduceMotion
 import com.omnireader.feature.ui.theme.OmniMotion
 import com.omnireader.feature.ui.transfer.LanTransferSheet
 import com.omnireader.feature.ui.tts.TtsVoiceAndSkipSheet
+import com.omnireader.feature.ui.tts.launchAndroidTtsSettings
+import com.omnireader.feature.ui.tts.launchAndroidTtsVoiceInstall
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -116,16 +120,49 @@ internal fun OmniReaderGlobalSheets(
         val activeTtsEngine = lazyTtsController.peekEngine()
         if (activeTtsEngine != null) {
             val ttsSnap by activeTtsEngine.snapshot.collectAsState()
+            var voiceFeedback by remember { mutableStateOf("") }
             TtsVoiceAndSkipSheet(
                 voices = ttsVoices,
                 selectedVoiceId = ttsSnap.selectedVoiceId,
                 skipConfig = ttsSkipConfig,
                 isDark = isReaderDark,
+                currentPitch = ttsSnap.pitch,
+                backgroundPlaybackEnabled = ttsSnap.backgroundPlaybackEnabled,
+                currentSentencePreview = ttsSnap.currentSentenceText,
+                statusFeedback = voiceFeedback,
                 onSelectVoice = { vid ->
                     scope.launch {
-                        activeTtsEngine.setVoiceId(vid)
-                        persistenceFacade.saveTtsVoiceId(vid)
+                        val applied = activeTtsEngine.setVoiceId(vid)
+                        persistenceFacade.saveTtsVoiceId(if (applied) vid else null)
+                        voiceFeedback = "已使用系统默认音色"
                     }
+                },
+                onSelectPitch = { nextPitch ->
+                    activeTtsEngine.setPitch(nextPitch)
+                    voiceFeedback = "已调整音调为 ${String.format("%.2f", nextPitch)}x"
+                },
+                onToggleBackgroundPlayback = { enabled ->
+                    activeTtsEngine.setBackgroundPlaybackEnabled(enabled)
+                    voiceFeedback = if (enabled) "已开启后台播放" else "已关闭后台播放（切后台自动暂停）"
+                },
+                onPreviewVoice = { vid ->
+                    scope.launch {
+                        val ok = activeTtsEngine.previewVoice(vid)
+                        if (ok) {
+                            persistenceFacade.saveTtsVoiceId(vid)
+                            voiceFeedback = "正在试听所选音色"
+                        } else {
+                            voiceFeedback = "该音色无法试听，已回退系统默认"
+                        }
+                    }
+                },
+                onDownloadVoicePack = {
+                    val launched = launchAndroidTtsVoiceInstall(context)
+                    voiceFeedback = if (launched) "已打开系统语音包下载" else "无法打开系统语音包设置"
+                },
+                onOpenSystemTtsSettings = {
+                    val launched = launchAndroidTtsSettings(context)
+                    voiceFeedback = if (launched) "已打开系统语音引擎设置" else "无法打开系统语音设置"
                 },
                 onSaveSkipConfig = { cfg ->
                     onTtsSkipConfigChange(cfg)

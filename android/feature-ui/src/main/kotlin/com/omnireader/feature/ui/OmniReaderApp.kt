@@ -87,7 +87,7 @@ fun OmniReaderApp(
     sqliteStoreOverride: AndroidSqlitePersistenceStore? = null,
     engineRouter: ReaderEngineRouter = remember { ReaderEngineRouter() },
     isDebugBuild: Boolean = false,
-    appVersionName: String = "1.2.0",
+    appVersionName: String = "1.3.0",
 ) {
     val context = LocalContext.current
     val uiPrefs = remember(context) {
@@ -506,9 +506,19 @@ fun OmniReaderApp(
                                             onBackupPreviewChange = { appState.backupPreview = it },
                                             backupBusy = appState.backupBusy,
                                             backupStatusMessage = appState.backupStatusMessage,
-                                            onUpdateSettings = { appState.updateReaderSettings(it) },
+                                            onUpdateSettings = { next ->
+                                                appState.updateReaderSettings(next)
+                                                sessionControllers.lazyTtsController.setSpeedIfInitialized(next.ttsSpeechRate)
+                                            },
                                             onRefreshReadingStats = { appState.refreshReadingStats() },
                                             onShowReadingStatsSheet = { appState.showReadingStatsSheet = true },
+                                            onOpenTtsSettings = {
+                                                sessionControllers.lazyTtsController.ensureInitialized(
+                                                    initialSpeechRate = appState.readerSettings.ttsSpeechRate,
+                                                    onSkipConfigLoaded = { appState.ttsSkipConfig = it },
+                                                )
+                                                appState.showTtsVoiceSheet = true
+                                            },
                                             onShowReplaceRulesSheet = { appState.showReplaceRulesSheet = true },
                                             onShowLanTransfer = { appState.showLanTransfer = true },
                                             onImportLocalBooks = { onImportTxtClick?.invoke() },

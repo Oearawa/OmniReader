@@ -83,13 +83,11 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.runtime.SideEffect
 
 /**
- * Translucent frosted glass container with soft shadow, outer hairline stroke,
- * and top specular highlight line.
+ * Elevated Satin Porcelain (Light) / Satin Obsidian (Dark) tactile surface container
+ * with soft tinted shadow, refined outer rim, and 1dp top specular sheen.
  *
- * Note on Compose BOM 2024.09.03: `graphicsLayer.renderEffect` blurs this composable's own
- * drawn content rather than the backdrop behind it. To avoid blurred text or unsupported-API
- * crashes, this primitive renders `glassStyle.fill` when [enableBackdropBlur] is true
- * (expecting an optional host backdrop layer behind it) and `glassStyle.fillFallback` otherwise.
+ * Avoids raw unblurred low-alpha transparency over sharp reading text on Android,
+ * delivering crisp, high-craft legibility across all HUD sheets, pills, and floating bars.
  */
 @Composable
 fun OmniGlassSurface(
@@ -101,37 +99,78 @@ fun OmniGlassSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isDark = glassStyle.inkPrimary.red > 0.5f
-    val fillBrush = remember(glassStyle, enableBackdropBlur, isDark) {
-        if (enableBackdropBlur) {
+    val baseColor = glassStyle.fillFallback
+    val fillBrush = remember(baseColor, enableBackdropBlur, isDark) {
+        if (isDark) {
+            val topAlpha = if (enableBackdropBlur) 0.965f else 0.975f
+            val bottomAlpha = if (enableBackdropBlur) 0.945f else 0.96f
             Brush.verticalGradient(
                 colors = listOf(
-                    glassStyle.fill.copy(alpha = (glassStyle.fill.alpha + 0.06f).coerceAtMost(0.96f)),
-                    glassStyle.fill,
+                    baseColor.copy(alpha = topAlpha),
+                    baseColor.copy(alpha = bottomAlpha),
                 ),
             )
         } else {
+            val topAlpha = if (enableBackdropBlur) 0.985f else 0.99f
+            val bottomAlpha = if (enableBackdropBlur) 0.97f else 0.98f
             Brush.verticalGradient(
                 colors = listOf(
-                    glassStyle.fillFallback,
-                    glassStyle.fillFallback.copy(alpha = (glassStyle.fillFallback.alpha - 0.02f).coerceAtLeast(0.92f)),
+                    baseColor.copy(alpha = topAlpha),
+                    baseColor.copy(alpha = bottomAlpha),
                 ),
             )
         }
     }
     val rimBrush = remember(glassStyle, isDark) {
-        Brush.verticalGradient(
-            colors = listOf(
-                glassStyle.strokeTop,
-                glassStyle.strokeOuter,
-                glassStyle.strokeOuter.copy(alpha = glassStyle.strokeOuter.alpha * 0.65f),
-            ),
-        )
+        if (isDark) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color(0x38FFFFFF),
+                    Color(0x1AFFFFFF),
+                    Color(0x0CFFFFFF),
+                ),
+            )
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xE0FFFFFF),
+                    Color(0x1C1A1918),
+                    Color(0x101A1918),
+                ),
+            )
+        }
     }
+    val topSheenColor = if (isDark) Color(0x2BFFFFFF) else Color(0x99FFFFFF)
+    val softAmbientShadow = if (isDark) Color(0x66000000) else Color(0x1E1A1918)
+    val softSpotShadow = if (isDark) Color(0x88000000) else Color(0x281A1918)
+
     Box(
         modifier = modifier
-            .shadow(elevation = shadowElevation, shape = shape, clip = false)
+            .shadow(
+                elevation = shadowElevation,
+                shape = shape,
+                clip = false,
+                ambientColor = softAmbientShadow,
+                spotColor = softSpotShadow,
+            )
             .clip(shape)
             .background(fillBrush)
+            .drawWithContent {
+                drawContent()
+                val sheenY = 0.75.dp.toPx()
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            topSheenColor,
+                            Color.Transparent,
+                        ),
+                    ),
+                    start = Offset(size.width * 0.08f, sheenY),
+                    end = Offset(size.width * 0.92f, sheenY),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
             .border(
                 width = OmniShapeTokens.BORDER_WIDTH,
                 brush = rimBrush,
@@ -139,6 +178,32 @@ fun OmniGlassSurface(
             ),
         content = content,
     )
+}
+
+/**
+ * Full-screen edge-to-edge modal overlay hosting Android 12+ hardware cross-window blur
+ * (`FLAG_BLUR_BEHIND` + `blurBehindRadius`) so content behind sheets blurs smoothly on GPU.
+ */
+@Composable
+fun OmniHardwareBlurModalOverlay(
+    onDismissRequest: () -> Unit,
+    blurRadiusDp: Dp = 26.dp,
+    content: @Composable () -> Unit,
+) {
+    val hardwareBlur = rememberHardwareWindowBlurEnabled()
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        ApplyDialogWindowBlur(
+            hardwareBlurEnabled = hardwareBlur,
+            blurRadiusDp = blurRadiusDp,
+        )
+        content()
+    }
 }
 
 /**
@@ -427,10 +492,26 @@ fun OmniMorphingPillTabs(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = LocalOmniReduceMotion.current,
+    glassMode: Boolean = false,
 ) {
     val pillShape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL)
-    val trackBg = if (surfacePalette.isDark) surfacePalette.paperElevated else surfacePalette.paperCanvas
-    val thumbBg = if (surfacePalette.isDark) Color(0xFF3A3D43) else surfacePalette.paperSurface
+    val trackBg = if (glassMode) {
+        if (surfacePalette.isDark) Color(0x1AFFFFFF) else Color(0x0A000000)
+    } else {
+        if (surfacePalette.isDark) surfacePalette.paperElevated else surfacePalette.paperCanvas
+    }
+    val trackBorder = if (glassMode) {
+        if (surfacePalette.isDark) Color(0x1FFFFFFF) else Color(0x14000000)
+    } else {
+        surfacePalette.inkHairline
+    }
+    val thumbBg = if (surfacePalette.isDark) {
+        Color(0xFF3A3D43)
+    } else if (glassMode) {
+        Color.White
+    } else {
+        surfacePalette.paperSurface
+    }
     val trackPadding = WeReadDesignTokens.SEGMENTED_TRACK_PADDING
 
     BoxWithConstraints(
@@ -440,8 +521,8 @@ fun OmniMorphingPillTabs(
             .clip(pillShape)
             .background(trackBg)
             .border(
-                width = OmniShapeTokens.BORDER_WIDTH,
-                color = surfacePalette.inkHairline,
+                width = if (glassMode) OmniShapeTokens.HAIRLINE_WIDTH else OmniShapeTokens.BORDER_WIDTH,
+                color = trackBorder,
                 shape = pillShape,
             )
             .padding(trackPadding),

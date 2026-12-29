@@ -114,6 +114,7 @@ data class TtsEngineSnapshot(
     val sentenceStartOffset: Int = 0,
     val sentenceEndOffset: Int = 0,
     val followReading: Boolean = true,
+    val backgroundPlaybackEnabled: Boolean = true,
     val speed: Double = 1.0,
     val pitch: Double = 1.0,
     val sleepTimerMinutes: Int = 0,
@@ -227,6 +228,7 @@ class TtsPlaybackEngine(
     private var bookAuthor: String = ""
     private var chapterIndex: Int = 0
     private var chapterTitle: String = ""
+    private var currentRawChapterText: String = ""
     private var sentences: List<TtsSentence> = emptyList()
     private var sentenceIndex: Int = 0
     private var speed: Double = 1.0
@@ -282,6 +284,25 @@ class TtsPlaybackEngine(
 
     fun setSkipRuleConfig(config: TtsSkipRuleConfig) {
         skipRuleConfig = config
+        if (currentRawChapterText.isNotEmpty() &&
+            (status == TtsPlaybackStatus.PLAYING || status == TtsPlaybackStatus.PAUSED)
+        ) {
+            val prevOffset = sentences.getOrNull(sentenceIndex)?.startCharOffset ?: 0
+            val rebuilt = buildAlignedSentences(currentRawChapterText)
+            if (rebuilt.isNotEmpty()) {
+                sentences = rebuilt
+                sentenceIndex = findSentenceIndexForOffset(prevOffset)
+                emitState()
+                if (status == TtsPlaybackStatus.PLAYING) {
+                    scope.launch {
+                        sessionGeneration++
+                        activeRequestId = ""
+                        driver.stop()
+                        speakCurrentSentence()
+                    }
+                }
+            }
+        }
     }
 
     suspend fun listAvailableVoices(): List<TtsVoiceOption> {
@@ -301,32 +322,110 @@ class TtsPlaybackEngine(
 
     suspend fun setVoiceId(voiceId: String?): Boolean {
         val normalized = voiceId?.trim()?.takeIf { it.isNotEmpty() }
+        val wasPlaying = status == TtsPlaybackStatus.PLAYING
         selectedVoiceId = normalized
         emitState()
         if (!initialized) {
             return true
+        }
+        if (wasPlaying) {
+            sessionGeneration++
+            activeRequestId = ""
+            driver.stop()
         }
         val applied = runCatching { driver.setVoice(normalized) }.getOrDefault(false)
         if (!applied && normalized != null) {
             selectedVoiceId = null
             emitState()
         }
-        if (status == TtsPlaybackStatus.PLAYING) {
-            driver.stop()
+        if (wasPlaying) {
             speakCurrentSentence()
         }
         return applied || normalized == null
     }
 
+    suspend fun previewVoice(voiceId: String?, sampleText: String = "境阅听书音色试听，祝您阅读愉快。"): Boolean {
+        val ok = setVoiceId(voiceId)
+        if (!ok && !voiceId.isNullOrBlank()) return false
+        if (status == TtsPlaybackStatus.PLAYING) {
+            // Already re-speaking current sentence with the new voice.
+            return true
+        }
+        if (!initialized) {
+            val initRes = driver.init()
+            if (initRes.isFailure) return false
+            initialized = true
+            driver.setVoice(selectedVoiceId)
+        }
+        driver.stop()
+        val previewReqId = "omni_tts_preview_${++requestCounter}"
+        return driver.speak(sampleText, previewReqId, speed, pitch).isSuccess
+    }
+
+    private fun buildAlignedSentences(rawChapterText: String): List<TtsSentence> {
+        val prepared = prepareTtsText(rawChapterText)
+        val rawSentences = TtsSentenceSplitter.split(prepared, maxChunkLength)
+        if (rawSentences.isEmpty() || rawChapterText.isEmpty()) return rawSentences
+        val aligned = ArrayList<TtsSentence>(rawSentences.size)
+        var cursor = 0
+        val rawLen = rawChapterText.length
+        for (s in rawSentences) {
+            val txt = s.text.trim()
+            if (txt.isEmpty()) continue
+            val anchor = if (txt.length > 16) txt.substring(0, 16) else txt
+            var foundStart = rawChapterText.indexOf(anchor, cursor)
+            if (foundStart < 0 && anchor.length > 6) {
+                foundStart = rawChapterText.indexOf(anchor.substring(0, 6), cursor)
+            }
+            val mappedStart: Int
+            val mappedEnd: Int
+            if (foundStart >= 0) {
+                mappedStart = foundStart
+                val tailAnchor = if (txt.length > 8) txt.substring(txt.length - 8) else txt
+                val tailSearchFrom = (foundStart + (txt.length - tailAnchor.length).coerceAtLeast(0)).coerceAtMost(rawLen)
+                val foundTail = rawChapterText.indexOf(tailAnchor, foundStart)
+                mappedEnd = if (foundTail >= foundStart && foundTail - foundStart <= txt.length + 64) {
+                    (foundTail + tailAnchor.length).coerceAtMost(rawLen)
+                } else {
+                    (foundStart + txt.length).coerceAtMost(rawLen)
+                }
+                cursor = mappedEnd.coerceAtMost(rawLen)
+            } else {
+                val ratio = if (prepared.isNotEmpty()) s.startCharOffset.toDouble() / prepared.length else 0.0
+                mappedStart = (ratio * rawLen).toInt().coerceIn(cursor, rawLen)
+                mappedEnd = (mappedStart + txt.length).coerceAtMost(rawLen)
+                cursor = mappedEnd
+            }
+            aligned.add(
+                TtsSentence(
+                    index = aligned.size,
+                    text = s.text,
+                    startCharOffset = mappedStart,
+                    endCharOffset = mappedEnd,
+                ),
+            )
+        }
+        return aligned
+    }
     private fun prepareTtsText(rawText: String): String {
-        val cleaned = ReplaceRuleEngine.stripImageAnchorsForTts(rawText)
+        val cleaned = stripAllInternalMarkersForTts(ReplaceRuleEngine.stripImageAnchorsForTts(rawText))
         val afterReplace = textPreprocessor?.let { fn ->
-            ReplaceRuleEngine.stripImageAnchorsForTts(fn(bookId, bookTitle, cleaned))
+            stripAllInternalMarkersForTts(ReplaceRuleEngine.stripImageAnchorsForTts(fn(bookId, bookTitle, cleaned)))
         } ?: cleaned
         return applyTtsSkipRules(afterReplace, skipRuleConfig)
     }
 
+    companion object {
+        private val INTERNAL_OMNI_MARKER_REGEX = Regex("\\[\\[OMNI_[A-Z0-9_]+(?::[^\\]]*)?\\]\\]")
+
+        fun stripAllInternalMarkersForTts(raw: String): String {
+            if (!raw.contains("[[OMNI_")) return raw
+            return INTERNAL_OMNI_MARKER_REGEX.replace(raw, "")
+        }
+    }
+
     private var followReading: Boolean = true
+    private var backgroundPlaybackEnabled: Boolean = true
     private var chapterCompletedListener: ((Int) -> Unit)? = null
 
     fun setChapterCompletedListener(listener: ((Int) -> Unit)?) {
@@ -336,6 +435,13 @@ class TtsPlaybackEngine(
     fun setFollowReading(enabled: Boolean) {
         if (followReading != enabled) {
             followReading = enabled
+            emitState()
+        }
+    }
+
+    fun setBackgroundPlaybackEnabled(enabled: Boolean) {
+        if (backgroundPlaybackEnabled != enabled) {
+            backgroundPlaybackEnabled = enabled
             emitState()
         }
     }
@@ -356,6 +462,7 @@ class TtsPlaybackEngine(
             sentenceStartOffset = current?.startCharOffset ?: 0,
             sentenceEndOffset = current?.endCharOffset ?: 0,
             followReading = followReading,
+            backgroundPlaybackEnabled = backgroundPlaybackEnabled,
             speed = speed,
             pitch = pitch,
             sleepTimerMinutes = sleepTimerMinutes,
@@ -378,8 +485,18 @@ class TtsPlaybackEngine(
     }
 
     fun setPitch(nextPitch: Double) {
-        pitch = clampTtsPitch(nextPitch)
+        val clamped = clampTtsPitch(nextPitch)
+        val changed = clamped != pitch
+        pitch = clamped
         emitState()
+        if (changed && status == TtsPlaybackStatus.PLAYING) {
+            scope.launch {
+                sessionGeneration++
+                activeRequestId = ""
+                driver.stop()
+                speakCurrentSentence()
+            }
+        }
     }
 
     fun setSleepTimerMinutes(minutes: Int) {
@@ -435,7 +552,8 @@ class TtsPlaybackEngine(
             }
         }
 
-        sentences = TtsSentenceSplitter.split(prepareTtsText(chapterText), maxChunkLength)
+        currentRawChapterText = chapterText
+        sentences = buildAlignedSentences(chapterText)
         if (sentences.isEmpty()) {
             sentenceIndex = 0
             status = TtsPlaybackStatus.ERROR
@@ -505,18 +623,19 @@ class TtsPlaybackEngine(
         if (sentences.isEmpty()) return
         if (sentenceIndex + 1 < sentences.size) {
             val wasPaused = status == TtsPlaybackStatus.PAUSED
-            sessionGeneration++
+            val gen = ++sessionGeneration
             activeRequestId = ""
             sentenceIndex++
             driver.stop()
+            if (gen != sessionGeneration) return
             if (wasPaused) {
                 val granted = audioFocusController.requestFocus { scope.launch { pause() } }
-                if (!granted) {
+                if (!granted || gen != sessionGeneration) {
                     emitState()
                     return
                 }
             }
-            speakCurrentSentence()
+            speakCurrentSentence(expectedGen = gen)
         } else {
             nextChapter()
         }
@@ -526,18 +645,19 @@ class TtsPlaybackEngine(
         if (sentences.isEmpty()) return
         if (sentenceIndex > 0) {
             val wasPaused = status == TtsPlaybackStatus.PAUSED
-            sessionGeneration++
+            val gen = ++sessionGeneration
             activeRequestId = ""
             sentenceIndex--
             driver.stop()
+            if (gen != sessionGeneration) return
             if (wasPaused) {
                 val granted = audioFocusController.requestFocus { scope.launch { pause() } }
-                if (!granted) {
+                if (!granted || gen != sessionGeneration) {
                     emitState()
                     return
                 }
             }
-            speakCurrentSentence()
+            speakCurrentSentence(expectedGen = gen)
         } else {
             previousChapter()
         }
@@ -562,7 +682,8 @@ class TtsPlaybackEngine(
         if (gen != sessionGeneration) return false
         chapterIndex = next.chapterIndex
         chapterTitle = next.chapterTitle
-        sentences = TtsSentenceSplitter.split(prepareTtsText(next.chapterText), maxChunkLength)
+        currentRawChapterText = next.chapterText
+        sentences = buildAlignedSentences(next.chapterText)
         sentenceIndex = 0
         if (sentences.isEmpty()) {
             stop()
@@ -592,7 +713,8 @@ class TtsPlaybackEngine(
         if (gen != sessionGeneration) return false
         chapterIndex = prev.chapterIndex
         chapterTitle = prev.chapterTitle
-        sentences = TtsSentenceSplitter.split(prepareTtsText(prev.chapterText), maxChunkLength)
+        currentRawChapterText = prev.chapterText
+        sentences = buildAlignedSentences(prev.chapterText)
         sentenceIndex = 0
         if (sentences.isEmpty()) {
             stop()
@@ -689,7 +811,8 @@ class TtsPlaybackEngine(
         return 0
     }
 
-    private suspend fun speakCurrentSentence() {
+    private suspend fun speakCurrentSentence(expectedGen: Long = sessionGeneration) {
+        if (expectedGen != sessionGeneration) return
         val sentence = sentences.getOrNull(sentenceIndex) ?: return
         requestCounter++
         val reqId = "omni_tts_$requestCounter"
@@ -705,6 +828,7 @@ class TtsPlaybackEngine(
         emitState()
 
         val res = driver.speak(sentence.text, reqId, speed, pitch)
+        if (expectedGen != sessionGeneration || reqId != activeRequestId) return
         if (res.isFailure) {
             handleSpeechError(reqId, res.exceptionOrNull()?.message ?: "TTS 朗读失败")
         }

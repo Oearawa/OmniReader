@@ -233,7 +233,7 @@ internal fun BoxScope.OmniReaderModalDialogsHost(
                         onTtsVoicesLoaded(activeEngine.listAvailableVoices())
                     }
                 },
-                modifier = Modifier.align(Alignment.BottomEnd),
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }

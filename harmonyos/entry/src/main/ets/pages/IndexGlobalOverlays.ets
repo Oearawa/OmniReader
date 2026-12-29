@@ -397,6 +397,18 @@ export struct IndexGlobalOverlays {
               engine.togglePlayPause();
             }
           },
+          onPreviousSentence: () => {
+            const engine = this.getTtsEngine();
+            if (engine !== null) {
+              engine.previousSentence();
+            }
+          },
+          onNextSentence: () => {
+            const engine = this.getTtsEngine();
+            if (engine !== null) {
+              engine.nextSentence();
+            }
+          },
           onNextChapter: () => {
             const engine = this.getTtsEngine();
             if (engine !== null) {
@@ -415,6 +427,12 @@ export struct IndexGlobalOverlays {
               engine.setFollowReading(!(this.ttsSnapshot.followReading ?? true));
             }
           },
+          onToggleBackgroundPlayback: () => {
+            const engine = this.getTtsEngine();
+            if (engine !== null) {
+              engine.setBackgroundPlaybackEnabled(!(this.ttsSnapshot.backgroundPlaybackEnabled ?? true));
+            }
+          },
           onClose: () => {
             this.onCloseTts();
           },
@@ -427,6 +445,9 @@ export struct IndexGlobalOverlays {
             selectedVoiceId: this.ttsSnapshot.selectedVoiceId ?? '',
             skipConfig: this.ttsSkipConfig,
             isDark: this.isReaderDark(),
+            currentPitch: this.ttsSnapshot.pitch,
+            backgroundPlaybackEnabled: this.ttsSnapshot.backgroundPlaybackEnabled ?? true,
+            currentSentencePreview: this.ttsSnapshot.currentSentenceText,
             ttsEngine: this.getTtsEngine(),
             arkDataStore: this.arkDataStore,
             onSaveSkipConfig: (cfg: TtsSkipRuleConfig) => {

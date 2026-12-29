@@ -90,6 +90,208 @@ const SCRIPT_CONVERSION_OPTIONS: PickerOptionItem[] = [
   { key: 't2s', label: '繁体转简体' },
 ];
 
+const DUAL_COLUMN_OPTIONS: PickerOptionItem[] = [
+  { key: 'auto', label: '自动' },
+  { key: 'single', label: '单栏' },
+  { key: 'double', label: '双栏' },
+];
+
+const TTS_SPEED_OPTIONS: PickerOptionItem[] = [
+  { key: '0.75', label: '0.75x' },
+  { key: '1.0', label: '1.0x' },
+  { key: '1.25', label: '1.25x' },
+  { key: '1.5', label: '1.5x' },
+  { key: '2.0', label: '2.0x' },
+];
+
+@Component
+struct SettingsSegmentedPillsBlock {
+  @Prop title: string = '';
+  @Prop options: PickerOptionItem[] = [];
+  @Prop selectedKey: string = '';
+  onSelect: (key: string) => void = () => {};
+
+  @StorageProp(APP_IS_DARK_STORAGE_KEY) appIsDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
+
+  private surfacePal(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.appIsDark, this.appThemeId);
+  }
+
+  build() {
+    Column({ space: OMNI_SPACING.stackTight }) {
+      Text(this.title)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.surfacePal().inkPrimary)
+        .width('100%')
+
+      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+        ForEach(this.options, (opt: PickerOptionItem) => {
+          Text(opt.label)
+            .fontSize(13)
+            .fontWeight(opt.key === this.selectedKey ? FontWeight.Medium : FontWeight.Regular)
+            .fontColor(opt.key === this.selectedKey ? '#FFFFFF' : this.surfacePal().inkPrimary)
+            .padding({ left: 14, right: 14, top: 7, bottom: 7 })
+            .margin({ right: 8, bottom: 8 })
+            .borderRadius(OMNI_SHAPES.radiusPill)
+            .backgroundColor(opt.key === this.selectedKey ? this.surfacePal().accent : this.surfacePal().paperElevated)
+            .border({
+              width: OMNI_SHAPES.hairlineWidth,
+              color: opt.key === this.selectedKey ? this.surfacePal().accent : this.surfacePal().inkHairline,
+            })
+            .onClick(() => {
+              this.onSelect(opt.key);
+            })
+        }, (opt: PickerOptionItem) => `${opt.key}_${opt.key === this.selectedKey ? '1' : '0'}_${this.appIsDark ? 'd' : 'l'}_${this.appThemeId}`)
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding({
+      left: OMNI_SPACING.insetDefault,
+      right: OMNI_SPACING.insetDefault,
+      top: OMNI_SPACING.insetCompact,
+      bottom: OMNI_SPACING.space050,
+    })
+  }
+}
+
+@Component
+struct SettingsSwitchRow {
+  @Prop icon: WeReadIconName = 'sliders';
+  @Prop title: string = '';
+  @Prop subtitle: string = '';
+  @Prop checked: boolean = false;
+  onChange: (val: boolean) => void = () => {};
+
+  @StorageProp(APP_IS_DARK_STORAGE_KEY) appIsDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
+
+  private surfacePal(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.appIsDark, this.appThemeId);
+  }
+
+  build() {
+    Row({ space: OMNI_SPACING.inlineRelaxed }) {
+      WeReadLineIcon({
+        iconName: this.icon,
+        iconSize: 18,
+        iconColor: this.surfacePal().inkSecondary,
+        strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+      })
+      Column({ space: 2 }) {
+        Text(this.title)
+          .fontSize(14)
+          .fontColor(this.surfacePal().inkPrimary)
+        if (this.subtitle.length > 0) {
+          Text(this.subtitle)
+            .fontSize(12)
+            .fontColor(this.surfacePal().inkSecondary)
+        }
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+
+      Toggle({ type: ToggleType.Switch, isOn: this.checked })
+        .selectedColor(this.surfacePal().accent)
+        .onChange((isOn: boolean) => {
+          if (isOn !== this.checked) {
+            this.onChange(isOn);
+          }
+        })
+    }
+    .width('100%')
+    .padding({
+      left: OMNI_SPACING.insetDefault,
+      right: OMNI_SPACING.insetDefault,
+      top: 10,
+      bottom: 10,
+    })
+    .alignItems(VerticalAlign.Center)
+  }
+}
+
+@Component
+struct SettingsTransferActionRow {
+  @Prop icon: WeReadIconName = 'plus';
+  @Prop title: string = '';
+  @Prop subtitle: string = '';
+  @Prop badgeText: string = '';
+  @Prop isRowEnabled: boolean = true;
+  onTap: () => void = () => {};
+
+  @StorageProp(APP_IS_DARK_STORAGE_KEY) appIsDark: boolean = false;
+  @StorageProp(APP_THEME_STORAGE_KEY) appThemeId: string = 'paper';
+
+  private surfacePal(): OmniSurfacePalette {
+    return resolveOmniSurfacePalette(this.appIsDark, this.appThemeId);
+  }
+
+  private pal(): WeReadPalette {
+    return omniToWeReadPalette(this.surfacePal());
+  }
+
+  build() {
+    Row({ space: OMNI_SPACING.inlineRelaxed }) {
+      Stack({ alignContent: Alignment.Center }) {
+        WeReadLineIcon({
+          iconName: this.icon,
+          iconSize: 18,
+          iconColor: this.isRowEnabled ? this.surfacePal().accent : this.surfacePal().inkMuted,
+          strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+        })
+      }
+      .width(36)
+      .height(36)
+      .borderRadius(10)
+      .backgroundColor(this.isRowEnabled ? weReadAccentSoftBg(this.pal()) : this.surfacePal().paperCanvas)
+
+      Column({ space: 2 }) {
+        Text(this.title)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.isRowEnabled ? this.surfacePal().inkPrimary : this.surfacePal().inkMuted)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(this.subtitle)
+          .fontSize(12)
+          .fontColor(this.surfacePal().inkSecondary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      if (this.badgeText.length > 0) {
+        Text(this.badgeText)
+          .fontSize(12)
+          .fontColor(this.surfacePal().inkSecondary)
+          .maxLines(1)
+      }
+      WeReadLineIcon({
+        iconName: 'chevronRight',
+        iconSize: 16,
+        iconColor: this.isRowEnabled ? this.surfacePal().inkSecondary : this.surfacePal().inkMuted,
+        strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
+      })
+    }
+    .width('100%')
+    .padding({
+      left: OMNI_SPACING.insetDefault,
+      right: OMNI_SPACING.insetDefault,
+      top: 13,
+      bottom: 13,
+    })
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => {
+      if (this.isRowEnabled) {
+        this.onTap();
+      }
+    })
+  }
+}
+
 function cloneReaderSettingsWithPatch(
   s: ReaderSettings,
   pageTurnMode?: ReaderPageTurnMode,
@@ -107,6 +309,7 @@ function cloneReaderSettingsWithPatch(
   volumeKeyInvert?: boolean,
   featureModules?: FeatureModuleConfig,
   appTheme?: string,
+  ttsSpeechRate?: number,
 ): ReaderSettings {
   return {
     schemaVersion: s.schemaVersion,
@@ -117,7 +320,7 @@ function cloneReaderSettingsWithPatch(
     paragraphSpacingDp: s.paragraphSpacingDp,
     pageTurnMode: pageTurnMode ?? s.pageTurnMode,
     dualColumnMode: dualColumnMode ?? s.dualColumnMode,
-    ttsSpeechRate: s.ttsSpeechRate,
+    ttsSpeechRate: ttsSpeechRate ?? s.ttsSpeechRate,
     horizontalMarginDp: s.horizontalMarginDp,
     paragraphSpacingEm: s.paragraphSpacingEm,
     firstLineIndent: firstLineIndent ?? (s.firstLineIndent ?? true),
@@ -154,7 +357,7 @@ export struct SettingsCategoryNavPane {
   @Prop readerSettings: ReaderSettings = createDefaultReaderSettings();
   @Prop webDavConfigured: boolean = false;
   @Prop cacheSizeLabel: string = '0 B';
-  @Prop appVersionLabel: string = 'v1.2.0';
+  @Prop appVersionLabel: string = 'v1.3.0';
   onSelectCategory: (cat: SettingsSplitCategory) => void = () => {};
 
   @StorageProp(APP_IS_DARK_STORAGE_KEY) appIsDark: boolean = false;
@@ -345,10 +548,11 @@ export struct SettingsSplitDetailContent {
   @Prop readerSettings: ReaderSettings = createDefaultReaderSettings();
   @Prop replaceRuleCount: number = 0;
   @Prop cacheSizeLabel: string = '0 B';
-  @Prop appVersionLabel: string = 'v1.2.0';
+  @Prop appVersionLabel: string = 'v1.3.0';
 
   onUpdateSettings: (next: ReaderSettings) => void = () => {};
   onOpenReadingStats: () => void = () => {};
+  onOpenTtsSettings: () => void = () => {};
   onOpenAllNotes: () => void = () => {};
   onExportAllNotes: () => void = () => {};
   onOpenLanTransfer: () => void = () => {};
@@ -390,6 +594,22 @@ export struct SettingsSplitDetailContent {
     return `${clampAutoTurnIntervalSec(this.readerSettings.autoTurnIntervalSec)}`;
   }
 
+  private normalizedTtsSpeedKey(): string {
+    const rate: number = this.readerSettings.ttsSpeechRate ?? 1.0;
+    let bestKey: string = '1.0';
+    let bestDiff: number = 999;
+    for (let i = 0; i < TTS_SPEED_OPTIONS.length; i++) {
+      const opt = TTS_SPEED_OPTIONS[i];
+      const parsed: number = Number(opt.key);
+      const diff: number = Math.abs(parsed - rate);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestKey = opt.key;
+      }
+    }
+    return bestKey;
+  }
+
   private normalizedScriptKey(): string {
     return sanitizeChineseConversionMode(this.readerSettings.chineseConversionMode);
   }
@@ -421,107 +641,6 @@ export struct SettingsSplitDetailContent {
   }
 
   @Builder
-  private SegmentedPillsBlock(
-    title: string,
-    options: PickerOptionItem[],
-    selectedKey: string,
-    onSelect: (key: string) => void,
-  ) {
-    Column({ space: OMNI_SPACING.stackTight }) {
-      Text(title)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.surfacePal().inkPrimary)
-        .width('100%')
-
-      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-        ForEach(options, (opt: PickerOptionItem) => {
-          Text(opt.label)
-            .fontSize(13)
-            .fontWeight(opt.key === selectedKey ? FontWeight.Medium : FontWeight.Regular)
-            .fontColor(opt.key === selectedKey ? '#FFFFFF' : this.surfacePal().inkPrimary)
-            .padding({ left: 14, right: 14, top: 7, bottom: 7 })
-            .margin({ right: 8, bottom: 8 })
-            .borderRadius(OMNI_SHAPES.radiusPill)
-            .backgroundColor(opt.key === selectedKey ? this.surfacePal().accent : this.surfacePal().paperElevated)
-            .border({
-              width: OMNI_SHAPES.hairlineWidth,
-              color: opt.key === selectedKey ? this.surfacePal().accent : this.surfacePal().inkHairline,
-            })
-            .onClick(() => {
-              onSelect(opt.key);
-            })
-        }, (opt: PickerOptionItem) => `${opt.key}_${opt.key === selectedKey ? '1' : '0'}`)
-      }
-      .width('100%')
-    }
-    .width('100%')
-    .padding({
-      left: OMNI_SPACING.insetDefault,
-      right: OMNI_SPACING.insetDefault,
-      top: OMNI_SPACING.insetCompact,
-      bottom: OMNI_SPACING.space050,
-    })
-  }
-
-  @Builder
-  private SwitchRow(
-    icon: WeReadIconName,
-    title: string,
-    subtitle: string,
-    checked: boolean,
-    onChange: (val: boolean) => void,
-  ) {
-    Row({ space: OMNI_SPACING.inlineRelaxed }) {
-      WeReadLineIcon({
-        iconName: icon,
-        iconSize: 18,
-        iconColor: this.surfacePal().inkSecondary,
-        strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-      })
-      Column({ space: 2 }) {
-        Text(title)
-          .fontSize(14)
-          .fontColor(this.surfacePal().inkPrimary)
-        if (subtitle.length > 0) {
-          Text(subtitle)
-            .fontSize(12)
-            .fontColor(this.surfacePal().inkSecondary)
-        }
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
-
-      Toggle({ type: ToggleType.Switch, isOn: checked })
-        .selectedColor(this.surfacePal().accent)
-        .onChange((isOn: boolean) => {
-          onChange(isOn);
-        })
-    }
-    .width('100%')
-    .padding({
-      left: OMNI_SPACING.insetDefault,
-      right: OMNI_SPACING.insetDefault,
-      top: 10,
-      bottom: 10,
-    })
-    .alignItems(VerticalAlign.Center)
-  }
-
-  @Builder
-  private TransferMetricCell(label: string, value: string, highlight: boolean) {
-    Column() {
-      OmniMetricCell({
-        label: label,
-        value: value,
-        highlight: highlight,
-        isDark: this.appIsDark,
-      })
-    }
-    .layoutWeight(1)
-  }
-
-  @Builder
   private TransferFormatChip(label: string) {
     Text(label)
       .fontSize(11)
@@ -535,73 +654,6 @@ export struct SettingsSplitDetailContent {
         width: OMNI_SHAPES.hairlineWidth,
         color: this.surfacePal().inkHairline,
       })
-  }
-
-  @Builder
-  private TransferActionRow(
-    icon: WeReadIconName,
-    title: string,
-    subtitle: string,
-    badgeText: string,
-    enabled: boolean,
-    onTap: () => void,
-  ) {
-    Row({ space: OMNI_SPACING.inlineRelaxed }) {
-      Stack({ alignContent: Alignment.Center }) {
-        WeReadLineIcon({
-          iconName: icon,
-          iconSize: 18,
-          iconColor: enabled ? this.surfacePal().accent : this.surfacePal().inkMuted,
-          strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-        })
-      }
-      .width(36)
-      .height(36)
-      .borderRadius(10)
-      .backgroundColor(enabled ? weReadAccentSoftBg(this.pal()) : this.surfacePal().paperCanvas)
-
-      Column({ space: 2 }) {
-        Text(title)
-          .fontSize(15)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(enabled ? this.surfacePal().inkPrimary : this.surfacePal().inkMuted)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text(subtitle)
-          .fontSize(12)
-          .fontColor(this.surfacePal().inkSecondary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-
-      if (badgeText.length > 0) {
-        Text(badgeText)
-          .fontSize(12)
-          .fontColor(this.surfacePal().inkSecondary)
-          .maxLines(1)
-      }
-      WeReadLineIcon({
-        iconName: 'chevronRight',
-        iconSize: 16,
-        iconColor: enabled ? this.surfacePal().inkSecondary : this.surfacePal().inkMuted,
-        strokeWidthPx: WEREAD_TOKENS.iconStrokeWidth,
-      })
-    }
-    .width('100%')
-    .padding({
-      left: OMNI_SPACING.insetDefault,
-      right: OMNI_SPACING.insetDefault,
-      top: 13,
-      bottom: 13,
-    })
-    .alignItems(VerticalAlign.Center)
-    .onClick(() => {
-      if (enabled) {
-        onTap();
-      }
-    })
   }
 
   @Builder
@@ -784,22 +836,22 @@ export struct SettingsSplitDetailContent {
             this.SectionTitle('阅读与交互', '')
             OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
               Column() {
-                this.SegmentedPillsBlock(
-                  '翻页方式',
-                  PAGE_TURN_OPTIONS,
-                  this.readerSettings.pageTurnMode,
-                  (key: string) => {
+                SettingsSegmentedPillsBlock({
+                  title: '翻页方式',
+                  options: PAGE_TURN_OPTIONS,
+                  selectedKey: this.readerSettings.pageTurnMode,
+                  onSelect: (key: string) => {
                     const nextMode: ReaderPageTurnMode =
                       key === 'simulation' || key === 'scroll' || key === 'none' ? key : 'slide';
                     this.onUpdateSettings(cloneReaderSettingsWithPatch(this.readerSettings, nextMode));
                   },
-                )
+                })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SegmentedPillsBlock(
-                  '点击翻页区域',
-                  TAP_ZONE_OPTIONS,
-                  this.normalizedTapPreset(),
-                  (key: string) => {
+                SettingsSegmentedPillsBlock({
+                  title: '点击翻页区域',
+                  options: TAP_ZONE_OPTIONS,
+                  selectedKey: this.normalizedTapPreset(),
+                  onSelect: (key: string) => {
                     const grid: string = resolveTapZonePresetGrid(key);
                     this.onUpdateSettings(
                       cloneReaderSettingsWithPatch(
@@ -819,13 +871,13 @@ export struct SettingsSplitDetailContent {
                       ),
                     );
                   },
-                )
+                })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SegmentedPillsBlock(
-                  '预加载章节数',
-                  PRELOAD_COUNT_OPTIONS,
-                  this.normalizedPreloadKey(),
-                  (key: string) => {
+                SettingsSegmentedPillsBlock({
+                  title: '预加载章节数',
+                  options: PRELOAD_COUNT_OPTIONS,
+                  selectedKey: this.normalizedPreloadKey(),
+                  onSelect: (key: string) => {
                     const parsed: number = parseInt(key, 10);
                     const safeCount: number = Number.isFinite(parsed) ? Math.max(0, Math.min(20, parsed)) : 5;
                     this.onUpdateSettings(
@@ -842,13 +894,13 @@ export struct SettingsSplitDetailContent {
                       ),
                     );
                   },
-                )
+                })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SegmentedPillsBlock(
-                  '自动翻页间隔',
-                  AUTO_TURN_OPTIONS,
-                  this.normalizedAutoTurnKey(),
-                  (key: string) => {
+                SettingsSegmentedPillsBlock({
+                  title: '自动翻页间隔',
+                  options: AUTO_TURN_OPTIONS,
+                  selectedKey: this.normalizedAutoTurnKey(),
+                  onSelect: (key: string) => {
                     const parsed: number = parseInt(key, 10);
                     const sec: number = Number.isFinite(parsed) ? clampAutoTurnIntervalSec(parsed) : 0;
                     this.onUpdateSettings(
@@ -869,7 +921,67 @@ export struct SettingsSplitDetailContent {
                       ),
                     );
                   },
-                )
+                })
+              }
+              .width('100%')
+            }
+
+            this.GroupLabel('听书朗读')
+            OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
+              Column() {
+                SettingsSwitchRow({
+                  icon: 'headphones',
+                  title: '启用语音听书',
+                  subtitle: '在阅读页工具栏显示听书入口并支持后台朗读',
+                  checked: this.featureModules().ttsEnabled,
+                  onChange: (val: boolean) => {
+                    this.updateFeatureModules(val);
+                  },
+                })
+                if (this.featureModules().ttsEnabled) {
+                  Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
+                  SettingsSegmentedPillsBlock({
+                    title: '默认朗读语速',
+                    options: TTS_SPEED_OPTIONS,
+                    selectedKey: this.normalizedTtsSpeedKey(),
+                    onSelect: (key: string) => {
+                      const rate: number = Number(key);
+                      const safeRate: number = Number.isFinite(rate) && rate > 0 ? rate : 1.0;
+                      this.onUpdateSettings(
+                        cloneReaderSettingsWithPatch(
+                          this.readerSettings,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                          safeRate,
+                        ),
+                      );
+                    },
+                  })
+                  Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
+                  SettingsTransferActionRow({
+                    icon: 'sliders',
+                    title: '音色、后台播放与跳过规则',
+                    subtitle: '语调质感、系统默认音色、后台播放与朗读过滤规则',
+                    badgeText: '管理',
+                    isRowEnabled: true,
+                    onTap: () => {
+                      this.onOpenTtsSettings();
+                    },
+                  })
+                }
               }
               .width('100%')
             }
@@ -877,37 +989,37 @@ export struct SettingsSplitDetailContent {
             this.GroupLabel('实体键与屏幕')
             OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
               Column() {
-                this.SwitchRow(
-                  'sun',
-                  '阅读时不自动锁屏',
-                  '',
-                  this.readerSettings.keepScreenOn ?? false,
-                  (val: boolean) => {
+                SettingsSwitchRow({
+                  icon: 'sun',
+                  title: '阅读时不自动锁屏',
+                  subtitle: '',
+                  checked: this.readerSettings.keepScreenOn ?? false,
+                  onChange: (val: boolean) => {
                     this.onUpdateSettings(
                       cloneReaderSettingsWithPatch(this.readerSettings, undefined, undefined, val),
                     );
                   },
-                )
+                })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SwitchRow(
-                  'sliders',
-                  '使用音量键翻页',
-                  '',
-                  this.readerSettings.volumeKeyTurn ?? false,
-                  (val: boolean) => {
+                SettingsSwitchRow({
+                  icon: 'sliders',
+                  title: '使用音量键翻页',
+                  subtitle: '',
+                  checked: this.readerSettings.volumeKeyTurn ?? false,
+                  onChange: (val: boolean) => {
                     this.onUpdateSettings(
                       cloneReaderSettingsWithPatch(this.readerSettings, undefined, undefined, undefined, val),
                     );
                   },
-                )
+                })
                 if (this.readerSettings.volumeKeyTurn ?? false) {
                   Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                  this.SwitchRow(
-                    'sliders',
-                    '反转音量键方向',
-                    '',
-                    this.readerSettings.volumeKeyInvert ?? false,
-                    (val: boolean) => {
+                  SettingsSwitchRow({
+                    icon: 'sliders',
+                    title: '反转音量键方向',
+                    subtitle: '',
+                    checked: this.readerSettings.volumeKeyInvert ?? false,
+                    onChange: (val: boolean) => {
                       this.onUpdateSettings(
                         cloneReaderSettingsWithPatch(
                           this.readerSettings,
@@ -927,15 +1039,15 @@ export struct SettingsSplitDetailContent {
                         ),
                       );
                     },
-                  )
+                  })
                 }
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SwitchRow(
-                  'chevronRight',
-                  '点击左侧翻到下一页',
-                  '',
-                  this.readerSettings.leftTapNextPage ?? false,
-                  (val: boolean) => {
+                SettingsSwitchRow({
+                  icon: 'chevronRight',
+                  title: '点击左侧翻到下一页',
+                  subtitle: '',
+                  checked: this.readerSettings.leftTapNextPage ?? false,
+                  onChange: (val: boolean) => {
                     const preset: string = val ? 'left_next' : 'default';
                     const grid: string = resolveTapZonePresetGrid(preset);
                     this.onUpdateSettings(
@@ -955,7 +1067,7 @@ export struct SettingsSplitDetailContent {
                       ),
                     );
                   },
-                )
+                })
               }
               .width('100%')
             }
@@ -967,15 +1079,15 @@ export struct SettingsSplitDetailContent {
             this.SectionTitle('外观与排版', '')
             OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
               Column() {
-                this.SegmentedPillsBlock(
-                  '深色模式',
-                  DARK_MODE_OPTIONS,
-                  this.readerSettings.darkMode ?? 'system',
-                  (key: string) => {
+                SettingsSegmentedPillsBlock({
+                  title: '深色模式',
+                  options: DARK_MODE_OPTIONS,
+                  selectedKey: this.readerSettings.darkMode ?? 'system',
+                  onSelect: (key: string) => {
                     const nextDark: AppDarkMode = key === 'light' || key === 'dark' ? key : 'system';
                     this.onUpdateSettings(cloneReaderSettingsWithPatch(this.readerSettings, undefined, nextDark));
                   },
-                )
+                })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
                 Column({ space: OMNI_SPACING.stackTight }) {
                   Text('全局主题')
@@ -1008,11 +1120,11 @@ export struct SettingsSplitDetailContent {
                   bottom: OMNI_SPACING.insetCompact,
                 })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SegmentedPillsBlock(
-                  '简繁转换',
-                  SCRIPT_CONVERSION_OPTIONS,
-                  this.normalizedScriptKey(),
-                  (key: string) => {
+                SettingsSegmentedPillsBlock({
+                  title: '简繁转换',
+                  options: SCRIPT_CONVERSION_OPTIONS,
+                  selectedKey: this.normalizedScriptKey(),
+                  onSelect: (key: string) => {
                     const nextMode: ChineseConversionMode = sanitizeChineseConversionMode(key);
                     this.onUpdateSettings(
                       cloneReaderSettingsWithPatch(
@@ -1029,7 +1141,7 @@ export struct SettingsSplitDetailContent {
                       ),
                     );
                   },
-                )
+                })
               }
               .width('100%')
             }
@@ -1037,15 +1149,11 @@ export struct SettingsSplitDetailContent {
             this.GroupLabel('排版与动效')
             OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
               Column() {
-                this.SegmentedPillsBlock(
-                  '阅读器分栏',
-                  [
-                    { key: 'auto', label: '自动' },
-                    { key: 'single', label: '单栏' },
-                    { key: 'double', label: '双栏' },
-                  ],
-                  this.readerSettings.dualColumnMode,
-                  (key: string) => {
+                SettingsSegmentedPillsBlock({
+                  title: '阅读器分栏',
+                  options: DUAL_COLUMN_OPTIONS,
+                  selectedKey: this.readerSettings.dualColumnMode,
+                  onSelect: (key: string) => {
                     const nextMode: 'auto' | 'single' | 'double' =
                       key === 'single' ? 'single' : (key === 'double' ? 'double' : 'auto');
                     this.onUpdateSettings(
@@ -1061,14 +1169,14 @@ export struct SettingsSplitDetailContent {
                       ),
                     );
                   },
-                )
+                })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SwitchRow(
-                  'indent',
-                  '正文首行缩进',
-                  '',
-                  this.readerSettings.firstLineIndent ?? true,
-                  (val: boolean) => {
+                SettingsSwitchRow({
+                  icon: 'indent',
+                  title: '正文首行缩进',
+                  subtitle: '',
+                  checked: this.readerSettings.firstLineIndent ?? true,
+                  onChange: (val: boolean) => {
                     this.onUpdateSettings(
                       cloneReaderSettingsWithPatch(
                         this.readerSettings,
@@ -1080,17 +1188,17 @@ export struct SettingsSplitDetailContent {
                       ),
                     );
                   },
-                )
+                })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SwitchRow(
-                  'sliders',
-                  '减弱动态效果',
-                  '',
-                  this.reduceMotionEnabled,
-                  (val: boolean) => {
+                SettingsSwitchRow({
+                  icon: 'sliders',
+                  title: '减弱动态效果',
+                  subtitle: '',
+                  checked: this.reduceMotionEnabled,
+                  onChange: (val: boolean) => {
                     this.reduceMotionEnabled = val;
                   },
-                )
+                })
               }
               .width('100%')
             }
@@ -1102,37 +1210,37 @@ export struct SettingsSplitDetailContent {
             this.SectionTitle('功能模块', '')
             OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
               Column() {
-                this.SwitchRow(
-                  'headphones',
-                  '语音听书',
-                  '',
-                  this.featureModules().ttsEnabled,
-                  (val: boolean) => this.updateFeatureModules(val),
-                )
+                SettingsSwitchRow({
+                  icon: 'headphones',
+                  title: '语音听书',
+                  subtitle: '',
+                  checked: this.featureModules().ttsEnabled,
+                  onChange: (val: boolean) => this.updateFeatureModules(val),
+                })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SwitchRow(
-                  'sync',
-                  '云同步与备份',
-                  '',
-                  this.featureModules().syncAndBackupEnabled,
-                  (val: boolean) => this.updateFeatureModules(undefined, val),
-                )
+                SettingsSwitchRow({
+                  icon: 'sync',
+                  title: '云同步与备份',
+                  subtitle: '',
+                  checked: this.featureModules().syncAndBackupEnabled,
+                  onChange: (val: boolean) => this.updateFeatureModules(undefined, val),
+                })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SwitchRow(
-                  'wifiTransfer',
-                  'Wi-Fi 局域网传书',
-                  '',
-                  this.featureModules().transferAndOpdsEnabled,
-                  (val: boolean) => this.updateFeatureModules(undefined, undefined, val),
-                )
+                SettingsSwitchRow({
+                  icon: 'wifiTransfer',
+                  title: 'Wi-Fi 局域网传书',
+                  subtitle: '',
+                  checked: this.featureModules().transferAndOpdsEnabled,
+                  onChange: (val: boolean) => this.updateFeatureModules(undefined, undefined, val),
+                })
                 Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
-                this.SwitchRow(
-                  'sliders',
-                  '阅读统计与自定义样式',
-                  '',
-                  this.featureModules().statsAndCustomStylingEnabled,
-                  (val: boolean) => this.updateFeatureModules(undefined, undefined, undefined, val),
-                )
+                SettingsSwitchRow({
+                  icon: 'sliders',
+                  title: '阅读统计与自定义样式',
+                  subtitle: '',
+                  checked: this.featureModules().statsAndCustomStylingEnabled,
+                  onChange: (val: boolean) => this.updateFeatureModules(undefined, undefined, undefined, val),
+                })
               }
               .width('100%')
             }
@@ -1174,13 +1282,33 @@ export struct SettingsSplitDetailContent {
                   .alignItems(VerticalAlign.Center)
 
                   Row({ space: OMNI_SPACING.inlineDefault }) {
-                    this.TransferMetricCell('在读书籍', `${this.overview.readingBooksCount} 本`, false)
-                    this.TransferMetricCell('已读完', `${this.overview.finishedBooksCount} 本`, false)
-                    this.TransferMetricCell(
-                      '传书模块',
-                      this.featureModules().transferAndOpdsEnabled ? '已开启' : '已关闭',
-                      this.featureModules().transferAndOpdsEnabled,
-                    )
+                    Column() {
+                      OmniMetricCell({
+                        label: '在读书籍',
+                        value: `${this.overview.readingBooksCount} 本`,
+                        highlight: false,
+                        isDark: this.appIsDark,
+                      })
+                    }
+                    .layoutWeight(1)
+                    Column() {
+                      OmniMetricCell({
+                        label: '已读完',
+                        value: `${this.overview.finishedBooksCount} 本`,
+                        highlight: false,
+                        isDark: this.appIsDark,
+                      })
+                    }
+                    .layoutWeight(1)
+                    Column() {
+                      OmniMetricCell({
+                        label: '传书模块',
+                        value: this.featureModules().transferAndOpdsEnabled ? '已开启' : '已关闭',
+                        highlight: this.featureModules().transferAndOpdsEnabled,
+                        isDark: this.appIsDark,
+                      })
+                    }
+                    .layoutWeight(1)
                   }
                   .width('100%')
 
@@ -1200,24 +1328,24 @@ export struct SettingsSplitDetailContent {
               this.GroupLabel('导入与传书')
               OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
                 Column() {
-                  this.TransferActionRow(
-                    'plus',
-                    '本地文件导入',
-                    '从设备存储选择 TXT、EPUB、PDF、MOBI 等书籍',
-                    '支持 6 种格式',
-                    true,
-                    () => this.onImportLocalBook(),
-                  )
+                  SettingsTransferActionRow({
+                    icon: 'plus',
+                    title: '本地文件导入',
+                    subtitle: '从设备存储选择 TXT、EPUB、PDF、MOBI 等书籍',
+                    badgeText: '支持 6 种格式',
+                    isRowEnabled: true,
+                    onTap: () => this.onImportLocalBook(),
+                  })
                   Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
                     .margin({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault })
-                  this.TransferActionRow(
-                    'wifiTransfer',
-                    'Wi-Fi 局域网传书',
-                    '同一局域网内通过电脑或手机浏览器极速传书',
-                    this.featureModules().transferAndOpdsEnabled ? '' : '未开启',
-                    this.featureModules().transferAndOpdsEnabled,
-                    () => this.onOpenLanTransfer(),
-                  )
+                  SettingsTransferActionRow({
+                    icon: 'wifiTransfer',
+                    title: 'Wi-Fi 局域网传书',
+                    subtitle: '同一局域网内通过电脑或手机浏览器极速传书',
+                    badgeText: this.featureModules().transferAndOpdsEnabled ? '' : '未开启',
+                    isRowEnabled: this.featureModules().transferAndOpdsEnabled,
+                    onTap: () => this.onOpenLanTransfer(),
+                  })
                 }
                 .width('100%')
               }
@@ -1253,24 +1381,24 @@ export struct SettingsSplitDetailContent {
               this.GroupLabel('书库整理与迁移')
               OmniGroupedCard({ isDark: this.appIsDark, paddingVp: 0 }) {
                 Column() {
-                  this.TransferActionRow(
-                    'filterPurify',
-                    '正文替换净化',
-                    '管理错字修正、水印清理与自定义正则过滤规则',
-                    this.replaceRuleCount > 0 ? `${this.replaceRuleCount} 条` : '',
-                    true,
-                    () => this.onOpenReplaceRules(),
-                  )
+                  SettingsTransferActionRow({
+                    icon: 'filterPurify',
+                    title: '正文替换净化',
+                    subtitle: '管理错字修正、水印清理与自定义正则过滤规则',
+                    badgeText: this.replaceRuleCount > 0 ? `${this.replaceRuleCount} 条` : '',
+                    isRowEnabled: true,
+                    onTap: () => this.onOpenReplaceRules(),
+                  })
                   Divider().strokeWidth(OMNI_SHAPES.hairlineWidth).color(this.surfacePal().inkHairline)
                     .margin({ left: OMNI_SPACING.insetDefault, right: OMNI_SPACING.insetDefault })
-                  this.TransferActionRow(
-                    'backup',
-                    '同步与全量备份',
-                    '前往配置 WebDAV 云同步或导出书库本地备份包',
-                    this.featureModules().syncAndBackupEnabled ? '' : '已关闭',
-                    true,
-                    () => this.onOpenSyncBackup(),
-                  )
+                  SettingsTransferActionRow({
+                    icon: 'backup',
+                    title: '同步与全量备份',
+                    subtitle: '前往配置 WebDAV 云同步或导出书库本地备份包',
+                    badgeText: this.featureModules().syncAndBackupEnabled ? '' : '已关闭',
+                    isRowEnabled: true,
+                    onTap: () => this.onOpenSyncBackup(),
+                  })
                 }
                 .width('100%')
               }

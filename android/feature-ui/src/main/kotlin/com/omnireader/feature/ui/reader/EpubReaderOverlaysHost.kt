@@ -37,6 +37,7 @@ import com.omnireader.engine.reader.txt.ChapterContentSource
 import com.omnireader.engine.reader.txt.RenderedImageBlock
 import com.omnireader.engine.reader.txt.TxtReaderEngine
 import com.omnireader.engine.reader.txt.TxtReaderState
+import com.omnireader.feature.ui.theme.resolveReaderGlassStyle
 import com.omnireader.feature.ui.tts.TtsChapterProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -127,10 +128,6 @@ internal fun BoxScope.EpubReaderOverlaysHost(
             },
             onKeepLocal = { holder.conflictPrompt = null },
         )
-    }
-
-    if (readerNotice != null) {
-        EpubReaderNoticePill(notice = readerNotice)
     }
 
     val activeSpineIdx = purifiedState.currentChapterIndex
@@ -356,6 +353,12 @@ internal fun BoxScope.EpubReaderOverlaysHost(
 
     val topJumpPoint = jumpBackStack.lastOrNull()
     val showBottomPills = !showHud && holder.longPressedParagraph == null
+    val pillGlassStyle = remember(resolvedEpubColors.bgInt, resolvedEpubColors.isDark) {
+        resolveReaderGlassStyle(
+            String.format("#%06X", 0xFFFFFF and resolvedEpubColors.bgInt),
+            resolvedEpubColors.isDark,
+        )
+    }
     ReaderBottomPillsBar(
         jumpBackLabel = if (showBottomPills && topJumpPoint != null) {
             "↩ ${ReaderUxHelpers.formatJumpBackLabel(topJumpPoint)}"
@@ -368,6 +371,7 @@ internal fun BoxScope.EpubReaderOverlaysHost(
             null
         },
         isDark = resolvedEpubColors.isDark,
+        glassStyle = pillGlassStyle,
         onJumpBack = {
             if (purifiedState.chapters.isEmpty()) {
                 showNoticeHint("当前模式暂不支持返回跳转")
@@ -391,6 +395,17 @@ internal fun BoxScope.EpubReaderOverlaysHost(
             .navigationBarsPadding()
             .padding(start = 12.dp, end = 12.dp, bottom = 34.dp),
     )
+
+    if (readerNotice != null) {
+        EpubReaderNoticePill(
+            notice = readerNotice,
+            showHud = showHud,
+            hasOpenSheet = activeSheet != ReaderHudSheet.NONE,
+            hasBottomPills = showBottomPills && (topJumpPoint != null || autoTurnSec > 0),
+            isDark = resolvedEpubColors.isDark,
+            bgHex = remember(resolvedEpubColors.bgInt) { String.format("#%06X", 0xFFFFFF and resolvedEpubColors.bgInt) },
+        )
+    }
 
     fun saveNewEpubHighlight(rec: HighlightNoteRecord, hint: String, restoreLegacy: Boolean) {
         scope.launch {

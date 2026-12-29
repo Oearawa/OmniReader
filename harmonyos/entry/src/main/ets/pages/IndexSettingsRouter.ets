@@ -98,7 +98,7 @@ export struct IndexSettingsRouter {
   @Prop replaceRuleCount: number = 0;
   @Prop webDavConfigured: boolean = false;
   @Prop cacheSizeLabel: string = '0 B';
-  @Prop appVersionLabel: string = 'v1.2.0';
+  @Prop appVersionLabel: string = 'v1.3.0';
   @Prop books: Book[] = [];
   @Prop notesInitialBookId: string = '';
 
@@ -121,6 +121,7 @@ export struct IndexSettingsRouter {
   onWebDavSyncNow: () => Promise<string> = async () => '';
   onUpdateSettings: (next: ReaderSettings) => void = () => {};
   onOpenReadingStats: () => void = () => {};
+  onOpenTtsSettings: () => void = () => {};
   onOpenWebDavSync: () => void = () => {};
   onOpenLanTransfer: () => void = () => {};
   onImportLocalBook: () => void = () => {};
@@ -704,6 +705,9 @@ export struct IndexSettingsRouter {
                   onOpenReadingStats: (): void => {
                     this.onOpenReadingStats();
                   },
+                  onOpenTtsSettings: (): void => {
+                    this.onOpenTtsSettings();
+                  },
                   onOpenAllNotes: (): void => {
                     this.onOpenAllNotes();
                   },
@@ -823,6 +827,9 @@ export struct IndexSettingsRouter {
                       },
                       onOpenReadingStats: (): void => {
                         this.onOpenReadingStats();
+                      },
+                      onOpenTtsSettings: (): void => {
+                        this.onOpenTtsSettings();
                       },
                       onOpenAllNotes: (): void => {
                         this.onOpenAllNotes();

@@ -18,6 +18,7 @@ import {
   ReaderSettings,
   ReadingJumpPoint,
   SyncRecord,
+  clampAutoTurnIntervalSec,
   findFootnoteReferenceInText,
   formatAnnotationsMarkdown,
   popJumpPoint,
@@ -49,6 +50,7 @@ import {
   findExtractedFileCaseInsensitive,
   loadEpubChapterFootnotes,
 } from './EpubPurifiedHelper';
+import { TxtEngineTtsChapterProvider } from './TxtReaderAdapters';
 import { EpubReaderController } from './EpubReaderController';
 import { buildEpubHighlightRecord } from './EpubReaderHelpers';
 import { HarmonyCustomFontManager } from './HarmonyCustomFontManager';
@@ -388,6 +390,14 @@ export class EpubReaderPeripheryController {
     this.host.setAutoTurnIntervalSec(0);
     this.host.setAutoTurnPaused(true);
     this.stopAutoTurnTimer();
+    this.host.applyCurrentConfig(true);
+  }
+
+  setAutoTurnInterval(sec: number): void {
+    const safe = clampAutoTurnIntervalSec(sec);
+    this.host.setAutoTurnIntervalSec(safe);
+    this.host.setAutoTurnPaused(safe <= 0);
+    this.syncAutoTurnTimer();
     this.host.applyCurrentConfig(true);
   }
 
@@ -1001,6 +1011,21 @@ export class EpubReaderPeripheryController {
   }
 
   async triggerStartTts(): Promise<void> {
+    if (this.host.isPurifiedReady()) {
+      const pEngine = this.host.getPurifiedEngine();
+      const s = pEngine.getState();
+      const loc = pEngine.getCurrentLocator();
+      if (s.currentChapterText.length > 0) {
+        this.host.onStartTts(
+          s.currentChapterIndex,
+          s.currentChapterTitle.length > 0 ? s.currentChapterTitle : this.host.getChapterTitle(),
+          s.currentChapterText,
+          loc?.charOffset ?? 0,
+          new TxtEngineTtsChapterProvider(pEngine),
+        );
+        return;
+      }
+    }
     const pkg = this.host.getEngine().getState().epubPackage;
     const provider = new EpubExtractedTtsChapterProvider(this.host.getExtractedDir(), pkg);
     const spine = this.host.getCurrentSpineIndex();

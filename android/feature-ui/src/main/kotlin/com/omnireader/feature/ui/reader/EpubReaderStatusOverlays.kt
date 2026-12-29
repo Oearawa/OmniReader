@@ -29,8 +29,11 @@ import com.omnireader.core.model.Book
 import com.omnireader.core.model.ReaderUxHelpers
 import com.omnireader.core.sync.SyncOutcome
 import com.omnireader.core.sync.WebDavConfig
+import com.omnireader.feature.ui.theme.OmniGlassSurface
 import com.omnireader.feature.ui.theme.OmniLoadingPillCard
+import com.omnireader.feature.ui.theme.OmniShapeTokens
 import com.omnireader.feature.ui.theme.omniSurfacePalette
+import com.omnireader.feature.ui.theme.resolveReaderGlassStyle
 import kotlinx.coroutines.delay
 
 @Composable
@@ -136,18 +139,41 @@ internal fun BoxScope.EpubReaderSyncConflictBanner(
 }
 
 @Composable
-internal fun BoxScope.EpubReaderNoticePill(notice: String) {
-    Surface(
-        color = Color(0xCC1F2937),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier
+internal fun BoxScope.EpubReaderNoticePill(
+    notice: String,
+    showHud: Boolean = false,
+    hasOpenSheet: Boolean = false,
+    hasBottomPills: Boolean = false,
+    isDark: Boolean = false,
+    bgHex: String = if (isDark) "#14161A" else "#F6F5F1",
+) {
+    val glassStyle = remember(bgHex, isDark) { resolveReaderGlassStyle(bgHex, isDark) }
+    val placementModifier = if (showHud && hasOpenSheet) {
+        Modifier
+            .align(Alignment.TopCenter)
+            .statusBarsPadding()
+            .padding(top = 68.dp)
+    } else {
+        val bottomPad = when {
+            showHud -> 96.dp
+            hasBottomPills -> 84.dp
+            else -> 40.dp
+        }
+        Modifier
             .align(Alignment.BottomCenter)
             .navigationBarsPadding()
-            .padding(bottom = 36.dp),
+            .padding(bottom = bottomPad)
+    }
+    OmniGlassSurface(
+        glassStyle = glassStyle,
+        shape = RoundedCornerShape(OmniShapeTokens.RADIUS_PILL),
+        enableBackdropBlur = true,
+        shadowElevation = if (isDark) 8.dp else 6.dp,
+        modifier = placementModifier.padding(horizontal = 20.dp),
     ) {
         Text(
             text = notice,
-            color = Color.White,
+            color = glassStyle.inkPrimary,
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )

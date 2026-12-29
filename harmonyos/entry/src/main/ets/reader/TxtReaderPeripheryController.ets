@@ -16,6 +16,7 @@ import {
   ReaderThemeMode,
   ReadingJumpPoint,
   SyncRecord,
+  clampAutoTurnIntervalSec,
   formatAnnotationsMarkdown,
   popJumpPoint,
   pushJumpPoint,
@@ -333,6 +334,14 @@ export class TxtReaderPeripheryController {
     this.host.setAutoTurnIntervalSec(0);
     this.host.setAutoTurnPaused(false);
     this.stopAutoTurnTimer();
+    this.host.persistCurrentReaderSettings();
+  }
+
+  setAutoTurnInterval(sec: number): void {
+    const safe = clampAutoTurnIntervalSec(sec);
+    this.host.setAutoTurnIntervalSec(safe);
+    this.host.setAutoTurnPaused(safe <= 0);
+    this.syncAutoTurnTimer();
     this.host.persistCurrentReaderSettings();
   }
 

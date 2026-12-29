@@ -102,6 +102,7 @@ export struct IndexMainTabHost {
   persistence: HarmonyPersistenceFacade | null = null;
   bookshelfCtrl: IndexBookshelfController | null = null;
   settingsCtrl: IndexSettingsAndStatsController | null = null;
+  ttsCtrl: IndexTtsAndTimerController | null = null;
 
   onBookshelfWidthChanged: (w: number) => void = () => {};
   onChangeSortMode: (mode: BookshelfSortMode) => void = () => {};
@@ -260,7 +261,7 @@ export struct IndexMainTabHost {
           webDavConfigured: this.cloudSyncState.webDavConfig !== null &&
             this.cloudSyncState.webDavConfig.baseUrl.trim().length > 0,
           cacheSizeLabel: formatCacheBytes(this.cacheSizeBytes),
-          appVersionLabel: 'v1.2.0',
+          appVersionLabel: 'v1.3.0',
           books: this.books,
           notesInitialBookId: this.notesInitialBookId,
           persistenceCoordinator: this.persistence !== null ? this.persistence.getCoordinator() : null,
@@ -304,13 +305,22 @@ export struct IndexMainTabHost {
             }
             return this.settingsCtrl.ensureSyncService().syncAllBooksNow(this.cloudSyncState.webDavConfig);
           },
-          onUpdateSettings: (next: ReaderSettings): void => this.settingsCtrl?.persistReaderSettingsObject(next),
+          onUpdateSettings: (next: ReaderSettings): void => {
+            this.settingsCtrl?.persistReaderSettingsObject(next);
+            const engine = this.ttsCtrl?.getTtsEngine() ?? null;
+            if (engine !== null) {
+              engine.setSpeed(next.ttsSpeechRate);
+            }
+          },
           onOpenReadingStats: (): void => {
             this.settingsCtrl?.refreshReadingStatsSnapshot().then(() => {
               this.onOpenOverlay('READING_STATS');
             }).catch(() => {
               this.onOpenOverlay('READING_STATS');
             });
+          },
+          onOpenTtsSettings: (): void => {
+            this.ttsCtrl?.openTtsVoiceOverlay();
           },
           onOpenWebDavSync: (): void => {
             if (!this.fm().syncAndBackupEnabled) {
@@ -566,6 +576,21 @@ export struct IndexReaderSessionBinder {
   @Prop customThemes: CustomThemeRecord[] = [];
   @Prop replaceRulesState: ReplaceRulesUiState = { rules: [], revision: 1, bookEnabledMap: {} };
   @Prop webDavConfig: WebDavConfig | null = null;
+  @Prop ttsSnapshot: TtsEngineSnapshot = {
+    status: 'IDLE',
+    bookId: '',
+    bookTitle: '',
+    bookAuthor: '',
+    chapterIndex: 0,
+    chapterTitle: '',
+    sentenceIndex: 0,
+    totalSentences: 0,
+    currentSentenceText: '',
+    currentCharOffset: 0,
+    speed: 1.0,
+    pitch: 1.0,
+    errorMessage: '',
+  };
 
   persistence: HarmonyPersistenceFacade | null = null;
   bookshelfCtrl: IndexBookshelfController | null = null;
@@ -590,6 +615,7 @@ export struct IndexReaderSessionBinder {
           ? this.settingsCtrl.isCurrentBookReplaceEnabled(this.selectedBook.bookId)
           : true,
         customThemes: this.customThemes,
+        ttsSnapshot: this.ttsSnapshot,
         onUpsertCustomTheme: async (record: CustomThemeRecord): Promise<void> => {
           if (this.settingsCtrl !== null) {
             await this.settingsCtrl.upsertCustomTheme(record);
